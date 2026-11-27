@@ -84,9 +84,7 @@ final class IceConfig {
   /// This configuration with [extra] appended (duplicates by URL set are
   /// dropped).
   IceConfig withServers(Iterable<IceServer> extra) {
-    final seen = <String>{
-      for (final server in servers) server.urls.join(',')
-    };
+    final seen = <String>{for (final server in servers) server.urls.join(',')};
     final merged = <IceServer>[...servers];
     for (final server in extra) {
       if (seen.add(server.urls.join(','))) merged.add(server);
@@ -108,8 +106,8 @@ final class IceConfig {
   }
 
   /// Whether any TURN server is configured.
-  bool get hasTurn => servers.any((IceServer s) =>
-      s.urls.any((String u) => u.startsWith('turn:') || u.startsWith('turns:')));
+  bool get hasTurn => servers.any((IceServer s) => s.urls
+      .any((String u) => u.startsWith('turn:') || u.startsWith('turns:')));
 
   /// Throws [P2PException] when the configuration is invalid.
   void validate() {
@@ -136,12 +134,12 @@ final class IceConfig {
           'Relay-only policy requires a TURN server');
     }
     if (relayFallbackAfter < 0 || relayFallbackAfter > 10) {
-      throw const P2PException(
-          P2PErrorCode.invalidConfiguration, 'relayFallbackAfter must be 0..10');
+      throw const P2PException(P2PErrorCode.invalidConfiguration,
+          'relayFallbackAfter must be 0..10');
     }
     if (gatheringTimeout <= Duration.zero) {
-      throw const P2PException(
-          P2PErrorCode.invalidConfiguration, 'gatheringTimeout must be positive');
+      throw const P2PException(P2PErrorCode.invalidConfiguration,
+          'gatheringTimeout must be positive');
     }
   }
 

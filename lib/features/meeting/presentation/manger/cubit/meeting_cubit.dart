@@ -93,7 +93,7 @@ class MeetingCubit extends Cubit<MeetingState> {
         videoEnabled: videoEnabled,
         joinTimeout: meeting.isHost
             ? const Duration(seconds: 45)
-            : const Duration(seconds: 10),
+            : const Duration(seconds: 20),
         logger: (msg) => _addLog('[P2P] $msg'),
       );
       if (_disposed || _ending) {
@@ -570,7 +570,13 @@ class MeetingCubit extends Cubit<MeetingState> {
             sourceId = sources.first.id;
           }
         }
-        await room.screenShare.start(ScreenCaptureOptions(sourceId: sourceId));
+        await room.screenShare.start(
+        ScreenCaptureOptions(
+          sourceId: sourceId,
+          frameRate: 12,
+          maxBitrateKbps: 650,
+        ),
+      );
         // The sharer watches their own share like everyone else.
         await _setScreenRenderer(room.selfId, room.screenShare.localStream);
         _focus ??= MeetingFocus.share(room.selfId);
@@ -591,16 +597,16 @@ class MeetingCubit extends Cubit<MeetingState> {
     if (_ending || _disposed) return;
     _ending = true;
     try {
-      await LocalNotificationServices.stopScreenShareForegroundService();
-    } catch (_) {}
-    try {
-      await _room?.leave();
-    } catch (_) {}
-    try {
-      await _p2p?.dispose();
-    } catch (_) {}
-    if (!_disposed && state is! MeetingEnded) {
-      emit(MeetingEnded());
+      await _stopForegroundServiceSafely();
+      await (_room?.leave() ?? Future<void>.value())
+          .timeout(const Duration(seconds: 4), onTimeout: () {});
+      await (_p2p?.dispose() ?? Future<void>.value())
+          .timeout(const Duration(seconds: 2), onTimeout: () {});
+    } catch (_) {
+    } finally {
+      if (!_disposed && state is! MeetingEnded) {
+        emit(MeetingEnded());
+      }
     }
   }
 
@@ -608,21 +614,27 @@ class MeetingCubit extends Cubit<MeetingState> {
     if (_ending || _disposed) return;
     _ending = true;
     try {
-      await LocalNotificationServices.stopScreenShareForegroundService();
-    } catch (_) {}
-    try {
-      if (_room?.isHost == true) {
-        await _room?.close();
-      } else {
-        await _room?.leave();
+      await _stopForegroundServiceSafely();
+      final closeFuture = _room?.isHost == true
+          ? _room?.close()
+          : _room?.leave();
+      await (closeFuture ?? Future<void>.value())
+          .timeout(const Duration(seconds: 4), onTimeout: () {});
+      await (_p2p?.dispose() ?? Future<void>.value())
+          .timeout(const Duration(seconds: 2), onTimeout: () {});
+    } catch (_) {
+    } finally {
+      if (!_disposed && state is! MeetingEnded) {
+        emit(MeetingEnded());
       }
-    } catch (_) {}
-    try {
-      await _p2p?.dispose();
-    } catch (_) {}
-    if (!_disposed && state is! MeetingEnded) {
-      emit(MeetingEnded());
     }
+  }
+
+  Future<void> _stopForegroundServiceSafely() async {
+    try {
+      await LocalNotificationServices.stopScreenShareForegroundService()
+          .timeout(const Duration(seconds: 1), onTimeout: () {});
+    } catch (_) {}
   }
 
   void _emitConnected({String? actionError}) {

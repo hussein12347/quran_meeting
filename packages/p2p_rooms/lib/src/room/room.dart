@@ -1959,7 +1959,10 @@ final class Room {
     }
     if (_state == RoomState.closed || _state == RoomState.closing) return;
     _state = RoomState.closing;
-    await _broadcastControl(<String, dynamic>{'t': 'close'});
+    try {
+      await _broadcastControl(<String, dynamic>{'t': 'close'})
+          .timeout(const Duration(milliseconds: 500), onTimeout: () {});
+    } catch (_) {}
     await Future<void>.delayed(const Duration(milliseconds: 150));
     await _dispose(emitFinal: false);
     _emit(RoomClosed(roomId: id, closedByHost: true), skipState: true);
@@ -1971,7 +1974,10 @@ final class Room {
     _state = RoomState.closing;
     _heartbeat?.cancel();
     _heartbeat = null;
-    await _mediaSubscription?.cancel();
+    try {
+      await _mediaSubscription?.cancel()
+          .timeout(const Duration(milliseconds: 500), onTimeout: () {});
+    } catch (_) {}
     final joined = _joined;
     if (joined != null && !joined.isCompleted) {
       joined.completeError(const P2PException(
@@ -2003,14 +2009,24 @@ final class Room {
       member.graceTimer?.cancel();
       final waiter = member.connectedWaiter;
       if (waiter != null && !waiter.isCompleted) waiter.complete(false);
-      await member.link?.close();
+      try {
+        await member.link?.close()
+            .timeout(const Duration(seconds: 1), onTimeout: () {});
+      } catch (_) {}
       member.link = null;
     }
-    await _media.dispose();
-    await _adapterSubscription?.cancel();
+    try {
+      await _media.dispose()
+          .timeout(const Duration(seconds: 1), onTimeout: () {});
+    } catch (_) {}
+    try {
+      await _adapterSubscription?.cancel()
+          .timeout(const Duration(milliseconds: 500), onTimeout: () {});
+    } catch (_) {}
     _adapterSubscription = null;
     try {
-      await _adapter.disconnect();
+      await _adapter.disconnect()
+          .timeout(const Duration(seconds: 1), onTimeout: () {});
     } catch (error) {
       _log('adapter disconnect failed: $error');
     }

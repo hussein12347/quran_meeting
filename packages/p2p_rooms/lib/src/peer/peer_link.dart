@@ -904,9 +904,6 @@ final class PeerLink implements PeerChannel {
       channel.onMessage = null;
       channel.onDataChannelState = null;
       channel.onBufferedAmountLow = null;
-      try {
-        await channel.close();
-      } catch (_) {}
     }
     _senders.clear();
     final ownedStream = _ownedRemoteStream;
@@ -920,6 +917,7 @@ final class PeerLink implements PeerChannel {
     try {
       await _pc.close();
     } catch (_) {}
+    await Future<void>.delayed(const Duration(milliseconds: 50));
     try {
       await _pc.dispose();
     } catch (_) {}

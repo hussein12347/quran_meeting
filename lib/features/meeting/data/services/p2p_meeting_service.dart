@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:p2p_rooms/p2p_rooms.dart';
 import 'package:quran_meeting/core/utiles/const/const.dart';
+import 'package:quran_meeting/features/meeting/data/services/meeting_ice_config_manager.dart';
 import 'package:quran_meeting/features/schedule/data/models/scheduled_meeting_item_model.dart';
 
 class P2PMeetingService {
@@ -15,14 +16,7 @@ class P2PMeetingService {
     defaultValue: kTurnProvider,
   );
 
-  static final List<Uri> defaultNostrRelays = [
-    Uri.parse('wss://quran-maglis.recitequrankarem.workers.dev'),
-    Uri.parse('wss://relay.damus.io'),
-    Uri.parse('wss://relay.primal.net'),
-    Uri.parse('wss://relay.snort.social'),
-    Uri.parse('wss://nos.lol'),
-    Uri.parse('wss://relay.nostr.band'),
-  ];
+  static List<Uri> get defaultNostrRelays => MeetingIceConfigManager.relays;
 
   static Uint8List deriveNostrSecret(ScheduledMeetingItemModel meeting) {
     final digest = sha256.convert(
@@ -33,55 +27,41 @@ class P2PMeetingService {
     return Uint8List.fromList(digest.bytes);
   }
 
-  static String get _resolvedTurnUser => _envTurnUser.trim().isNotEmpty
-      ? _envTurnUser.trim()
-      : kTurnUsername.trim();
-
-  static String get _resolvedTurnPass => _envTurnPass.trim().isNotEmpty
-      ? _envTurnPass.trim()
-      : kTurnCredential.trim();
-
-  static String get _resolvedTurnUrl => _envTurnUrl.trim().isNotEmpty
-      ? _envTurnUrl.trim()
-      : kTurnCustomUrl.trim();
-
   static IceConfig buildIceConfig() {
-    var ice = IceConfig(servers: [...PublicStun.all, PublicStun.googleExtra]);
-    final user = _resolvedTurnUser;
-    final pass = _resolvedTurnPass;
+    final user = _envTurnUser.trim();
+    final pass = _envTurnPass.trim();
+    final customUrl = _envTurnUrl.trim();
 
     if (user.isNotEmpty && pass.isNotEmpty) {
+      var ice = IceConfig(
+        servers: [...PublicStun.all, PublicStun.googleExtra],
+        relayFallbackAfter: 2,
+      );
       final turnServers = switch (_envTurnProvider.toLowerCase()) {
         'expressturn' => TurnServers.expressTurn(
           username: user,
           credential: pass,
+          host: 'free.expressturn.com',
         ),
-        'custom' when _resolvedTurnUrl.isNotEmpty => TurnServers.custom(
-          urls: [_resolvedTurnUrl],
+        'custom' when customUrl.isNotEmpty => TurnServers.custom(
+          urls: [customUrl],
           username: user,
           credential: pass,
         ),
         _ => TurnServers.metered(username: user, credential: pass),
       };
       ice = ice.withServers(turnServers);
+      return ice;
     }
 
-    if (kFallbackTurnUsername.isNotEmpty &&
-        kFallbackTurnCredential.isNotEmpty) {
-      ice = ice.withServers(
-        TurnServers.expressTurn(
-          username: kFallbackTurnUsername,
-          credential: kFallbackTurnCredential,
-        ),
-      );
-    }
-
-    return ice;
+    return IceConfig(
+      servers: MeetingIceConfigManager.iceServers,
+      relayFallbackAfter: 2,
+    );
   }
 
   static bool get hasTurnCredentials =>
-      (_resolvedTurnUser.isNotEmpty && _resolvedTurnPass.isNotEmpty) ||
-      kIceCredentialsUrl.trim().isNotEmpty;
+      buildIceConfig().hasTurn || kIceCredentialsUrl.trim().isNotEmpty;
 
   Future<({P2PRooms p2p, Room room})> connect({
     required ScheduledMeetingItemModel meeting,
@@ -91,6 +71,8 @@ class P2PMeetingService {
     Duration? joinTimeout,
     P2PLogger? logger,
   }) async {
+    await MeetingIceConfigManager.syncRemoteConfig();
+
     final p2p = P2PRooms();
     final adapter = NostrSignalingAdapter(
       relays: defaultNostrRelays,
@@ -107,6 +89,14 @@ class P2PMeetingService {
         signaling: adapter,
         ice: buildIceConfig(),
         iceProviders: iceProviders,
+        media: const MediaConfig(
+          video: VideoConfig(
+            width: 640,
+            height: 480,
+            frameRate: 20,
+            maxBitrateKbps: 450,
+          ),
+        ),
         retry: const RetryPolicy(
           maxAttempts: 12,
           initialDelay: Duration(seconds: 1),
