@@ -8,6 +8,7 @@ import 'package:quran_meeting/features/meeting/data/services/p2p_meeting_service
 import 'package:quran_meeting/features/meeting/presentation/manger/cubit/meeting_cubit.dart';
 import 'package:quran_meeting/features/meeting/presentation/views/widgets/meeting_desktop_layout.dart';
 import 'package:quran_meeting/features/meeting/presentation/views/widgets/meeting_join_lobby.dart';
+import 'package:quran_meeting/features/meeting/presentation/views/widgets/meeting_logs_sheet.dart';
 import 'package:quran_meeting/features/meeting/presentation/views/widgets/meeting_mobile_layout.dart';
 import 'package:quran_meeting/features/meeting/presentation/views/widgets/meeting_tablet_layout.dart';
 import 'package:quran_meeting/features/schedule/data/models/scheduled_meeting_item_model.dart';
@@ -138,6 +139,13 @@ class _MeetingViewState extends State<MeetingView> {
                           ),
                           const SizedBox(height: 22),
                           CustomButton(
+                            text: s.connectionLog,
+                            icon: Icons.terminal_rounded,
+                            isOutlined: true,
+                            onPressed: () => showMeetingLogsSheet(context),
+                          ),
+                          const SizedBox(height: 10),
+                          CustomButton(
                             text: s.leaveMeeting,
                             isOutlined: true,
                             onPressed: () => Navigator.of(context).maybePop(),
@@ -175,6 +183,13 @@ class _MeetingViewState extends State<MeetingView> {
                               audioEnabled: _initialAudio,
                               videoEnabled: _initialVideo,
                             ),
+                          ),
+                          const SizedBox(height: 10),
+                          CustomButton(
+                            text: s.connectionLog,
+                            icon: Icons.terminal_rounded,
+                            isOutlined: true,
+                            onPressed: () => showMeetingLogsSheet(context),
                           ),
                           const SizedBox(height: 10),
                           CustomButton(

@@ -76,5 +76,9 @@
     "showAll": "عرض الكل",
     "autoJoiningWhenHostStarts": "سيتم دخولك تلقائياً فور بدء المعلم للاجتماع",
     "reconnectingStatus": "جاري إعادة الاتصال...",
+    "connectionLog": "سجل الاتصال",
+    "copyLogs": "نسخ السجل",
+    "clearLogs": "مسح",
+    "logsCopied": "تم نسخ سجل الاتصال",
     "notificationsDescription": "تلقي تنبيهات عند موعد الاجتماعات المجدولة"
 }

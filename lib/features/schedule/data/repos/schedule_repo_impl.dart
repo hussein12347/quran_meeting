@@ -167,7 +167,7 @@ class ScheduleRepoImpl implements ScheduleRepo {
 
       final updated = await _db.update(
         tableName: MeetingSchedule,
-        ColumnIDName: kMeetingIdColumn,
+        columnIdName: kMeetingIdColumn,
         id: meeting.id,
         values: meeting.toMap(),
       );
@@ -220,7 +220,7 @@ class ScheduleRepoImpl implements ScheduleRepo {
       final deleted = await _db.delete(
         tableName: MeetingSchedule,
         id: meeting.id,
-        ColumnIDName: kMeetingIdColumn,
+        columnIdName: kMeetingIdColumn,
       );
       if (!deleted) {
         return const Left(DatabaseFailure('Failed to delete meeting'));

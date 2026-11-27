@@ -37,8 +37,11 @@ class MessageLookup extends MessageLookupByLibrary {
         "chat": MessageLookupByLibrary.simpleMessage("Chat"),
         "chooseDaysOfWeek":
             MessageLookupByLibrary.simpleMessage("Choose Days of Week"),
+        "clearLogs": MessageLookupByLibrary.simpleMessage("Clear"),
         "connectingToMeeting":
             MessageLookupByLibrary.simpleMessage("Connecting to meeting..."),
+        "connectionLog": MessageLookupByLibrary.simpleMessage("Connection Log"),
+        "copyLogs": MessageLookupByLibrary.simpleMessage("Copy Log"),
         "createMeeting": MessageLookupByLibrary.simpleMessage("Create Meeting"),
         "createOrFollowQuranMeetings": MessageLookupByLibrary.simpleMessage(
             "Create or follow Quran meetings"),
@@ -70,6 +73,8 @@ class MessageLookup extends MessageLookupByLibrary {
         "lightMode": MessageLookupByLibrary.simpleMessage("Light"),
         "linkCopied":
             MessageLookupByLibrary.simpleMessage("Meeting link copied"),
+        "logsCopied":
+            MessageLookupByLibrary.simpleMessage("Connection log copied"),
         "meetingSavedFromLink": MessageLookupByLibrary.simpleMessage(
             "Meeting saved and notifications enabled"),
         "meetingUpdatedFromLink": MessageLookupByLibrary.simpleMessage(

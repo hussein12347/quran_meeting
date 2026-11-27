@@ -76,5 +76,9 @@
     "showAll": "Show all",
     "autoJoiningWhenHostStarts": "You will join automatically once the host starts",
     "reconnectingStatus": "Reconnecting...",
+    "connectionLog": "Connection Log",
+    "copyLogs": "Copy Log",
+    "clearLogs": "Clear",
+    "logsCopied": "Connection log copied",
     "notificationsDescription": "Receive alerts for scheduled meetings"
 }

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:bloc/bloc.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+    show TargetPlatform, debugPrint, defaultTargetPlatform, kIsWeb;
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:meta/meta.dart';
 import 'package:p2p_rooms/p2p_rooms.dart';
@@ -32,6 +32,25 @@ class MeetingCubit extends Cubit<MeetingState> {
   final Map<String, RTCVideoRenderer> remoteRenderers = {};
   final Map<String, RTCVideoRenderer> screenRenderers = {};
   final List<MeetingChatMessage> _chatMessages = [];
+  final List<String> _connectionLogs = [];
+
+  List<String> get connectionLogs => List.unmodifiable(_connectionLogs);
+
+  void _addLog(String message) {
+    final now = DateTime.now();
+    final ts =
+        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}';
+    final line = '[$ts] $message';
+    debugPrint('[MeetingLog] $line');
+    _connectionLogs.insert(0, line);
+    if (_connectionLogs.length > 250) {
+      _connectionLogs.removeLast();
+    }
+  }
+
+  void clearLogs() {
+    _connectionLogs.clear();
+  }
 
   bool _audioMuted = false;
   int _unreadChatCount = 0;
@@ -62,6 +81,11 @@ class MeetingCubit extends Cubit<MeetingState> {
         await localRenderer.initialize();
         _localRendererInitialized = true;
       }
+      _addLog(
+        'Connecting (${meeting.isHost ? "HOST" : "GUEST"}) room=${meeting.id}, '
+        'relays=${P2PMeetingService.defaultNostrRelays.length}, '
+        'turn=${P2PMeetingService.hasTurnCredentials}',
+      );
       final result = await _service.connect(
         meeting: meeting,
         displayName: displayName,
@@ -70,6 +94,7 @@ class MeetingCubit extends Cubit<MeetingState> {
         joinTimeout: meeting.isHost
             ? const Duration(seconds: 45)
             : const Duration(seconds: 10),
+        logger: (msg) => _addLog('[P2P] $msg'),
       );
       if (_disposed || _ending) {
         await result.p2p.dispose();
@@ -110,9 +135,15 @@ class MeetingCubit extends Cubit<MeetingState> {
       // Catch up with shares and streams that started before we subscribed.
       await _reconcileShares();
       unawaited(refreshDevices());
+      _addLog(
+        'Connected: selfId=${result.room.selfId}, hostId=${result.room.hostId}',
+      );
       _emitConnected();
     } on P2PException catch (e) {
       if (_disposed || _ending) return;
+      _addLog(
+        'P2PException(${e.code.name}): ${e.message}${e.cause != null ? " | cause=${e.cause}" : ""}',
+      );
       final isWaitingError =
           !meeting.isHost &&
           (e.code == P2PErrorCode.joinTimeout ||
@@ -130,6 +161,7 @@ class MeetingCubit extends Cubit<MeetingState> {
       }
     } catch (e) {
       if (_disposed || _ending) return;
+      _addLog('Error: $e');
       if (!meeting.isHost) {
         _scheduleAutoRetry(
           displayName: displayName,
@@ -209,6 +241,8 @@ class MeetingCubit extends Cubit<MeetingState> {
     final room = _room;
     if (_disposed || room == null) return;
 
+    _logRoomEvent(event);
+
     if (event is RemoteStreamChanged) {
       final stream = event.stream;
       if (stream == null) {
@@ -261,6 +295,43 @@ class MeetingCubit extends Cubit<MeetingState> {
 
     if (!_disposed) {
       _emitConnected();
+    }
+  }
+
+  void _logRoomEvent(RoomEvent event) {
+    switch (event) {
+      case ConnectionStateChanged(:final state):
+        _addLog('Room connectionState -> ${state.name}');
+      case ParticipantJoined(:final participant):
+        _addLog(
+          'Joined: ${participant.displayName ?? participant.id} (${participant.id})',
+        );
+      case ParticipantLeft(:final participant, :final reason):
+        _addLog(
+          'Left: ${participant.displayName ?? participant.id} (${reason.name})',
+        );
+      case ParticipantConnectionChanged(:final participantId, :final state):
+        _addLog('Peer $participantId state -> ${state.name}');
+      case Reconnecting(:final participantId, :final attempt, :final delay):
+        _addLog(
+          'Reconnecting $participantId (attempt $attempt, delay ${delay.inMilliseconds}ms)',
+        );
+      case Reconnected(:final participantId):
+        _addLog('Reconnected $participantId');
+      case ConnectionError(:final participantId, :final error):
+        _addLog(
+          'ConnectionError (${participantId ?? "room"}): ${error.code.name} - ${error.message}',
+        );
+      case ScreenShareStream(:final participantId):
+        _addLog('ScreenShareStream from $participantId');
+      case ScreenShareStopped(:final participantId, :final reason):
+        _addLog('ScreenShareStopped $participantId (${reason.name})');
+      case RoomClosed():
+        _addLog('RoomClosed by host');
+      case RoomLeft():
+        _addLog('RoomLeft');
+      default:
+        break;
     }
   }
 

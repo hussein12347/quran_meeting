@@ -4,7 +4,7 @@ import 'package:quran_meeting/features/meeting/presentation/manger/cubit/meeting
 import 'package:quran_meeting/features/meeting/presentation/views/widgets/meeting_chat_panel.dart';
 import 'package:quran_meeting/features/meeting/presentation/views/widgets/meeting_controls_bar.dart';
 import 'package:quran_meeting/features/meeting/presentation/views/widgets/meeting_devices_sheet.dart';
-
+import 'package:quran_meeting/features/meeting/presentation/views/widgets/meeting_logs_sheet.dart';
 import 'package:quran_meeting/features/meeting/presentation/views/widgets/meeting_participants_panel.dart';
 import 'package:quran_meeting/features/meeting/presentation/views/widgets/meeting_tablet_layout.dart';
 import 'package:quran_meeting/features/meeting/presentation/views/widgets/meeting_top_bar.dart';
@@ -37,6 +37,7 @@ class MeetingDesktopLayout extends StatelessWidget {
           participantCount: state.participants.length,
           connectionState: state.connectionState,
           onShareLink: onShareLink,
+          onOpenLogs: () => showMeetingLogsSheet(context),
         ),
         Expanded(
           child: Row(

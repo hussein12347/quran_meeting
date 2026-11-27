@@ -45,6 +45,8 @@ dependencies:
     path: packages/p2p_rooms
   sqflite_common_ffi: ^2.4.7
   sqflite: ^2.4.6
+  path: ^1.9.1
+  path_provider: ^2.1.6
   animated_custom_dropdown: ^4.0.0
   awesome_snackbar_content: ^0.1.8
   bloc: ^9.2.2

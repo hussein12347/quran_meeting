@@ -9,12 +9,14 @@ class MeetingTopBar extends StatelessWidget {
     required this.participantCount,
     required this.connectionState,
     required this.onShareLink,
+    this.onOpenLogs,
   });
 
   final String title;
   final int participantCount;
   final RoomConnectionState connectionState;
   final VoidCallback onShareLink;
+  final VoidCallback? onOpenLogs;
 
   @override
   Widget build(BuildContext context) {
@@ -74,6 +76,12 @@ class MeetingTopBar extends StatelessWidget {
               ],
             ),
           ),
+          if (onOpenLogs != null)
+            IconButton(
+              tooltip: s.connectionLog,
+              onPressed: onOpenLogs,
+              icon: const Icon(Icons.terminal_rounded, color: Colors.white70),
+            ),
           IconButton(
             tooltip: s.shareLink,
             onPressed: onShareLink,

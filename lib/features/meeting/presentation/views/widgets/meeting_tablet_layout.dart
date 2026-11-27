@@ -4,7 +4,7 @@ import 'package:quran_meeting/features/meeting/presentation/manger/cubit/meeting
 import 'package:quran_meeting/features/meeting/presentation/views/widgets/meeting_chat_panel.dart';
 import 'package:quran_meeting/features/meeting/presentation/views/widgets/meeting_controls_bar.dart';
 import 'package:quran_meeting/features/meeting/presentation/views/widgets/meeting_devices_sheet.dart';
-
+import 'package:quran_meeting/features/meeting/presentation/views/widgets/meeting_logs_sheet.dart';
 import 'package:quran_meeting/features/meeting/presentation/views/widgets/meeting_participants_panel.dart';
 import 'package:quran_meeting/features/meeting/presentation/views/widgets/meeting_top_bar.dart';
 import 'package:quran_meeting/features/meeting/presentation/views/widgets/meeting_video_grid.dart';
@@ -38,6 +38,7 @@ class MeetingTabletLayout extends StatelessWidget {
           participantCount: state.participants.length,
           connectionState: state.connectionState,
           onShareLink: onShareLink,
+          onOpenLogs: () => showMeetingLogsSheet(context),
         ),
         Expanded(
           child: Row(
@@ -93,7 +94,7 @@ class MeetingTabletLayout extends StatelessWidget {
                 ? MeetingSidePanel.none
                 : MeetingSidePanel.participants,
           ),
-            onOpenDevices: () => showMeetingDevicesSheet(context),
+          onOpenDevices: () => showMeetingDevicesSheet(context),
           onLeave: cubit.leaveMeeting,
           onEndForAll: cubit.endMeetingForAll,
         ),
@@ -101,4 +102,3 @@ class MeetingTabletLayout extends StatelessWidget {
     );
   }
 }
-

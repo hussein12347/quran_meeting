@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:p2p_rooms/p2p_rooms.dart';
+import 'package:quran_meeting/core/utiles/const/const.dart';
 import 'package:quran_meeting/features/schedule/data/models/scheduled_meeting_item_model.dart';
 
 class P2PMeetingService {
@@ -11,11 +12,14 @@ class P2PMeetingService {
   static const String _envTurnUrl = String.fromEnvironment('TURN_URL');
   static const String _envTurnProvider = String.fromEnvironment(
     'TURN_PROVIDER',
-    defaultValue: 'metered',
+    defaultValue: kTurnProvider,
   );
 
   static final List<Uri> defaultNostrRelays = [
+    Uri.parse('wss://quran-maglis.recitequrankarem.workers.dev'),
     Uri.parse('wss://relay.damus.io'),
+    Uri.parse('wss://relay.primal.net'),
+    Uri.parse('wss://relay.snort.social'),
     Uri.parse('wss://nos.lol'),
     Uri.parse('wss://relay.nostr.band'),
   ];
@@ -29,10 +33,22 @@ class P2PMeetingService {
     return Uint8List.fromList(digest.bytes);
   }
 
+  static String get _resolvedTurnUser => _envTurnUser.trim().isNotEmpty
+      ? _envTurnUser.trim()
+      : kTurnUsername.trim();
+
+  static String get _resolvedTurnPass => _envTurnPass.trim().isNotEmpty
+      ? _envTurnPass.trim()
+      : kTurnCredential.trim();
+
+  static String get _resolvedTurnUrl => _envTurnUrl.trim().isNotEmpty
+      ? _envTurnUrl.trim()
+      : kTurnCustomUrl.trim();
+
   static IceConfig buildIceConfig() {
-    var ice = PublicStun.config;
-    final user = _envTurnUser.trim();
-    final pass = _envTurnPass.trim();
+    var ice = IceConfig(servers: [...PublicStun.all, PublicStun.googleExtra]);
+    final user = _resolvedTurnUser;
+    final pass = _resolvedTurnPass;
 
     if (user.isNotEmpty && pass.isNotEmpty) {
       final turnServers = switch (_envTurnProvider.toLowerCase()) {
@@ -40,8 +56,8 @@ class P2PMeetingService {
           username: user,
           credential: pass,
         ),
-        'custom' when _envTurnUrl.trim().isNotEmpty => TurnServers.custom(
-          urls: [_envTurnUrl.trim()],
+        'custom' when _resolvedTurnUrl.isNotEmpty => TurnServers.custom(
+          urls: [_resolvedTurnUrl],
           username: user,
           credential: pass,
         ),
@@ -50,8 +66,22 @@ class P2PMeetingService {
       ice = ice.withServers(turnServers);
     }
 
+    if (kFallbackTurnUsername.isNotEmpty &&
+        kFallbackTurnCredential.isNotEmpty) {
+      ice = ice.withServers(
+        TurnServers.expressTurn(
+          username: kFallbackTurnUsername,
+          credential: kFallbackTurnCredential,
+        ),
+      );
+    }
+
     return ice;
   }
+
+  static bool get hasTurnCredentials =>
+      (_resolvedTurnUser.isNotEmpty && _resolvedTurnPass.isNotEmpty) ||
+      kIceCredentialsUrl.trim().isNotEmpty;
 
   Future<({P2PRooms p2p, Room room})> connect({
     required ScheduledMeetingItemModel meeting,
@@ -59,6 +89,7 @@ class P2PMeetingService {
     bool audioEnabled = true,
     bool videoEnabled = false,
     Duration? joinTimeout,
+    P2PLogger? logger,
   }) async {
     final p2p = P2PRooms();
     final adapter = NostrSignalingAdapter(
@@ -66,10 +97,16 @@ class P2PMeetingService {
       initialSecret: deriveNostrSecret(meeting),
     );
 
+    final iceProviders = <IceServerProvider>[
+      if (kIceCredentialsUrl.trim().isNotEmpty)
+        HttpIceServerProvider(Uri.parse(kIceCredentialsUrl.trim())),
+    ];
+
     await p2p.initialize(
       config: P2PConfig(
         signaling: adapter,
         ice: buildIceConfig(),
+        iceProviders: iceProviders,
         retry: const RetryPolicy(
           maxAttempts: 12,
           initialDelay: Duration(seconds: 1),
@@ -77,6 +114,7 @@ class P2PMeetingService {
           iceRestartAttempts: 4,
         ),
         joinTimeout: joinTimeout ?? const Duration(seconds: 45),
+        logger: logger,
       ),
     );
 

@@ -5,7 +5,7 @@ abstract class CRUD {
   });
 
   Future<bool> update({
-    required String ColumnIDName,
+    required String columnIdName,
     required String tableName,
     required String id,
     required Map<String, dynamic> values,
@@ -14,7 +14,7 @@ abstract class CRUD {
   Future<bool> delete({
     required String tableName,
     required String id,
-    required String ColumnIDName,
+    required String columnIdName,
   });
 
   Future<List<Map<String, Object?>>> select({

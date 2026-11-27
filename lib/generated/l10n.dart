@@ -823,6 +823,46 @@ class S {
     );
   }
 
+  /// `Connection Log`
+  String get connectionLog {
+    return Intl.message(
+      'Connection Log',
+      name: 'connectionLog',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Copy Log`
+  String get copyLogs {
+    return Intl.message(
+      'Copy Log',
+      name: 'copyLogs',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Clear`
+  String get clearLogs {
+    return Intl.message(
+      'Clear',
+      name: 'clearLogs',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Connection log copied`
+  String get logsCopied {
+    return Intl.message(
+      'Connection log copied',
+      name: 'logsCopied',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Receive alerts for scheduled meetings`
   String get notificationsDescription {
     return Intl.message(
