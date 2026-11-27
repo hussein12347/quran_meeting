@@ -1,0 +1,52 @@
+name: p2p_rooms
+description: >-
+  Serverless-first peer-to-peer rooms for Flutter on top of flutter_webrtc:
+  full-mesh audio, video, JSON and binary data channels with pluggable signaling
+  (manual QR/copy-paste, LAN, or self-hosted WebSocket) on mobile, desktop and web.
+version: 0.4.0
+publish_to: none
+topics:
+  - webrtc
+  - p2p
+  - networking
+  - realtime
+  - flutter
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+  flutter: ">=3.19.0"
+
+platforms:
+  android:
+  ios:
+  linux:
+  macos:
+  web:
+  windows:
+
+dependencies:
+  flutter:
+    sdk: flutter
+  archive: ^4.7.1
+  bip340: ^0.3.0  # 0.3.1+ needs pointycastle 4; nostr_core_dart needs 3
+  crypto: ^3.0.3
+  cryptography: ^2.7.0
+  flutter_webrtc: ^1.6.3
+  http: ^1.2.2
+  # The pinned nostr-dart commit references shared_preferences without
+  # declaring it; declare it here so the package is self-contained.
+  shared_preferences: ^2.3.0
+  # The pub.dev release (1.0.1) pins http ^0.13 and is older than the source this
+  # chat layer was written against, so depend on the repository at a fixed commit.
+  # (A package with a git dependency cannot be published to pub.dev.)
+  nostr_core_dart:
+    git:
+      url: https://github.com/0xchat-app/nostr-dart.git
+      ref: 41fe8f734f4c3e006995029f14c6a2985008c5bb
+  web_socket_channel: ^3.0.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  stream_channel: ^2.1.2
+  flutter_lints: ^4.0.0

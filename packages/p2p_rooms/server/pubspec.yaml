@@ -1,0 +1,7 @@
+name: p2p_rooms_signaling
+description: Self-hosted WebSocket relay for p2p_rooms signaling. Forwards opaque envelopes only.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"

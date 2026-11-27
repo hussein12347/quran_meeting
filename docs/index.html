@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quran Meeting - الانضمام للاجتماع</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0e1014;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 16px;
+    }
+    .card {
+      background: #1a1d24;
+      border-radius: 16px;
+      padding: 24px;
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+    .btn {
+      display: inline-block;
+      background: #0d9488;
+      color: #fff;
+      text-decoration: none;
+      padding: 12px 24px;
+      border-radius: 12px;
+      font-weight: 700;
+      margin-top: 16px;
+    }
+    .code {
+      margin-top: 16px;
+      background: #111318;
+      padding: 10px;
+      border-radius: 10px;
+      font-family: monospace;
+      word-break: break-all;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>📖 Quran Meeting</h2>
+    <p>جاري تحويلك إلى التطبيق للانضمام للاجتماع...</p>
+    <a id="openBtn" class="btn" href="#">فتح التطبيق الآن</a>
+    <div id="codeBox" class="code" style="display:none;"></div>
+  </div>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const data = params.get('data');
+    if (data) {
+      const appUrl = 'quranmeeting://meeting?data=' + encodeURIComponent(data);
+      document.getElementById('openBtn').href = appUrl;
+      const box = document.getElementById('codeBox');
+      box.style.display = 'block';
+      box.textContent = 'QM:' + data;
+      window.location.href = appUrl;
+    }
+  </script>
+</body>
+</html>
+
