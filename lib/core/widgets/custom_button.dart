@@ -68,11 +68,7 @@ class CustomButton extends StatelessWidget {
                 const SizedBox(width: 8),
               ],
               Flexible(
-                child: Text(
-                  text,
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1,
-                ),
+                child: Text(text, overflow: TextOverflow.ellipsis, maxLines: 1),
               ),
             ],
           );
@@ -131,4 +127,3 @@ class CustomButton extends StatelessWidget {
     );
   }
 }
-

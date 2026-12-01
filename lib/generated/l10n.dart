@@ -1,6 +1,7 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+
 import 'intl/messages_all.dart';
 
 // **************************************************************************
@@ -18,8 +19,10 @@ class S {
   static S? _current;
 
   static S get current {
-    assert(_current != null,
-        'No instance of S was loaded. Try to initialize the S delegate before accessing S.current.');
+    assert(
+      _current != null,
+      'No instance of S was loaded. Try to initialize the S delegate before accessing S.current.',
+    );
     return _current!;
   }
 
@@ -41,8 +44,10 @@ class S {
 
   static S of(BuildContext context) {
     final instance = S.maybeOf(context);
-    assert(instance != null,
-        'No instance of S present in the widget tree. Did you add S.delegate in localizationsDelegates?');
+    assert(
+      instance != null,
+      'No instance of S present in the widget tree. Did you add S.delegate in localizationsDelegates?',
+    );
     return instance!;
   }
 
@@ -52,62 +57,32 @@ class S {
 
   /// `Home`
   String get home {
-    return Intl.message(
-      'Home',
-      name: 'home',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Home', name: 'home', desc: '', args: []);
   }
 
   /// `Quran`
   String get quran {
-    return Intl.message(
-      'Quran',
-      name: 'quran',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Quran', name: 'quran', desc: '', args: []);
   }
 
   /// `One-time`
   String get oneTime {
-    return Intl.message(
-      'One-time',
-      name: 'oneTime',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('One-time', name: 'oneTime', desc: '', args: []);
   }
 
   /// `Recurring`
   String get recurring {
-    return Intl.message(
-      'Recurring',
-      name: 'recurring',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Recurring', name: 'recurring', desc: '', args: []);
   }
 
   /// `Date`
   String get date {
-    return Intl.message(
-      'Date',
-      name: 'date',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Date', name: 'date', desc: '', args: []);
   }
 
   /// `Time`
   String get time {
-    return Intl.message(
-      'Time',
-      name: 'time',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Time', name: 'time', desc: '', args: []);
   }
 
   /// `Create Meeting`
@@ -132,82 +107,42 @@ class S {
 
   /// `Add Time`
   String get addTime {
-    return Intl.message(
-      'Add Time',
-      name: 'addTime',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Add Time', name: 'addTime', desc: '', args: []);
   }
 
   /// `Sunday`
   String get sunday {
-    return Intl.message(
-      'Sunday',
-      name: 'sunday',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Sunday', name: 'sunday', desc: '', args: []);
   }
 
   /// `Monday`
   String get monday {
-    return Intl.message(
-      'Monday',
-      name: 'monday',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Monday', name: 'monday', desc: '', args: []);
   }
 
   /// `Tuesday`
   String get tuesday {
-    return Intl.message(
-      'Tuesday',
-      name: 'tuesday',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Tuesday', name: 'tuesday', desc: '', args: []);
   }
 
   /// `Wednesday`
   String get wednesday {
-    return Intl.message(
-      'Wednesday',
-      name: 'wednesday',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Wednesday', name: 'wednesday', desc: '', args: []);
   }
 
   /// `Thursday`
   String get thursday {
-    return Intl.message(
-      'Thursday',
-      name: 'thursday',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Thursday', name: 'thursday', desc: '', args: []);
   }
 
   /// `Friday`
   String get friday {
-    return Intl.message(
-      'Friday',
-      name: 'friday',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Friday', name: 'friday', desc: '', args: []);
   }
 
   /// `Saturday`
   String get saturday {
-    return Intl.message(
-      'Saturday',
-      name: 'saturday',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Saturday', name: 'saturday', desc: '', args: []);
   }
 
   /// `Please select at least one day`
@@ -242,12 +177,7 @@ class S {
 
   /// `Meetings`
   String get meetings {
-    return Intl.message(
-      'Meetings',
-      name: 'meetings',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Meetings', name: 'meetings', desc: '', args: []);
   }
 
   /// `Create or follow Quran meetings`
@@ -285,12 +215,7 @@ class S {
 
   /// `Settings`
   String get settings {
-    return Intl.message(
-      'Settings',
-      name: 'settings',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Settings', name: 'settings', desc: '', args: []);
   }
 
   /// `Customize appearance, language, and notifications`
@@ -305,82 +230,42 @@ class S {
 
   /// `Appearance`
   String get appearance {
-    return Intl.message(
-      'Appearance',
-      name: 'appearance',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Appearance', name: 'appearance', desc: '', args: []);
   }
 
   /// `Theme Mode`
   String get themeMode {
-    return Intl.message(
-      'Theme Mode',
-      name: 'themeMode',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Theme Mode', name: 'themeMode', desc: '', args: []);
   }
 
   /// `Light`
   String get lightMode {
-    return Intl.message(
-      'Light',
-      name: 'lightMode',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Light', name: 'lightMode', desc: '', args: []);
   }
 
   /// `Dark`
   String get darkMode {
-    return Intl.message(
-      'Dark',
-      name: 'darkMode',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Dark', name: 'darkMode', desc: '', args: []);
   }
 
   /// `App Color`
   String get appColor {
-    return Intl.message(
-      'App Color',
-      name: 'appColor',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('App Color', name: 'appColor', desc: '', args: []);
   }
 
   /// `Language`
   String get language {
-    return Intl.message(
-      'Language',
-      name: 'language',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Language', name: 'language', desc: '', args: []);
   }
 
   /// `العربية`
   String get arabic {
-    return Intl.message(
-      'العربية',
-      name: 'arabic',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('العربية', name: 'arabic', desc: '', args: []);
   }
 
   /// `English`
   String get english {
-    return Intl.message(
-      'English',
-      name: 'english',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('English', name: 'english', desc: '', args: []);
   }
 
   /// `Notifications`
@@ -415,32 +300,17 @@ class S {
 
   /// `Edit`
   String get edit {
-    return Intl.message(
-      'Edit',
-      name: 'edit',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Edit', name: 'edit', desc: '', args: []);
   }
 
   /// `Delete`
   String get delete {
-    return Intl.message(
-      'Delete',
-      name: 'delete',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Delete', name: 'delete', desc: '', args: []);
   }
 
   /// `Share Link`
   String get shareLink {
-    return Intl.message(
-      'Share Link',
-      name: 'shareLink',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Share Link', name: 'shareLink', desc: '', args: []);
   }
 
   /// `Join Meeting`
@@ -505,62 +375,32 @@ class S {
 
   /// `Retry`
   String get retry {
-    return Intl.message(
-      'Retry',
-      name: 'retry',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Retry', name: 'retry', desc: '', args: []);
   }
 
   /// `Host`
   String get hostBadge {
-    return Intl.message(
-      'Host',
-      name: 'hostBadge',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Host', name: 'hostBadge', desc: '', args: []);
   }
 
   /// `You`
   String get youLabel {
-    return Intl.message(
-      'You',
-      name: 'youLabel',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('You', name: 'youLabel', desc: '', args: []);
   }
 
   /// `Unmute mic`
   String get micOn {
-    return Intl.message(
-      'Unmute mic',
-      name: 'micOn',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Unmute mic', name: 'micOn', desc: '', args: []);
   }
 
   /// `Mute mic`
   String get micOff {
-    return Intl.message(
-      'Mute mic',
-      name: 'micOff',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Mute mic', name: 'micOff', desc: '', args: []);
   }
 
   /// `Turn on camera`
   String get cameraOn {
-    return Intl.message(
-      'Turn on camera',
-      name: 'cameraOn',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Turn on camera', name: 'cameraOn', desc: '', args: []);
   }
 
   /// `Turn off camera`
@@ -575,12 +415,7 @@ class S {
 
   /// `Flip camera`
   String get flipCamera {
-    return Intl.message(
-      'Flip camera',
-      name: 'flipCamera',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Flip camera', name: 'flipCamera', desc: '', args: []);
   }
 
   /// `Share screen`
@@ -605,12 +440,7 @@ class S {
 
   /// `Chat`
   String get chat {
-    return Intl.message(
-      'Chat',
-      name: 'chat',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Chat', name: 'chat', desc: '', args: []);
   }
 
   /// `Participants`
@@ -625,22 +455,12 @@ class S {
 
   /// `Leave`
   String get leaveMeeting {
-    return Intl.message(
-      'Leave',
-      name: 'leaveMeeting',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Leave', name: 'leaveMeeting', desc: '', args: []);
   }
 
   /// `End for all`
   String get endMeeting {
-    return Intl.message(
-      'End for all',
-      name: 'endMeeting',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('End for all', name: 'endMeeting', desc: '', args: []);
   }
 
   /// `Type a message...`
@@ -695,12 +515,7 @@ class S {
 
   /// `Join by Code`
   String get joinByCode {
-    return Intl.message(
-      'Join by Code',
-      name: 'joinByCode',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Join by Code', name: 'joinByCode', desc: '', args: []);
   }
 
   /// `Paste meeting code or link`
@@ -725,42 +540,22 @@ class S {
 
   /// `Devices`
   String get devices {
-    return Intl.message(
-      'Devices',
-      name: 'devices',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Devices', name: 'devices', desc: '', args: []);
   }
 
   /// `Microphone`
   String get microphone {
-    return Intl.message(
-      'Microphone',
-      name: 'microphone',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Microphone', name: 'microphone', desc: '', args: []);
   }
 
   /// `Speaker`
   String get speaker {
-    return Intl.message(
-      'Speaker',
-      name: 'speaker',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Speaker', name: 'speaker', desc: '', args: []);
   }
 
   /// `Camera`
   String get camera {
-    return Intl.message(
-      'Camera',
-      name: 'camera',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Camera', name: 'camera', desc: '', args: []);
   }
 
   /// `No devices found`
@@ -795,12 +590,7 @@ class S {
 
   /// `Show all`
   String get showAll {
-    return Intl.message(
-      'Show all',
-      name: 'showAll',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Show all', name: 'showAll', desc: '', args: []);
   }
 
   /// `You will join automatically once the host starts`
@@ -835,22 +625,12 @@ class S {
 
   /// `Copy Log`
   String get copyLogs {
-    return Intl.message(
-      'Copy Log',
-      name: 'copyLogs',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Copy Log', name: 'copyLogs', desc: '', args: []);
   }
 
   /// `Clear`
   String get clearLogs {
-    return Intl.message(
-      'Clear',
-      name: 'clearLogs',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Clear', name: 'clearLogs', desc: '', args: []);
   }
 
   /// `Connection log copied`

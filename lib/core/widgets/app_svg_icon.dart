@@ -3,12 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 /// Renders a theme-tinted SVG asset from `assets/icons/`.
 class AppSvgIcon extends StatelessWidget {
-  const AppSvgIcon(
-    this.assetPath, {
-    super.key,
-    this.size = 20,
-    this.color,
-  });
+  const AppSvgIcon(this.assetPath, {super.key, this.size = 20, this.color});
 
   final String assetPath;
   final double size;
@@ -17,7 +12,9 @@ class AppSvgIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectiveColor =
-        color ?? IconTheme.of(context).color ?? Theme.of(context).colorScheme.onSurface;
+        color ??
+        IconTheme.of(context).color ??
+        Theme.of(context).colorScheme.onSurface;
     return SvgPicture.asset(
       assetPath,
       width: size,
@@ -46,4 +43,3 @@ abstract final class AppIcons {
   static const String endCall = 'assets/icons/end_call.svg';
   static const String shareLink = 'assets/icons/share_link.svg';
 }
-
