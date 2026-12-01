@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:quran_meeting/core/widgets/app_svg_icon.dart';
 
 class CustomButton extends StatelessWidget {
   const CustomButton({
@@ -6,12 +7,13 @@ class CustomButton extends StatelessWidget {
     required this.text,
     required this.onPressed,
     this.icon,
+    this.svgAsset,
     this.isLoading = false,
     this.isOutlined = false,
     this.isExpanded = true,
     this.width,
     this.height = 50,
-    this.borderRadius = 12,
+    this.borderRadius = 14,
     this.backgroundColor,
     this.foregroundColor,
   });
@@ -19,6 +21,7 @@ class CustomButton extends StatelessWidget {
   final String text;
   final VoidCallback? onPressed;
   final IconData? icon;
+  final String? svgAsset;
   final bool isLoading;
   final bool isOutlined;
   final bool isExpanded;
@@ -51,7 +54,16 @@ class CustomButton extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (icon != null) ...[
+              if (svgAsset != null) ...[
+                AppSvgIcon(
+                  svgAsset!,
+                  size: 19,
+                  color: isOutlined
+                      ? (foregroundColor ?? colorScheme.primary)
+                      : (foregroundColor ?? colorScheme.onPrimary),
+                ),
+                const SizedBox(width: 8),
+              ] else if (icon != null) ...[
                 Icon(icon, size: 20),
                 const SizedBox(width: 8),
               ],

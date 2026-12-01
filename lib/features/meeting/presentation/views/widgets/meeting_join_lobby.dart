@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:quran_meeting/core/utiles/helper/show_messages.dart';
+import 'package:quran_meeting/core/widgets/app_surface_card.dart';
+import 'package:quran_meeting/core/widgets/app_svg_icon.dart';
 import 'package:quran_meeting/core/widgets/custom_button.dart';
 import 'package:quran_meeting/generated/l10n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -72,57 +74,58 @@ class _MeetingJoinLobbyState extends State<MeetingJoinLobby> {
     final s = S.of(context);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.meetingTitle)),
+      appBar: AppBar(
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Text(widget.meetingTitle),
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
-              child: Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: theme.cardColor,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: colorScheme.outlineVariant.withValues(
-                      alpha: isDark ? 0.25 : 0.45,
-                    ),
-                  ),
-                  boxShadow: isDark
-                      ? null
-                      : [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.05),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                ),
+              child: AppSurfaceCard(
+                padding: const EdgeInsets.all(26),
+                borderRadius: 24,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    CircleAvatar(
-                      radius: 32,
-                      backgroundColor: colorScheme.primary.withValues(
-                        alpha: 0.12,
-                      ),
-                      child: Icon(
-                        Icons.videocam_rounded,
-                        size: 32,
-                        color: colorScheme.primary,
+                    Center(
+                      child: Container(
+                        width: 72,
+                        height: 72,
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              colorScheme.primary.withValues(alpha: 0.18),
+                              colorScheme.primary.withValues(alpha: 0.06),
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(
+                            color: colorScheme.primary.withValues(alpha: 0.2),
+                          ),
+                        ),
+                        child: AppSvgIcon(
+                          AppIcons.quranLogo,
+                          size: 36,
+                          color: colorScheme.primary,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 18),
                     Text(
                       s.readyToJoin,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -133,7 +136,7 @@ class _MeetingJoinLobbyState extends State<MeetingJoinLobby> {
                         color: colorScheme.onSurface.withValues(alpha: 0.65),
                       ),
                     ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 24),
                     TextField(
                       controller: _nameController,
                       textInputAction: TextInputAction.done,
@@ -141,49 +144,118 @@ class _MeetingJoinLobbyState extends State<MeetingJoinLobby> {
                       decoration: InputDecoration(
                         labelText: s.enterYourName,
                         prefixIcon: const Icon(Icons.person_outline_rounded),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 18),
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        FilterChip(
-                          avatar: Icon(
-                            _audioEnabled
-                                ? Icons.mic_rounded
-                                : Icons.mic_off_rounded,
-                            size: 18,
+                        Expanded(
+                          child: _LobbyMediaToggle(
+                            svgAsset: _audioEnabled
+                                ? AppIcons.micOn
+                                : AppIcons.micOff,
+                            label: _audioEnabled ? s.micOn : s.micOff,
+                            selected: _audioEnabled,
+                            onTap: () =>
+                                setState(() => _audioEnabled = !_audioEnabled),
                           ),
-                          label: Text(s.micOn),
-                          selected: _audioEnabled,
-                          onSelected: (v) =>
-                              setState(() => _audioEnabled = v),
                         ),
                         const SizedBox(width: 12),
-                        FilterChip(
-                          avatar: Icon(
-                            _videoEnabled
-                                ? Icons.videocam_rounded
-                                : Icons.videocam_off_rounded,
-                            size: 18,
+                        Expanded(
+                          child: _LobbyMediaToggle(
+                            svgAsset: _videoEnabled
+                                ? AppIcons.cameraOn
+                                : AppIcons.cameraOff,
+                            label: _videoEnabled ? s.cameraOn : s.cameraOff,
+                            selected: _videoEnabled,
+                            onTap: () =>
+                                setState(() => _videoEnabled = !_videoEnabled),
                           ),
-                          label: Text(s.cameraOn),
-                          selected: _videoEnabled,
-                          onSelected: (v) =>
-                              setState(() => _videoEnabled = v),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 24),
                     CustomButton(
                       text: s.joinMeeting,
-                      icon: Icons.login_rounded,
+                      svgAsset: AppIcons.joinCode,
                       onPressed: _handleJoin,
                     ),
                   ],
                 ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LobbyMediaToggle extends StatelessWidget {
+  const _LobbyMediaToggle({
+    required this.svgAsset,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String svgAsset;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            color: selected
+                ? colorScheme.primary.withValues(alpha: 0.12)
+                : colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected
+                  ? colorScheme.primary.withValues(alpha: 0.5)
+                  : colorScheme.outlineVariant.withValues(alpha: 0.35),
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AppSvgIcon(
+                svgAsset,
+                size: 18,
+                color: selected
+                    ? colorScheme.primary
+                    : colorScheme.onSurface.withValues(alpha: 0.65),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: selected
+                        ? colorScheme.primary
+                        : colorScheme.onSurface.withValues(alpha: 0.78),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

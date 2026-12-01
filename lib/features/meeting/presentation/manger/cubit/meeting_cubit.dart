@@ -15,9 +15,8 @@ import 'package:quran_meeting/features/schedule/data/models/scheduled_meeting_it
 part 'meeting_state.dart';
 
 class MeetingCubit extends Cubit<MeetingState> {
-  MeetingCubit({required this.meeting, required P2PMeetingService service})
-    : _service = service,
-      super(MeetingConnecting());
+  MeetingCubit({required this.meeting, required this._service})
+    : super(MeetingConnecting());
 
   final ScheduledMeetingItemModel meeting;
   final P2PMeetingService _service;

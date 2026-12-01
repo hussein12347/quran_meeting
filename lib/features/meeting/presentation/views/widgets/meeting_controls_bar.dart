@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:quran_meeting/core/widgets/app_svg_icon.dart';
 import 'package:quran_meeting/generated/l10n.dart';
 
 class MeetingControlsBar extends StatelessWidget {
@@ -51,87 +52,114 @@ class MeetingControlsBar extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      color: const Color(0xFF14171C),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0E1014),
+        border: Border(
+          top: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
+        ),
+      ),
       child: Center(
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _ControlButton(
-                icon: isMicOff ? Icons.mic_off_rounded : Icons.mic_rounded,
-                tooltip: isMicOff ? s.micOn : s.micOff,
-                isActive: !isMicOff,
-                isDanger: isMicOff,
-                onPressed: onToggleMic,
-              ),
-              const SizedBox(width: 10),
-              _ControlButton(
-                icon: videoEnabled
-                    ? Icons.videocam_rounded
-                    : Icons.videocam_off_rounded,
-                tooltip: videoEnabled ? s.cameraOff : s.cameraOn,
-                isActive: videoEnabled,
-                isDanger: !videoEnabled,
-                onPressed: onToggleCamera,
-              ),
-              if (_isMobilePlatform && videoEnabled) ...[
-                const SizedBox(width: 10),
-                _ControlButton(
-                  icon: Icons.cameraswitch_rounded,
-                  tooltip: s.flipCamera,
-                  onPressed: onFlipCamera,
-                ),
-              ],
-              const SizedBox(width: 10),
-              _ControlButton(
-                icon: isScreenSharing
-                    ? Icons.stop_screen_share_rounded
-                    : Icons.screen_share_rounded,
-                tooltip: isScreenSharing ? s.stopScreenShare : s.screenShare,
-                isActive: isScreenSharing,
-                onPressed: onToggleScreenShare,
-              ),
-              const SizedBox(width: 10),
-              Badge(
-                isLabelVisible: unreadChatCount > 0,
-                label: Text('$unreadChatCount'),
-                child: _ControlButton(
-                  icon: Icons.chat_bubble_outline_rounded,
-                  tooltip: s.chat,
-                  onPressed: onToggleChat,
-                ),
-              ),
-              const SizedBox(width: 10),
-              _ControlButton(
-                icon: Icons.people_outline_rounded,
-                tooltip: s.participants,
-                onPressed: onToggleParticipants,
-              ),
-              const SizedBox(width: 10),
-              _ControlButton(
-                icon: Icons.tune_rounded,
-                tooltip: s.devices,
-                onPressed: onOpenDevices,
-              ),
-              const SizedBox(width: 14),
-              FilledButton.icon(
-                onPressed: isHost ? onEndForAll : onLeave,
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.red.shade600,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                ),
-                icon: const Icon(Icons.call_end_rounded, size: 20),
-                label: Text(isHost ? s.endMeeting : s.leaveMeeting),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: const Color(0xFF171C26),
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.09)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.35),
+                blurRadius: 16,
+                offset: const Offset(0, 4),
               ),
             ],
+          ),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _ControlButton(
+                  svgAsset: isMicOff ? AppIcons.micOff : AppIcons.micOn,
+                  tooltip: isMicOff ? s.micOn : s.micOff,
+                  isActive: !isMicOff,
+                  isDanger: isMicOff,
+                  onPressed: onToggleMic,
+                ),
+                const SizedBox(width: 8),
+                _ControlButton(
+                  svgAsset: videoEnabled
+                      ? AppIcons.cameraOn
+                      : AppIcons.cameraOff,
+                  tooltip: videoEnabled ? s.cameraOff : s.cameraOn,
+                  isActive: videoEnabled,
+                  isDanger: !videoEnabled,
+                  onPressed: onToggleCamera,
+                ),
+                if (_isMobilePlatform && videoEnabled) ...[
+                  const SizedBox(width: 8),
+                  _ControlButton(
+                    icon: Icons.cameraswitch_rounded,
+                    tooltip: s.flipCamera,
+                    onPressed: onFlipCamera,
+                  ),
+                ],
+                const SizedBox(width: 8),
+                _ControlButton(
+                  svgAsset: isScreenSharing
+                      ? AppIcons.screenShareStop
+                      : AppIcons.screenShare,
+                  tooltip: isScreenSharing ? s.stopScreenShare : s.screenShare,
+                  isActive: isScreenSharing,
+                  onPressed: onToggleScreenShare,
+                ),
+                const SizedBox(width: 8),
+                Badge(
+                  isLabelVisible: unreadChatCount > 0,
+                  label: Text('$unreadChatCount'),
+                  child: _ControlButton(
+                    svgAsset: AppIcons.chatBubble,
+                    tooltip: s.chat,
+                    onPressed: onToggleChat,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _ControlButton(
+                  svgAsset: AppIcons.participants,
+                  tooltip: s.participants,
+                  onPressed: onToggleParticipants,
+                ),
+                const SizedBox(width: 8),
+                _ControlButton(
+                  icon: Icons.tune_rounded,
+                  tooltip: s.devices,
+                  onPressed: onOpenDevices,
+                ),
+                const SizedBox(width: 12),
+                FilledButton.icon(
+                  onPressed: isHost ? onEndForAll : onLeave,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFDC2626),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                  ),
+                  icon: const AppSvgIcon(
+                    AppIcons.endCall,
+                    size: 19,
+                    color: Colors.white,
+                  ),
+                  label: Text(
+                    isHost ? s.endMeeting : s.leaveMeeting,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -141,14 +169,16 @@ class MeetingControlsBar extends StatelessWidget {
 
 class _ControlButton extends StatelessWidget {
   const _ControlButton({
-    required this.icon,
+    this.icon,
+    this.svgAsset,
     required this.tooltip,
     required this.onPressed,
     this.isActive = false,
     this.isDanger = false,
-  });
+  }) : assert(icon != null || svgAsset != null);
 
-  final IconData icon;
+  final IconData? icon;
+  final String? svgAsset;
   final String tooltip;
   final VoidCallback onPressed;
   final bool isActive;
@@ -157,21 +187,29 @@ class _ControlButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final bgColor = isDanger
-        ? Colors.red.shade700
-        : (isActive ? colorScheme.primary : const Color(0xFF2B303A));
+    final background = isDanger
+        ? const Color(0xFFEF4444).withValues(alpha: 0.18)
+        : (isActive
+              ? colorScheme.primary.withValues(alpha: 0.92)
+              : const Color(0xFF232A36));
+    final foreground = isDanger ? const Color(0xFFFCA5A5) : Colors.white;
 
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: bgColor,
-        shape: const CircleBorder(),
+        color: background,
+        borderRadius: BorderRadius.circular(22),
         child: InkWell(
-          customBorder: const CircleBorder(),
           onTap: onPressed,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Icon(icon, color: Colors.white, size: 22),
+          borderRadius: BorderRadius.circular(22),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: svgAsset != null
+                  ? AppSvgIcon(svgAsset!, size: 20, color: foreground)
+                  : Icon(icon, color: foreground, size: 20),
+            ),
           ),
         ),
       ),

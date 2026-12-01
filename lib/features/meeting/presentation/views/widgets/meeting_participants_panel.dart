@@ -46,7 +46,7 @@ class MeetingParticipantsPanel extends StatelessWidget {
             child: ListView.separated(
               padding: const EdgeInsets.all(8),
               itemCount: participants.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 4),
+              separatorBuilder: (_, _) => const SizedBox(height: 4),
               itemBuilder: (context, index) {
                 final p = participants[index];
                 final name = p.displayName?.trim().isNotEmpty == true

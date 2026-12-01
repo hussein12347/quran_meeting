@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:p2p_rooms/p2p_rooms.dart';
+import 'package:quran_meeting/core/widgets/app_svg_icon.dart';
 import 'package:quran_meeting/generated/l10n.dart';
 
 class ParticipantVideoTile extends StatelessWidget {
@@ -136,13 +137,13 @@ class ParticipantVideoTile extends StatelessWidget {
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
                     color: isMuted
-                        ? Colors.redAccent.withValues(alpha: 0.85)
+                        ? const Color(0xFFEF4444).withValues(alpha: 0.88)
                         : Colors.black.withValues(alpha: 0.55),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(
-                    isMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
-                    size: 16,
+                  child: AppSvgIcon(
+                    isMuted ? AppIcons.micOff : AppIcons.micOn,
+                    size: 15,
                     color: Colors.white,
                   ),
                 ),

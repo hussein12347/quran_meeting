@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:quran_meeting/core/widgets/app_surface_card.dart';
+import 'package:quran_meeting/core/widgets/app_svg_icon.dart';
 import 'package:quran_meeting/features/schedule/data/models/schedule_meeting_model.dart';
 import 'package:quran_meeting/features/schedule/data/models/scheduled_meeting_item_model.dart';
 import 'package:quran_meeting/generated/l10n.dart';
@@ -77,35 +79,23 @@ class ScheduledMeetingCard extends StatelessWidget {
         ? colorScheme.primary
         : (isDark ? Colors.amber.shade200 : Colors.amber.shade900);
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            color: theme.cardColor,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: colorScheme.outlineVariant.withValues(
-                alpha: isDark ? 0.25 : 0.45,
-              ),
+    return AppSurfaceCard(
+      onTap: onTap,
+      borderRadius: 18,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        children: [
+          Container(
+            width: 4,
+            height: 46,
+            decoration: BoxDecoration(
+              color: isOneTime ? colorScheme.primary : Colors.amber.shade600,
+              borderRadius: BorderRadius.circular(4),
             ),
-            boxShadow: isDark
-                ? null
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
@@ -219,9 +209,9 @@ class ScheduledMeetingCard extends StatelessWidget {
                         value: 'join',
                         child: Row(
                           children: [
-                            Icon(
-                              Icons.videocam_outlined,
-                              size: 20,
+                            AppSvgIcon(
+                              AppIcons.cameraOn,
+                              size: 18,
                               color: colorScheme.primary,
                             ),
                             const SizedBox(width: 10),
@@ -234,9 +224,9 @@ class ScheduledMeetingCard extends StatelessWidget {
                         value: 'share',
                         child: Row(
                           children: [
-                            Icon(
-                              Icons.share_outlined,
-                              size: 20,
+                            AppSvgIcon(
+                              AppIcons.shareLink,
+                              size: 18,
                               color: colorScheme.primary,
                             ),
                             const SizedBox(width: 10),
@@ -305,8 +295,6 @@ class ScheduledMeetingCard extends StatelessWidget {
               ],
             ],
           ),
-        ),
-      ),
     );
   }
 }
