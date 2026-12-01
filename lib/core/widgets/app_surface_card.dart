@@ -33,7 +33,9 @@ class AppSurfaceCard extends StatelessWidget {
         border: Border.all(
           color:
               borderColor ??
-              colorScheme.outlineVariant.withValues(alpha: isDark ? 0.28 : 0.45),
+              colorScheme.outlineVariant.withValues(
+                alpha: isDark ? 0.28 : 0.45,
+              ),
         ),
         boxShadow: isDark
             ? null
@@ -59,4 +61,3 @@ class AppSurfaceCard extends StatelessWidget {
     );
   }
 }
-

@@ -65,7 +65,9 @@ class CustomSegmentedButton<T> extends StatelessWidget {
                   onChanged(item.value);
                 }
               },
-              borderRadius: BorderRadius.circular((borderRadius - 3).clamp(4, 24)),
+              borderRadius: BorderRadius.circular(
+                (borderRadius - 3).clamp(4, 24),
+              ),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 curve: Curves.easeInOut,
@@ -126,4 +128,3 @@ class CustomSegmentedButton<T> extends StatelessWidget {
     );
   }
 }
-

@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quran_meeting/features/schedule/data/models/schedule_meeting_model.dart';
-import 'package:quran_meeting/features/schedule/data/models/scheduled_meeting_item_model.dart';
+import 'package:quran_meeting/schedule/models/schedule_meeting.dart';
+import 'package:quran_meeting/schedule/models/scheduled_meeting.dart';
 
 void main() {
   group('Meeting share link and code round-trip', () {
     test('oneTime meeting round-trips via URI, code, and full share text', () {
-      final original = ScheduledMeetingItemModel(
+      final original = ScheduledMeeting(
         id: '1732660000001',
         title: 'تلاوة سورة الكهف',
         roomPassword: 'SecretPassword123',
         isHost: true,
-        schedule: ScheduleMeetingModel(
+        schedule: MeetingSchedule(
           type: MeetingScheduleType.oneTime,
           date: DateTime(2026, 11, 27),
           time: const TimeOfDay(hour: 16, minute: 30),
@@ -30,12 +30,12 @@ void main() {
       expect(code.contains('='), isFalse);
 
       for (final parsed in [
-        ScheduledMeetingItemModel.tryFromShareUri(uri),
-        ScheduledMeetingItemModel.tryFromShareUri(webUri),
-        ScheduledMeetingItemModel.tryFromShareInput(uri.toString()),
-        ScheduledMeetingItemModel.tryFromShareInput(webUri.toString()),
-        ScheduledMeetingItemModel.tryFromShareInput(code),
-        ScheduledMeetingItemModel.tryFromShareInput(fullText),
+        ScheduledMeeting.tryFromShareUri(uri),
+        ScheduledMeeting.tryFromShareUri(webUri),
+        ScheduledMeeting.tryFromShareInput(uri.toString()),
+        ScheduledMeeting.tryFromShareInput(webUri.toString()),
+        ScheduledMeeting.tryFromShareInput(code),
+        ScheduledMeeting.tryFromShareInput(fullText),
       ]) {
         expect(parsed, isNotNull);
         expect(parsed!.id, original.id);
@@ -49,38 +49,37 @@ void main() {
     });
 
     test('recurring meeting round-trips via URI and code', () {
-      final original = ScheduledMeetingItemModel(
+      final original = ScheduledMeeting(
         id: '1732660000002',
         title: 'حلقة حفظ جزء عم',
         roomPassword: 'RecurringSecret99',
         isHost: true,
-        schedule: const ScheduleMeetingModel(
+        schedule: const MeetingSchedule(
           type: MeetingScheduleType.recurring,
           recurringSchedule: {
-            DateTime.sunday: [TimeOfDay(hour: 15, minute: 0), TimeOfDay(hour: 20, minute: 30)],
+            DateTime.sunday: [
+              TimeOfDay(hour: 15, minute: 0),
+              TimeOfDay(hour: 20, minute: 30),
+            ],
             DateTime.monday: [TimeOfDay(hour: 17, minute: 0)],
           },
         ),
       );
 
-      final parsed = ScheduledMeetingItemModel.tryFromShareInput(
-        original.toShareText(),
-      );
+      final parsed = ScheduledMeeting.tryFromShareInput(original.toShareText());
 
       expect(parsed, isNotNull);
       expect(parsed!.id, original.id);
       expect(parsed.title, original.title);
       expect(parsed.effectivePassword, original.effectivePassword);
       expect(parsed.schedule.type, MeetingScheduleType.recurring);
-      expect(
-        parsed.schedule.recurringSchedule[DateTime.sunday],
-        const [TimeOfDay(hour: 15, minute: 0), TimeOfDay(hour: 20, minute: 30)],
-      );
-      expect(
-        parsed.schedule.recurringSchedule[DateTime.monday],
-        const [TimeOfDay(hour: 17, minute: 0)],
-      );
+      expect(parsed.schedule.recurringSchedule[DateTime.sunday], const [
+        TimeOfDay(hour: 15, minute: 0),
+        TimeOfDay(hour: 20, minute: 30),
+      ]);
+      expect(parsed.schedule.recurringSchedule[DateTime.monday], const [
+        TimeOfDay(hour: 17, minute: 0),
+      ]);
     });
   });
 }
-
