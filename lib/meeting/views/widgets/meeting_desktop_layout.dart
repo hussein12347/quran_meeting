@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:quran_meeting/features/quran/presentation/views/widgets/interactive_mushaf_board.dart';
+import 'package:quran_meeting/features/quran/presentation/views/widgets/teacher_recitation_assistant_sheet.dart';
 import 'package:quran_meeting/meeting/meeting_controller.dart';
 import 'package:quran_meeting/meeting/meeting_session.dart';
 import 'package:quran_meeting/meeting/views/widgets/meeting_chat_panel.dart';
@@ -29,32 +31,40 @@ class MeetingDesktopLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isMushafFullScreen =
+        session.isInteractiveMushafOpen && controller.isMushafFullScreen;
     return Column(
       children: [
-        MeetingTopBar(
-          title: meetingTitle,
-          participantCount: session.participants.length,
-          connectionState: session.connectionState,
-          onShareLink: onShareLink,
-          onOpenLogs: () => showMeetingLogsSheet(context, controller),
-        ),
+        if (!isMushafFullScreen)
+          MeetingTopBar(
+            title: meetingTitle,
+            participantCount: session.participants.length,
+            connectionState: session.connectionState,
+            onShareLink: onShareLink,
+            onOpenLogs: () => showMeetingLogsSheet(context, controller),
+          ),
         Expanded(
           child: Row(
             children: [
               Expanded(
-                child: MeetingVideoGrid(
-                  participants: session.participants,
-                  localRenderer: controller.localRenderer,
-                  remoteRenderers: controller.remoteRenderers,
-                  screenRenderers: controller.screenRenderers,
-                  activeShares: session.activeShares,
-                  focus: session.focus,
-                  onFocusShare: controller.focusShare,
-                  onFocusParticipant: controller.focusParticipant,
-                  onClearFocus: controller.clearFocus,
-                ),
+                child: session.isInteractiveMushafOpen
+                    ? InteractiveMushafBoard(
+                        controller: controller,
+                        session: session,
+                      )
+                    : MeetingVideoGrid(
+                        participants: session.participants,
+                        localRenderer: controller.localRenderer,
+                        remoteRenderers: controller.remoteRenderers,
+                        screenRenderers: controller.screenRenderers,
+                        activeShares: session.activeShares,
+                        focus: session.focus,
+                        onFocusShare: controller.focusShare,
+                        onFocusParticipant: controller.focusParticipant,
+                        onClearFocus: controller.clearFocus,
+                      ),
               ),
-              if (activePanel != MeetingSidePanel.none)
+              if (!isMushafFullScreen && activePanel != MeetingSidePanel.none)
                 SizedBox(
                   width: 340,
                   child: activePanel == MeetingSidePanel.chat
@@ -71,31 +81,34 @@ class MeetingDesktopLayout extends StatelessWidget {
             ],
           ),
         ),
-        MeetingControlsBar(
-          audioMuted: session.audioMuted,
-          audioEnabled: session.audioEnabled,
-          videoEnabled: session.videoEnabled,
-          isScreenSharing: session.isScreenSharing,
-          isHost: session.room.isHost,
-          unreadChatCount: session.unreadChatCount,
-          onToggleMic: controller.toggleMic,
-          onToggleCamera: controller.toggleCamera,
-          onFlipCamera: controller.flipCamera,
-          onToggleScreenShare: controller.toggleScreenShare,
-          onToggleChat: () => onPanelChanged(
-            activePanel == MeetingSidePanel.chat
-                ? MeetingSidePanel.none
-                : MeetingSidePanel.chat,
+        if (!isMushafFullScreen)
+          MeetingControlsBar(
+            audioMuted: session.audioMuted,
+            audioEnabled: session.audioEnabled,
+            videoEnabled: session.videoEnabled,
+            isScreenSharing: session.isScreenSharing,
+            isHost: session.room.isHost,
+            unreadChatCount: session.unreadChatCount,
+            onToggleMic: controller.toggleMic,
+            onToggleCamera: controller.toggleCamera,
+            onFlipCamera: controller.flipCamera,
+            onToggleScreenShare: controller.toggleScreenShare,
+            onToggleChat: () => onPanelChanged(
+              activePanel == MeetingSidePanel.chat
+                  ? MeetingSidePanel.none
+                  : MeetingSidePanel.chat,
+            ),
+            onToggleParticipants: () => onPanelChanged(
+              activePanel == MeetingSidePanel.participants
+                  ? MeetingSidePanel.none
+                  : MeetingSidePanel.participants,
+            ),
+            onOpenDevices: () => showMeetingDevicesSheet(context, controller),
+            onOpenTeacherAssistant: () =>
+                showTeacherAssistantMenu(context, controller),
+            onLeave: controller.leaveMeeting,
+            onEndForAll: controller.endMeetingForAll,
           ),
-          onToggleParticipants: () => onPanelChanged(
-            activePanel == MeetingSidePanel.participants
-                ? MeetingSidePanel.none
-                : MeetingSidePanel.participants,
-          ),
-          onOpenDevices: () => showMeetingDevicesSheet(context, controller),
-          onLeave: controller.leaveMeeting,
-          onEndForAll: controller.endMeetingForAll,
-        ),
       ],
     );
   }

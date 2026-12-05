@@ -10,6 +10,10 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:p2p_rooms/p2p_rooms.dart' hide MeetingSession;
 import 'package:quran_meeting/core/services/notification_service.dart';
+import 'package:quran_meeting/features/meeting/data/models/mushaf_stroke.dart';
+import 'package:quran_meeting/features/meeting/data/services/meeting_mushaf_extension.dart';
+import 'package:quran_meeting/features/quran/data/models/quran_note_model.dart';
+import 'package:quran_meeting/features/quran/data/services/quran_notes_store.dart';
 import 'package:quran_meeting/meeting/meeting_session.dart';
 import 'package:quran_meeting/meeting/models/meeting_chat_message.dart';
 import 'package:quran_meeting/meeting/services/meeting_chat_extension.dart';
@@ -30,6 +34,7 @@ class MeetingController extends ChangeNotifier {
   P2PRooms? _p2p;
   Room? _room;
   MeetingChatExtension? _chatExtension;
+  MeetingMushafExtension? _mushafExtension;
   StreamSubscription<RoomEvent>? _eventsSub;
   StreamSubscription<void>? _deviceChangesSub;
 
@@ -37,6 +42,8 @@ class MeetingController extends ChangeNotifier {
   final Map<String, RTCVideoRenderer> remoteRenderers = {};
   final Map<String, RTCVideoRenderer> screenRenderers = {};
   final List<MeetingChatMessage> _chatMessages = [];
+  final List<MushafStroke> _mushafStrokes = [];
+  final Map<String, List<QuranNoteModel>> _studentNotesByPeer = {};
   final List<String> _connectionLogs = [];
 
   MeetingPhase _phase = MeetingPhase.connecting;
@@ -48,6 +55,9 @@ class MeetingController extends ChangeNotifier {
   bool _audioMuted = false;
   int _unreadChatCount = 0;
   bool _isChatOpen = false;
+  bool _isInteractiveMushafOpen = false;
+  bool _isMushafFullScreen = false;
+  int _mushafPage = 1;
   bool _disposed = false;
   bool _ending = false;
   bool _localRendererInitialized = false;
@@ -65,6 +75,12 @@ class MeetingController extends ChangeNotifier {
   String? get actionError => _actionError;
   int get waitAttempt => _waitAttempt;
   bool get isEnded => _phase == MeetingPhase.ended;
+  bool get isMushafFullScreen => _isMushafFullScreen;
+
+  void toggleMushafFullScreen() {
+    _isMushafFullScreen = !_isMushafFullScreen;
+    notifyListeners();
+  }
 
   List<String> get connectionLogs => List.unmodifiable(_connectionLogs);
 
@@ -142,6 +158,45 @@ class MeetingController extends ChangeNotifier {
         onIncomingMessage: _onIncomingChatMessage,
       );
       result.room.registerExtension(_chatExtension!);
+
+      _mushafExtension = MeetingMushafExtension(
+        isHost: result.room.isHost,
+        selfId: result.room.selfId,
+        onNoteUpsert: (note) {
+          unawaited(QuranNotesStore.instance.addOrUpdateNote(note));
+        },
+        onNoteDelete: (noteId) {
+          unawaited(QuranNotesStore.instance.deleteNote(noteId));
+        },
+        onStudentNotesRequested: () => QuranNotesStore.instance.notes,
+        onStudentNotesReceived: (studentId, notes) {
+          _studentNotesByPeer[studentId] = List<QuranNoteModel>.from(notes);
+          if (!_disposed) notifyListeners();
+        },
+        onBoardStateChanged: ({required isOpen, required page}) {
+          _isInteractiveMushafOpen = isOpen;
+          _mushafPage = page;
+          _emitConnected();
+        },
+        onStrokeAdded: (stroke) {
+          _mushafStrokes.add(stroke);
+          _emitConnected();
+        },
+        onStrokeRemoved: (strokeId) {
+          _mushafStrokes.removeWhere((s) => s.id == strokeId);
+          _emitConnected();
+        },
+        onPageCleared: (page) {
+          _mushafStrokes.removeWhere((s) => s.page == page);
+          _emitConnected();
+        },
+        onSnapshotRequested: () => {
+          'open': _isInteractiveMushafOpen,
+          'page': _mushafPage,
+          'strokes': _mushafStrokes.map((s) => s.toJson()).toList(),
+        },
+      );
+      result.room.registerExtension(_mushafExtension!);
 
       _eventsSub = result.room.events.listen(
         _onRoomEvent,
@@ -719,8 +774,96 @@ class MeetingController extends ChangeNotifier {
       selectedMicId: _selectedMicId,
       selectedSpeakerId: _selectedSpeakerId,
       selectedCameraId: _selectedCameraId,
+      isInteractiveMushafOpen: _isInteractiveMushafOpen,
+      mushafPage: _mushafPage,
+      mushafStrokes: List<MushafStroke>.unmodifiable(_mushafStrokes),
     );
     notifyListeners();
+  }
+
+  // --------------------------------------------------- Teacher Mushaf & Notes
+
+  List<QuranNoteModel> notesForStudent(String studentId) =>
+      List<QuranNoteModel>.unmodifiable(
+        _studentNotesByPeer[studentId] ?? const [],
+      );
+
+  Future<void> requestStudentNotes(String studentId) async {
+    await _mushafExtension?.requestStudentNotes(studentId);
+  }
+
+  Future<void> upsertTeacherNote(
+    QuranNoteModel note, {
+    String? targetStudentId,
+  }) async {
+    if (targetStudentId != null) {
+      final list = _studentNotesByPeer.putIfAbsent(
+        targetStudentId,
+        () => <QuranNoteModel>[],
+      );
+      final idx = list.indexWhere((n) => n.id == note.id);
+      if (idx >= 0) {
+        list[idx] = note;
+      } else {
+        list.insert(0, note);
+      }
+      notifyListeners();
+      await _mushafExtension?.broadcastNoteUpsert(note, to: targetStudentId);
+    } else {
+      await QuranNotesStore.instance.addOrUpdateNote(note);
+      await _mushafExtension?.broadcastNoteUpsert(note);
+    }
+  }
+
+  Future<void> deleteTeacherNote(
+    String noteId, {
+    String? targetStudentId,
+  }) async {
+    if (targetStudentId != null) {
+      _studentNotesByPeer[targetStudentId]?.removeWhere((n) => n.id == noteId);
+      notifyListeners();
+      await _mushafExtension?.broadcastNoteDelete(noteId, to: targetStudentId);
+    } else {
+      await QuranNotesStore.instance.deleteNote(noteId);
+      await _mushafExtension?.broadcastNoteDelete(noteId);
+    }
+  }
+
+  Future<void> setInteractiveMushaf({required bool isOpen, int? page}) async {
+    _isInteractiveMushafOpen = isOpen;
+    if (!isOpen) _isMushafFullScreen = false;
+    if (page != null) _mushafPage = page;
+    _emitConnected();
+    await _mushafExtension?.broadcastBoardState(
+      isOpen: _isInteractiveMushafOpen,
+      page: _mushafPage,
+    );
+  }
+
+  Future<void> addMushafStroke(MushafStroke stroke) async {
+    _mushafStrokes.add(stroke);
+    _emitConnected();
+    await _mushafExtension?.broadcastStroke(stroke);
+  }
+
+  Future<void> eraseMushafStroke(String strokeId) async {
+    _mushafStrokes.removeWhere((s) => s.id == strokeId);
+    _emitConnected();
+    await _mushafExtension?.broadcastEraseStroke(strokeId);
+  }
+
+  Future<void> undoLastMushafStroke(int page) async {
+    final idx = _mushafStrokes.lastIndexWhere((s) => s.page == page);
+    if (idx < 0) return;
+    final removed = _mushafStrokes.removeAt(idx);
+    _emitConnected();
+    await _mushafExtension?.broadcastEraseStroke(removed.id);
+  }
+
+  Future<void> clearMushafPage(int page) async {
+    _mushafStrokes.removeWhere((s) => s.page == page);
+    _emitConnected();
+    await _mushafExtension?.broadcastClearPage(page);
   }
 
   /// Releases the room, streams and renderers. Safe to call more than once.

@@ -22,6 +22,7 @@ class MeetingControlsBar extends StatelessWidget {
     required this.onOpenDevices,
     required this.onLeave,
     required this.onEndForAll,
+    this.onOpenTeacherAssistant,
   });
 
   final bool audioMuted;
@@ -39,6 +40,7 @@ class MeetingControlsBar extends StatelessWidget {
   final VoidCallback onOpenDevices;
   final VoidCallback onLeave;
   final VoidCallback onEndForAll;
+  final VoidCallback? onOpenTeacherAssistant;
 
   bool get _isMobilePlatform =>
       !kIsWeb &&
@@ -134,6 +136,15 @@ class MeetingControlsBar extends StatelessWidget {
                   tooltip: s.devices,
                   onPressed: onOpenDevices,
                 ),
+                if (isHost && onOpenTeacherAssistant != null) ...[
+                  const SizedBox(width: 8),
+                  _ControlButton(
+                    svgAsset: AppIcons.quranLogo,
+                    tooltip: 'مساعد المعلم القرآني',
+                    isActive: true,
+                    onPressed: onOpenTeacherAssistant!,
+                  ),
+                ],
                 const SizedBox(width: 12),
                 FilledButton.icon(
                   onPressed: isHost ? onEndForAll : onLeave,

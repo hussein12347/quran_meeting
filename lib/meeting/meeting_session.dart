@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:p2p_rooms/p2p_rooms.dart';
+import 'package:quran_meeting/features/meeting/data/models/mushaf_stroke.dart';
 import 'package:quran_meeting/meeting/models/meeting_chat_message.dart';
 
 /// High-level lifecycle of a meeting screen.
@@ -42,6 +43,9 @@ class MeetingSession {
     this.selectedMicId,
     this.selectedSpeakerId,
     this.selectedCameraId,
+    this.isInteractiveMushafOpen = false,
+    this.mushafPage = 1,
+    this.mushafStrokes = const [],
   });
 
   final Room room;
@@ -66,4 +70,7 @@ class MeetingSession {
   final String? selectedMicId;
   final String? selectedSpeakerId;
   final String? selectedCameraId;
+  final bool isInteractiveMushafOpen;
+  final int mushafPage;
+  final List<MushafStroke> mushafStrokes;
 }

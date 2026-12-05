@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:quran_meeting/core/widgets/app_surface_card.dart';
 import 'package:quran_meeting/core/widgets/app_svg_icon.dart';
+import 'package:quran_meeting/features/quran/presentation/views/full_screen_mushaf_view.dart';
 import 'package:quran_meeting/schedule/views/schedule_view.dart';
 import 'package:quran_meeting/settings/views/settings_view.dart';
 import 'package:quran_meeting/generated/l10n.dart';
@@ -14,6 +14,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
+  bool _hasOpenedQuran = false;
+  bool _isQuranFullScreen = false;
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +25,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: _currentIndex == 1
+          ? null
+          : AppBar(
         elevation: 0,
         scrolledUnderElevation: 0,
         titleSpacing: 16,
@@ -85,10 +89,22 @@ class _HomeScreenState extends State<HomeScreen> {
         index: _currentIndex,
         children: [
           const ScheduleView(),
-          _QuranPlaceholderView(title: s.quran),
+          if (_hasOpenedQuran)
+            FullScreenMushafView(
+              onBack: () => setState(() {
+                _isQuranFullScreen = false;
+                _currentIndex = 0;
+              }),
+              onFullScreenChanged: (full) =>
+                  setState(() => _isQuranFullScreen = full),
+            )
+          else
+            const SizedBox.shrink(),
         ],
       ),
-      bottomNavigationBar: Container(
+      bottomNavigationBar: (_currentIndex == 1 && _isQuranFullScreen)
+          ? null
+          : Container(
         decoration: BoxDecoration(
           border: Border(
             top: BorderSide(
@@ -101,7 +117,10 @@ class _HomeScreenState extends State<HomeScreen> {
         child: NavigationBar(
           selectedIndex: _currentIndex,
           onDestinationSelected: (index) {
-            setState(() => _currentIndex = index);
+            setState(() {
+              _currentIndex = index;
+              if (index == 1) _hasOpenedQuran = true;
+            });
           },
           height: 68,
           destinations: [
@@ -132,56 +151,6 @@ class _HomeScreenState extends State<HomeScreen> {
               label: s.quran,
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _QuranPlaceholderView extends StatelessWidget {
-  const _QuranPlaceholderView({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: AppSurfaceCard(
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 68,
-                  height: 68,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: colorScheme.primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: AppSvgIcon(
-                    AppIcons.quranLogo,
-                    size: 36,
-                    color: colorScheme.primary,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  title,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );

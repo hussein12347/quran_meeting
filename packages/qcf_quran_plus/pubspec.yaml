@@ -1,0 +1,56 @@
+name: qcf_quran_plus
+description: "Quran mushaf widgets from vector pages (tajweed, highlights, search). Pages download on first view; bundle all 604 for offline."
+version: 1.0.18
+repository: https://github.com/hussein12347/qcf_quran_plus
+homepage: https://github.com/hussein12347/qcf_quran_plus
+issue_tracker: https://github.com/hussein12347/qcf_quran_plus/issues
+topics:
+  - quran
+  - mushaf
+  - tajweed
+  - islam
+
+environment:
+  sdk: ^3.5.0
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  archive: ^4.0.0
+  http: ^1.2.0
+  path_provider: ^2.1.5
+  scrollable_positioned_list: ^0.3.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  fonts:
+    - family: hafs
+      fonts:
+        - asset: assets/fonts/HafsSmart_08.ttf
+    - family: arsura
+      fonts:
+        - asset: assets/fonts/arsura.ttf
+    - family: QCF4_BSML
+      fonts:
+        - asset: assets/fonts/QCF4_BSML/QCF4_BSML.ttf
+
+  assets:
+    # The whole-mushaf index (loaded once at startup).
+    - assets/data/atlas.json.gz
+    # The verse-by-verse text records.
+    - assets/data/verses.json.gz
+    - assets/data/tajweed.json.gz
+    # One small layout file per mushaf page (line structure), on demand.
+    - assets/data/pages/
+    # The engine's vector page files. Pages 1 and 2 ship here; the rest load
+    # on demand, or the app bundles all 604 with
+    # `dart run qcf_quran_plus:fetch_pages` (see the README).
+    - assets/pages/
+    # Title ink of the 114 surah names (quran-engine surah-names data).
+    - assets/surah_names/
+    - assets/surah_banner.png

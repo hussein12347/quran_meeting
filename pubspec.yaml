@@ -43,6 +43,12 @@ dependencies:
   flutter_webrtc: ^1.6.3
   p2p_rooms:
     path: packages/p2p_rooms
+  qcf_quran_plus:
+    path: packages/qcf_quran_plus
+  recite_quran:
+    path: packages/recite_quran
+  just_audio: ^0.10.5
+  record: ^6.1.2
   sqflite_common_ffi: ^2.4.7
   sqflite: ^2.4.6
   path: ^1.9.1
@@ -63,6 +69,7 @@ dependencies:
   flutter_timezone: ^5.1.1
   timezone: ^0.11.2
   sqlite3_flutter_libs: ^0.6.0+eol
+  just_audio_windows: ^0.2.4
 dev_dependencies:
   flutter_test:
     sdk: flutter
