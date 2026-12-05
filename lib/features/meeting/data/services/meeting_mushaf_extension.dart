@@ -17,6 +17,8 @@ final class MeetingMushafExtension extends RoomExtension {
     required this.onStudentNotesRequested,
     required this.onStudentNotesReceived,
     required this.onBoardStateChanged,
+    required this.onPeerTwoPageCapabilityChanged,
+    required this.onPeerLeft,
     required this.onStrokeAdded,
     required this.onStrokeRemoved,
     required this.onPageCleared,
@@ -30,8 +32,15 @@ final class MeetingMushafExtension extends RoomExtension {
   final List<QuranNoteModel> Function() onStudentNotesRequested;
   final void Function(String studentId, List<QuranNoteModel> notes)
   onStudentNotesReceived;
-  final void Function({required bool isOpen, required int page})
+  final void Function({
+    required bool isOpen,
+    required int page,
+    bool? twoPage,
+  })
   onBoardStateChanged;
+  final void Function(String peerId, bool canTwoPage)
+  onPeerTwoPageCapabilityChanged;
+  final void Function(String peerId) onPeerLeft;
   final void Function(MushafStroke stroke) onStrokeAdded;
   final void Function(String strokeId) onStrokeRemoved;
   final void Function(int page) onPageCleared;
@@ -102,7 +111,14 @@ final class MeetingMushafExtension extends RoomExtension {
       case 'mushaf_state':
         final isOpen = payload['open'] == true;
         final page = (payload['page'] as num?)?.toInt() ?? 1;
-        onBoardStateChanged(isOpen: isOpen, page: page);
+        final twoPage = payload['twoPage'] is bool
+            ? payload['twoPage'] as bool
+            : null;
+        onBoardStateChanged(isOpen: isOpen, page: page, twoPage: twoPage);
+      case 'mushaf_capability':
+        final peerId = payload['peerId']?.toString() ?? message.senderId;
+        final canTwoPage = payload['canTwoPage'] == true;
+        onPeerTwoPageCapabilityChanged(peerId, canTwoPage);
       case 'draw_stroke':
         final rawStroke = payload['stroke'];
         if (rawStroke is Map) {
@@ -121,7 +137,10 @@ final class MeetingMushafExtension extends RoomExtension {
       case 'snapshot':
         final isOpen = payload['open'] == true;
         final page = (payload['page'] as num?)?.toInt() ?? 1;
-        onBoardStateChanged(isOpen: isOpen, page: page);
+        final twoPage = payload['twoPage'] is bool
+            ? payload['twoPage'] as bool
+            : null;
+        onBoardStateChanged(isOpen: isOpen, page: page, twoPage: twoPage);
         final rawStrokes = payload['strokes'];
         if (rawStrokes is List) {
           for (final item in rawStrokes.whereType<Map>()) {
@@ -151,8 +170,23 @@ final class MeetingMushafExtension extends RoomExtension {
   }
 
   @override
+  void onParticipantLeft(ParticipantInfo participant) {
+    onPeerLeft(participant.id);
+  }
+
+  @override
   void detach() {
     _ctx = null;
+  }
+
+  Future<void> sendTwoPageCapability(bool canTwoPage) async {
+    final ctx = _ctx;
+    if (ctx == null) return;
+    await ctx.send('mushaf_capability', {
+      't': 'mushaf_capability',
+      'peerId': selfId,
+      'canTwoPage': canTwoPage,
+    });
   }
 
   Future<void> requestStudentNotes(String studentId) async {
@@ -188,6 +222,7 @@ final class MeetingMushafExtension extends RoomExtension {
   Future<void> broadcastBoardState({
     required bool isOpen,
     required int page,
+    required bool twoPage,
   }) async {
     final ctx = _ctx;
     if (ctx == null) return;
@@ -195,6 +230,7 @@ final class MeetingMushafExtension extends RoomExtension {
       't': 'mushaf_state',
       'open': isOpen,
       'page': page,
+      'twoPage': twoPage,
     });
   }
 

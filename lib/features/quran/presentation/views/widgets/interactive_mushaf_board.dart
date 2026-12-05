@@ -96,7 +96,18 @@ class _InteractiveMushafBoardState extends State<InteractiveMushafBoard> {
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final isFullScreen = widget.controller.isMushafFullScreen;
-    final isTwoPage = MediaQuery.sizeOf(context).width >= 820;
+    final selfCanTwoPage = MediaQuery.sizeOf(context).width >= 820;
+    final canUseTwoPage =
+        selfCanTwoPage && widget.session.allStudentsSupportTwoPage;
+    final isTwoPage = canUseTwoPage && widget.session.isMushafTwoPage;
+
+    if (!isHost) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          widget.controller.reportSelfTwoPageCapability(selfCanTwoPage);
+        }
+      });
+    }
 
     return Stack(
       children: [
@@ -111,69 +122,89 @@ class _InteractiveMushafBoardState extends State<InteractiveMushafBoard> {
                   child: const Center(child: CircularProgressIndicator()),
                 );
               }
+              final mushafShell = NatluMushafShell(
+                isTwoPage: isTwoPage,
+                child: Column(
+                  children: [
+                    NatluMushafTheme.buildPageHeader(
+                      context,
+                      page,
+                      isTwoPage: isTwoPage,
+                    ),
+                    Expanded(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          IgnorePointer(
+                            ignoring: true,
+                            child: Directionality(
+                              textDirection: TextDirection.rtl,
+                              child: QuranPageView(
+                                pageController: _pageController,
+                                isDarkMode: isDark,
+                                isTajweed: _isTajweed,
+                                enableTwoPageLayout: isTwoPage,
+                                pageBackgroundColor:
+                                    NatluMushafTheme.paperColor(isDark),
+                                highlights: QuranNotesStore.instance
+                                    .verseHighlights(),
+                                wordHighlights: QuranNotesStore.instance
+                                    .wordHighlights(),
+                                onPageChanged: isHost
+                                    ? (newPage) => widget.controller
+                                          .setInteractiveMushaf(
+                                            isOpen: true,
+                                            page: newPage,
+                                          )
+                                    : null,
+                              ),
+                            ),
+                          ),
+                          MushafDrawingCanvas(
+                            page: page,
+                            strokes: widget.session.mushafStrokes,
+                            isInteractive: isHost,
+                            activeTool: _tool,
+                            activeColor: _color,
+                            onStrokeCompleted:
+                                widget.controller.addMushafStroke,
+                            onStrokeErased:
+                                widget.controller.eraseMushafStroke,
+                          ),
+                        ],
+                      ),
+                    ),
+                    NatluMushafTheme.buildPageFooter(
+                      context,
+                      page,
+                      isTwoPage: isTwoPage,
+                    ),
+                  ],
+                ),
+              );
+
               return NatluMushafViewport(
                 isTwoPage: isTwoPage,
                 backdropColor: const Color(0xFF0E1014),
-                child: NatluMushafShell(
-                  isTwoPage: isTwoPage,
-                  child: Column(
-                    children: [
-                      NatluMushafTheme.buildPageHeader(
-                        context,
-                        page,
-                        isTwoPage: isTwoPage,
-                      ),
-                      Expanded(
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            IgnorePointer(
-                              ignoring: true,
-                              child: Directionality(
-                                textDirection: TextDirection.rtl,
-                                child: QuranPageView(
-                                  pageController: _pageController,
-                                  isDarkMode: isDark,
-                                  isTajweed: _isTajweed,
-                                  enableTwoPageLayout: isTwoPage,
-                                  pageBackgroundColor:
-                                      NatluMushafTheme.paperColor(isDark),
-                                  highlights: QuranNotesStore.instance
-                                      .verseHighlights(),
-                                  wordHighlights: QuranNotesStore.instance
-                                      .wordHighlights(),
-                                  onPageChanged: isHost
-                                      ? (newPage) => widget.controller
-                                            .setInteractiveMushaf(
-                                              isOpen: true,
-                                              page: newPage,
-                                            )
-                                      : null,
-                                ),
-                              ),
+                child: isTwoPage
+                    ? mushafShell
+                    : LayoutBuilder(
+                        builder: (context, constraints) {
+                          final maxW = constraints.maxWidth;
+                          final maxH = constraints.maxHeight;
+                          if (maxW <= 0 || maxH <= 0) {
+                            return const SizedBox.shrink();
+                          }
+                          final pageW = (maxH * 0.68).clamp(0.0, maxW);
+                          return Center(
+                            child: SizedBox(
+                              width: pageW,
+                              height: maxH,
+                              child: mushafShell,
                             ),
-                            MushafDrawingCanvas(
-                              page: page,
-                              strokes: widget.session.mushafStrokes,
-                              isInteractive: isHost,
-                              activeTool: _tool,
-                              activeColor: _color,
-                              onStrokeCompleted:
-                                  widget.controller.addMushafStroke,
-                              onStrokeErased:
-                                  widget.controller.eraseMushafStroke,
-                            ),
-                          ],
-                        ),
+                          );
+                        },
                       ),
-                      NatluMushafTheme.buildPageFooter(
-                        context,
-                        page,
-                        isTwoPage: isTwoPage,
-                      ),
-                    ],
-                  ),
-                ),
               );
             },
           ),
@@ -214,6 +245,22 @@ class _InteractiveMushafBoardState extends State<InteractiveMushafBoard> {
                       ),
                     ),
                   ),
+                  if (isHost && canUseTwoPage)
+                    IconButton(
+                      tooltip: isTwoPage ? 'عرض صفحة واحدة' : 'عرض صفحتين',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => widget.controller.setInteractiveMushaf(
+                        isOpen: true,
+                        twoPage: !isTwoPage,
+                      ),
+                      icon: Icon(
+                        isTwoPage
+                            ? Icons.chrome_reader_mode_rounded
+                            : Icons.stay_current_portrait_rounded,
+                        color: colorScheme.primary,
+                        size: 20,
+                      ),
+                    ),
                   IconButton(
                     tooltip: 'ألوان التجويد',
                     visualDensity: VisualDensity.compact,

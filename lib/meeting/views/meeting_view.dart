@@ -124,6 +124,12 @@ class _MeetingViewState extends State<MeetingView> {
       listenable: controller,
       builder: (context, _) {
         final s = S.of(context);
+        if (controller.phase == MeetingPhase.connected) {
+          final canTwoPage = MediaQuery.sizeOf(context).width >= 820;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            controller.reportSelfTwoPageCapability(canTwoPage);
+          });
+        }
 
         return Scaffold(
           backgroundColor: const Color(0xFF0E1014),

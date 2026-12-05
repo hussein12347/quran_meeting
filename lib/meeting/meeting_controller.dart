@@ -44,6 +44,7 @@ class MeetingController extends ChangeNotifier {
   final List<MeetingChatMessage> _chatMessages = [];
   final List<MushafStroke> _mushafStrokes = [];
   final Map<String, List<QuranNoteModel>> _studentNotesByPeer = {};
+  final Map<String, bool> _peerTwoPageSupport = {};
   final List<String> _connectionLogs = [];
 
   MeetingPhase _phase = MeetingPhase.connecting;
@@ -57,6 +58,8 @@ class MeetingController extends ChangeNotifier {
   bool _isChatOpen = false;
   bool _isInteractiveMushafOpen = false;
   bool _isMushafFullScreen = false;
+  bool _isMushafTwoPage = false;
+  bool? _lastReportedSelfCanTwoPage;
   int _mushafPage = 1;
   bool _disposed = false;
   bool _ending = false;
@@ -173,9 +176,30 @@ class MeetingController extends ChangeNotifier {
           _studentNotesByPeer[studentId] = List<QuranNoteModel>.from(notes);
           if (!_disposed) notifyListeners();
         },
-        onBoardStateChanged: ({required isOpen, required page}) {
+        onBoardStateChanged: ({required isOpen, required page, twoPage}) {
           _isInteractiveMushafOpen = isOpen;
           _mushafPage = page;
+          if (twoPage != null) {
+            _isMushafTwoPage = twoPage;
+          }
+          _emitConnected();
+        },
+        onPeerTwoPageCapabilityChanged: (peerId, canTwoPage) {
+          _peerTwoPageSupport[peerId] = canTwoPage;
+          if (result.room.isHost && !canTwoPage && _isMushafTwoPage) {
+            _isMushafTwoPage = false;
+            unawaited(
+              _mushafExtension?.broadcastBoardState(
+                isOpen: _isInteractiveMushafOpen,
+                page: _mushafPage,
+                twoPage: false,
+              ),
+            );
+          }
+          _emitConnected();
+        },
+        onPeerLeft: (peerId) {
+          _peerTwoPageSupport.remove(peerId);
           _emitConnected();
         },
         onStrokeAdded: (stroke) {
@@ -193,6 +217,7 @@ class MeetingController extends ChangeNotifier {
         onSnapshotRequested: () => {
           'open': _isInteractiveMushafOpen,
           'page': _mushafPage,
+          'twoPage': _isMushafTwoPage,
           'strokes': _mushafStrokes.map((s) => s.toJson()).toList(),
         },
       );
@@ -776,6 +801,8 @@ class MeetingController extends ChangeNotifier {
       selectedCameraId: _selectedCameraId,
       isInteractiveMushafOpen: _isInteractiveMushafOpen,
       mushafPage: _mushafPage,
+      isMushafTwoPage: _isMushafTwoPage,
+      allStudentsSupportTwoPage: _peerTwoPageSupport.values.every((v) => v),
       mushafStrokes: List<MushafStroke>.unmodifiable(_mushafStrokes),
     );
     notifyListeners();
@@ -829,14 +856,33 @@ class MeetingController extends ChangeNotifier {
     }
   }
 
-  Future<void> setInteractiveMushaf({required bool isOpen, int? page}) async {
+  void reportSelfTwoPageCapability(bool canTwoPage) {
+    final room = _room;
+    if (room == null || room.isHost) return;
+    if (_lastReportedSelfCanTwoPage == canTwoPage) return;
+    _lastReportedSelfCanTwoPage = canTwoPage;
+    unawaited(_mushafExtension?.sendTwoPageCapability(canTwoPage));
+  }
+
+  Future<void> setInteractiveMushaf({
+    required bool isOpen,
+    int? page,
+    bool? twoPage,
+  }) async {
     _isInteractiveMushafOpen = isOpen;
     if (!isOpen) _isMushafFullScreen = false;
     if (page != null) _mushafPage = page;
+    final allSupportTwoPage = _peerTwoPageSupport.values.every((v) => v);
+    if (!allSupportTwoPage) {
+      _isMushafTwoPage = false;
+    } else if (twoPage != null) {
+      _isMushafTwoPage = twoPage;
+    }
     _emitConnected();
     await _mushafExtension?.broadcastBoardState(
       isOpen: _isInteractiveMushafOpen,
       page: _mushafPage,
+      twoPage: _isMushafTwoPage,
     );
   }
 

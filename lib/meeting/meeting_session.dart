@@ -45,6 +45,8 @@ class MeetingSession {
     this.selectedCameraId,
     this.isInteractiveMushafOpen = false,
     this.mushafPage = 1,
+    this.isMushafTwoPage = false,
+    this.allStudentsSupportTwoPage = true,
     this.mushafStrokes = const [],
   });
 
@@ -72,5 +74,7 @@ class MeetingSession {
   final String? selectedCameraId;
   final bool isInteractiveMushafOpen;
   final int mushafPage;
+  final bool isMushafTwoPage;
+  final bool allStudentsSupportTwoPage;
   final List<MushafStroke> mushafStrokes;
 }
