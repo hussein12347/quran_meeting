@@ -100,6 +100,10 @@ class MessageLookup extends MessageLookupByLibrary {
         "quran": MessageLookupByLibrary.simpleMessage("القرآن"),
         "readyToJoin":
             MessageLookupByLibrary.simpleMessage("هل أنت مستعد للانضمام؟"),
+        "cameraStartFailed": MessageLookupByLibrary.simpleMessage(
+            "تعذّر تشغيل الكاميرا. تأكد من منح الإذن وأنها غير مستخدمة في تطبيق آخر."),
+        "microphoneStartFailed": MessageLookupByLibrary.simpleMessage(
+            "تعذّر تشغيل الميكروفون. تأكد من منح الإذن."),
         "reconnectingStatus":
             MessageLookupByLibrary.simpleMessage("جاري إعادة الاتصال..."),
         "recurring": MessageLookupByLibrary.simpleMessage("متكرر"),

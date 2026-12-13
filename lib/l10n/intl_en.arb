@@ -76,6 +76,8 @@
     "showAll": "Show all",
     "autoJoiningWhenHostStarts": "You will join automatically once the host starts",
     "reconnectingStatus": "Reconnecting...",
+    "cameraStartFailed": "Couldn't start the camera. Check the permission and that no other app is using it.",
+    "microphoneStartFailed": "Couldn't start the microphone. Check the permission.",
     "connectionLog": "Connection Log",
     "copyLogs": "Copy Log",
     "clearLogs": "Clear",

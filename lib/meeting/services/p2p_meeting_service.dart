@@ -2,7 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:p2p_rooms/p2p_rooms.dart';
+import 'package:p2p_rooms/meeting_ui.dart';
+import 'package:p2p_rooms/p2p_rooms.dart' hide MeetingSession;
 import 'package:quran_meeting/core/constants/app_constants.dart';
 import 'package:quran_meeting/meeting/services/meeting_ice_config_manager.dart';
 import 'package:quran_meeting/schedule/models/scheduled_meeting.dart';
@@ -63,14 +64,23 @@ class P2PMeetingService {
   static bool get hasTurnCredentials =>
       buildIceConfig().hasTurn || kIceCredentialsUrl.trim().isNotEmpty;
 
-  Future<({P2PRooms p2p, Room room})> connect({
-    required ScheduledMeeting meeting,
-    required String displayName,
-    bool audioEnabled = true,
-    bool videoEnabled = false,
-    Duration? joinTimeout,
-    P2PLogger? logger,
-  }) async {
+  /// Connector for `MeetingRoomController`: creates the room for the
+  /// teacher, joins it for students.
+  MeetingConnector connectorFor(ScheduledMeeting meeting) =>
+      (request) => connect(meeting, request);
+
+  Future<MeetingConnection> connect(
+    ScheduledMeeting meeting,
+    MeetingJoinRequest request,
+  ) async {
+    final displayName = request.displayName;
+    final audioEnabled = request.audioEnabled;
+    final videoEnabled = request.videoEnabled;
+    final joinTimeout = request.joinTimeout;
+    final logger = request.logger;
+    // Lets the host replace this device's stale entry at once when it
+    // rejoins after losing its connection.
+    final metadata = request.metadata;
     await MeetingIceConfigManager.syncRemoteConfig();
 
     final p2p = P2PRooms();
@@ -103,7 +113,11 @@ class P2PMeetingService {
           maxDelay: Duration(seconds: 15),
           iceRestartAttempts: 4,
         ),
-        joinTimeout: joinTimeout ?? const Duration(seconds: 45),
+        joinTimeout: joinTimeout,
+        // The teacher is the host. If the teacher's connection is lost,
+        // students rejoin and wait for the teacher instead of promoting one
+        // of themselves, which would split the class.
+        hostMigration: false,
         logger: logger,
       ),
     );
@@ -118,6 +132,7 @@ class P2PMeetingService {
                 audioEnabled: audioEnabled,
                 videoEnabled: videoEnabled,
                 displayName: displayName,
+                metadata: metadata,
                 requireApproval: false,
                 screenShare: const ScreenShareSettings(
                   policy: ScreenSharePolicy.anyone,
@@ -132,9 +147,10 @@ class P2PMeetingService {
                 displayName: displayName,
                 audioEnabled: audioEnabled,
                 videoEnabled: videoEnabled,
+                metadata: metadata,
               ),
             );
-      return (p2p: p2p, room: room);
+      return MeetingConnection(p2p: p2p, room: room);
     } catch (_) {
       await p2p.dispose();
       rethrow;

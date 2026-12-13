@@ -180,7 +180,7 @@ final class MemoryPeer implements PeerChannel {
   }
 
   @override
-  Future<void> handleOffer(String sdp) async {
+  Future<void> handleOffer(String sdp, {int? negotiation}) async {
     if (_closed) return;
     final initiator = _net._initiators[sdp.split(':').last];
     if (initiator == null || initiator._closed) return;
@@ -191,7 +191,7 @@ final class MemoryPeer implements PeerChannel {
   }
 
   @override
-  Future<void> handleAnswer(String sdp) async {
+  Future<void> handleAnswer(String sdp, {int? negotiation}) async {
     final other = _other;
     if (_closed || other == null || other._closed || _net._blocked(this)) return;
     _restore();
@@ -215,11 +215,12 @@ final class MemoryPeer implements PeerChannel {
   }
 
   @override
-  Future<void> setLocalTrack(
+  Future<bool> setLocalTrack(
           MediaStreamTrack track, MediaStream stream, int? maxBitrateKbps,
           {String? slot,
           RTCDegradationPreference? degradation,
-          int? maxFramerate}) async {}
+          int? maxFramerate}) async =>
+      false;
 
   @override
   Future<bool> clearLocalTrack(String slot) async => false;

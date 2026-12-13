@@ -100,6 +100,10 @@ class MessageLookup extends MessageLookupByLibrary {
         "participants": MessageLookupByLibrary.simpleMessage("Participants"),
         "quran": MessageLookupByLibrary.simpleMessage("Quran"),
         "readyToJoin": MessageLookupByLibrary.simpleMessage("Ready to join?"),
+        "cameraStartFailed": MessageLookupByLibrary.simpleMessage(
+            "Couldn't start the camera. Check the permission and that no other app is using it."),
+        "microphoneStartFailed": MessageLookupByLibrary.simpleMessage(
+            "Couldn't start the microphone. Check the permission."),
         "reconnectingStatus":
             MessageLookupByLibrary.simpleMessage("Reconnecting..."),
         "recurring": MessageLookupByLibrary.simpleMessage("Recurring"),

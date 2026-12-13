@@ -95,11 +95,13 @@ abstract interface class PeerChannel {
   /// Starts the first negotiation (initiator only).
   Future<void> start();
 
-  /// Applies a remote offer and answers it.
-  Future<void> handleOffer(String sdp);
+  /// Applies a remote offer and answers it. [negotiation] is the offer's
+  /// sequence number, echoed in the answer; older offers are ignored.
+  Future<void> handleOffer(String sdp, {int? negotiation});
 
-  /// Applies a remote answer (initiator only).
-  Future<void> handleAnswer(String sdp);
+  /// Applies a remote answer (initiator only). An answer whose
+  /// [negotiation] does not match the offer in flight is stale and ignored.
+  Future<void> handleAnswer(String sdp, {int? negotiation});
 
   /// Adds a remote ICE candidate.
   Future<void> handleCandidate(Map<String, dynamic> body);
@@ -113,13 +115,18 @@ abstract interface class PeerChannel {
   /// Publishes [track]; replaces the previous track in the same [slot]
   /// (default: the track kind, so camera and microphone use `video` and
   /// `audio`; a screen share uses its own slots).
-  Future<void> setLocalTrack(
+  ///
+  /// Returns true when a new sender was added, which needs a renegotiation;
+  /// false when an existing sender only swapped its track.
+  Future<bool> setLocalTrack(
       MediaStreamTrack track, MediaStream stream, int? maxBitrateKbps,
       {String? slot,
       RTCDegradationPreference? degradation,
       int? maxFramerate});
 
-  /// Stops publishing the track in [slot]; true if one was published.
+  /// Stops publishing the track in [slot]; true if a renegotiation is
+  /// needed. Camera and microphone keep their sender (with no track) so that
+  /// turning them back on needs no renegotiation at all.
   Future<bool> clearLocalTrack(String slot);
 
   /// Local and remote DTLS certificate fingerprints once both are known.
@@ -209,6 +216,8 @@ final class PeerLink implements PeerChannel {
   /// Owner callbacks.
   final PeerLinkHandlers handlers;
 
+  static const Duration _renegotiationTimeout = Duration(seconds: 10);
+
   static const int _controlId = 0;
   static const int _reliableId = 1;
   static const int _unreliableId = 2;
@@ -242,6 +251,11 @@ final class PeerLink implements PeerChannel {
   bool _negotiating = false;
   bool _negotiateAgain = false;
   bool _renegotiationPending = false;
+  bool _iceRestartPending = false;
+  bool _everConnected = false;
+  int _negotiationId = 0;
+  int _lastRemoteOffer = -1;
+  Set<String> _remoteUfrags = const <String>{};
   LinkStatus _status = LinkStatus.connecting;
   MediaStream? _remoteStream;
   MediaStream? _ownedRemoteStream;
@@ -366,10 +380,25 @@ final class PeerLink implements PeerChannel {
       return;
     }
     _negotiating = true;
+    var lostAnswers = 0;
     try {
       do {
         _negotiateAgain = false;
-        await _sendOffer();
+        try {
+          await _sendOffer();
+        } on _Superseded {
+          // An ICE restart replaced the offer in flight; send the new one.
+          _negotiateAgain = true;
+        } on P2PException catch (error) {
+          // A renegotiation of a working link whose answer got lost is
+          // retried instead of tearing the connection down.
+          if (error.code != P2PErrorCode.joinTimeout ||
+              !_everConnected ||
+              ++lostAnswers > 2) {
+            rethrow;
+          }
+          _negotiateAgain = true;
+        }
       } while (_negotiateAgain && !_closed);
     } catch (error) {
       _fail('Negotiation failed', error);
@@ -379,26 +408,47 @@ final class PeerLink implements PeerChannel {
   }
 
   Future<void> _sendOffer() async {
+    final iceRestart = _iceRestartPending;
+    _iceRestartPending = false;
     final constraints = <String, dynamic>{
       'mandatory': <String, dynamic>{
         'OfferToReceiveAudio': receiveAudio,
         'OfferToReceiveVideo': receiveVideo,
+        if (iceRestart) 'IceRestart': true,
       },
       'optional': <dynamic>[],
       'offerToReceiveAudio': receiveAudio,
       'offerToReceiveVideo': receiveVideo,
+      if (iceRestart) 'iceRestart': true,
     };
     final offer = await _pc.createOffer(constraints);
     await _pc.setLocalDescription(offer);
     _localFingerprint ??= fingerprintFromSdp(offer.sdp);
     final description = trickle ? offer : await _gatheredDescription();
+    final previous = _answered;
     final answered = Completer<void>();
     _answered = answered;
+    if (previous != null && !previous.isCompleted) {
+      previous.completeError(const _Superseded());
+      unawaited(previous.future.catchError((Object _) {}));
+    }
+    final negotiation = ++_negotiationId;
     await handlers.onSignal(SignalKind.offer, <String, dynamic>{
       'sdp': description.sdp,
       'g': generation,
+      'n': negotiation,
     });
-    await answered.future.timeout(answerTimeout, onTimeout: () {
+    if (_iceRestartPending) {
+      // restartIce() was called while this offer was being created: do not
+      // wait for its answer, send the restarting offer right away.
+      throw const _Superseded();
+    }
+    // A working link answers within a round trip or two; waiting the whole
+    // join timeout (which covers host approval) only delays the retry.
+    final timeout = _everConnected && answerTimeout > _renegotiationTimeout
+        ? _renegotiationTimeout
+        : answerTimeout;
+    await answered.future.timeout(timeout, onTimeout: () {
       throw const P2PException(
           P2PErrorCode.joinTimeout, 'No answer to the offer was received');
     });
@@ -406,11 +456,17 @@ final class PeerLink implements PeerChannel {
 
   /// Applies a remote offer and sends the answer (responder only).
   @override
-  Future<void> handleOffer(String sdp) => _lock.run(() async {
+  Future<void> handleOffer(String sdp, {int? negotiation}) =>
+      _lock.run(() async {
         if (_closed) return;
+        if (negotiation != null) {
+          if (negotiation <= _lastRemoteOffer) return;
+          _lastRemoteOffer = negotiation;
+        }
         try {
           await _pc.setRemoteDescription(RTCSessionDescription(sdp, 'offer'));
           _remoteDescriptionSet = true;
+          _remoteUfrags = _ufragsOf(sdp);
           _remoteFingerprint ??= fingerprintFromSdp(sdp);
           await _flushCandidates();
           final answer = await _pc.createAnswer(<String, dynamic>{
@@ -426,6 +482,7 @@ final class PeerLink implements PeerChannel {
           await handlers.onSignal(SignalKind.answer, <String, dynamic>{
             'sdp': description.sdp,
             'g': generation,
+            if (negotiation != null) 'n': negotiation,
           });
           if (_renegotiationPending && _controlOpen) {
             _renegotiationPending = false;
@@ -438,18 +495,24 @@ final class PeerLink implements PeerChannel {
 
   /// Applies a remote answer (initiator only).
   @override
-  Future<void> handleAnswer(String sdp) => _lock.run(() async {
+  Future<void> handleAnswer(String sdp, {int? negotiation}) =>
+      _lock.run(() async {
         if (_closed) return;
+        final waiter = _answered;
+        // Only the answer to the offer in flight may be applied: an answer to
+        // a superseded offer (for example one sent before an ICE restart)
+        // carries credentials the remote side no longer uses.
+        if (waiter == null || waiter.isCompleted) return;
+        if (negotiation != null && negotiation != _negotiationId) return;
         try {
           await _pc.setRemoteDescription(RTCSessionDescription(sdp, 'answer'));
           _remoteDescriptionSet = true;
+          _remoteUfrags = _ufragsOf(sdp);
           _remoteFingerprint ??= fingerprintFromSdp(sdp);
           await _flushCandidates();
-          final waiter = _answered;
-          if (waiter != null && !waiter.isCompleted) waiter.complete();
+          if (!waiter.isCompleted) waiter.complete();
         } catch (error) {
-          final waiter = _answered;
-          if (waiter != null && !waiter.isCompleted) waiter.completeError(error);
+          if (!waiter.isCompleted) waiter.completeError(error);
         }
       });
 
@@ -462,8 +525,11 @@ final class PeerLink implements PeerChannel {
     final index = body['i'];
     final value = RTCIceCandidate(
         candidate, mid is String ? mid : null, index is int ? index : null);
-    if (!_remoteDescriptionSet) {
-      if (_pendingCandidates.length < 64) _pendingCandidates.add(value);
+    if (!_remoteDescriptionSet || _belongsToOtherDescription(candidate)) {
+      // Either no description yet, or a candidate of an ICE restart whose
+      // description has not arrived yet (signaling does not keep order).
+      if (_pendingCandidates.length >= 64) _pendingCandidates.removeAt(0);
+      _pendingCandidates.add(value);
       return;
     }
     try {
@@ -475,9 +541,29 @@ final class PeerLink implements PeerChannel {
     }
   }
 
+  static final RegExp _candidateUfrag = RegExp(r'\bufrag (\S+)');
+  static final RegExp _sdpUfrag = RegExp(r'a=ice-ufrag:(\S+)');
+
+  static Set<String> _ufragsOf(String sdp) => <String>{
+        for (final match in _sdpUfrag.allMatches(sdp)) match.group(1)!,
+      };
+
+  bool _belongsToOtherDescription(String candidate) {
+    if (_remoteUfrags.isEmpty) return false;
+    final ufrag = _candidateUfrag.firstMatch(candidate)?.group(1);
+    return ufrag != null && !_remoteUfrags.contains(ufrag);
+  }
+
   Future<void> _flushCandidates() async {
-    final pending = List<RTCIceCandidate>.of(_pendingCandidates);
-    _pendingCandidates.clear();
+    final pending = <RTCIceCandidate>[];
+    final keep = <RTCIceCandidate>[];
+    for (final candidate in _pendingCandidates) {
+      (_belongsToOtherDescription(candidate.candidate ?? '') ? keep : pending)
+          .add(candidate);
+    }
+    _pendingCandidates
+      ..clear()
+      ..addAll(keep);
     for (final candidate in pending) {
       try {
         await _pc.addCandidate(candidate);
@@ -535,15 +621,33 @@ final class PeerLink implements PeerChannel {
 
   /// Restarts ICE (initiator only).
   @override
+  ///
+  /// An offer still waiting for its answer is abandoned: after a network
+  /// change that answer is usually lost, and waiting for it would delay the
+  /// restart by the whole answer timeout.
   Future<void> restartIce() async {
     if (_closed || !isInitiator) return;
-    await _pc.restartIce();
+    _iceRestartPending = true;
+    try {
+      await _pc.restartIce();
+    } catch (_) {
+      // The IceRestart offer option below still forces new credentials.
+    }
+    if (_negotiating) {
+      _negotiateAgain = true;
+      final waiter = _answered;
+      if (waiter != null && !waiter.isCompleted) {
+        waiter.completeError(const _Superseded());
+        unawaited(waiter.future.catchError((Object _) {}));
+      }
+      return;
+    }
     await negotiate();
   }
 
   /// Publishes [track]; replaces the previous track in the same slot.
   @override
-  Future<void> setLocalTrack(
+  Future<bool> setLocalTrack(
       MediaStreamTrack track, MediaStream stream, int? maxBitrateKbps,
       {String? slot,
       RTCDegradationPreference? degradation,
@@ -551,22 +655,35 @@ final class PeerLink implements PeerChannel {
     final kind = track.kind ?? 'audio';
     final key = slot ?? kind;
     final existing = _senders[key];
+    var added = false;
     if (existing != null) {
       await existing.replaceTrack(track);
     } else {
       _senders[key] = await _pc.addTrack(track, stream);
+      added = true;
     }
     if (kind == 'video' &&
         (maxBitrateKbps != null || degradation != null || maxFramerate != null)) {
       await _tuneSender(_senders[key]!, maxBitrateKbps, degradation, maxFramerate);
     }
+    return added;
   }
 
   /// Stops publishing the track in [slot].
+  ///
+  /// Camera and microphone senders stay attached with no track, so the
+  /// remote side keeps its receiver and turning the device back on is a
+  /// plain track swap: no renegotiation, no new media section, and nothing
+  /// that a lost signaling message could break.
   @override
   Future<bool> clearLocalTrack(String slot) async {
-    final sender = _senders.remove(slot);
+    final sender = _senders[slot];
     if (sender == null) return false;
+    if (slot == 'audio' || slot == 'video') {
+      await sender.replaceTrack(null);
+      return false;
+    }
+    _senders.remove(slot);
     await _pc.removeTrack(sender);
     return true;
   }
@@ -803,6 +920,7 @@ final class PeerLink implements PeerChannel {
           ? LinkStatus.connected
           : LinkStatus.connecting;
     }
+    if (next == LinkStatus.connected) _everConnected = true;
     if (next == _status) return;
     _status = next;
     handlers.onStatus(next);
@@ -922,4 +1040,9 @@ final class PeerLink implements PeerChannel {
       await _pc.dispose();
     } catch (_) {}
   }
+}
+
+/// Completes the answer waiter of an offer replaced by a newer one.
+final class _Superseded implements Exception {
+  const _Superseded();
 }

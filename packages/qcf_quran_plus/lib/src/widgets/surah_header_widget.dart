@@ -23,8 +23,19 @@ class SurahHeaderWidget extends StatefulWidget {
   /// The 1-based surah number (1-114).
   final int suraNumber;
 
+  /// Whether the Mushaf itself is in dark mode (independent of the host app theme).
+  final bool isDark;
+
+  /// Optional explicit ink color override for the surah name.
+  final Color? color;
+
   /// Creates a [SurahHeaderWidget].
-  const SurahHeaderWidget({super.key, required this.suraNumber});
+  const SurahHeaderWidget({
+    super.key,
+    required this.suraNumber,
+    this.isDark = false,
+    this.color,
+  });
 
   static const String _imagePath = 'assets/surah_banner.png';
   static const AssetImage _asset = AssetImage(
@@ -227,9 +238,8 @@ class _SurahHeaderWidgetState extends State<SurahHeaderWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).textTheme.bodyLarge?.color ??
-        DefaultTextStyle.of(context).style.color ??
-        Colors.black;
+    final color =
+        widget.color ?? (widget.isDark ? Colors.white : Colors.black);
     return RepaintBoundary(
       child: LayoutBuilder(
         builder: (context, constraints) {

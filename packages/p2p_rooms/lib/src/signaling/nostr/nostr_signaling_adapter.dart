@@ -30,7 +30,8 @@ typedef NostrSocketOpener = WebSocketChannel Function(Uri uri);
 /// Limits: a relay still sees timing, event sizes and your IP address; the
 /// room protocol's MAC and the optional security code protect integrity, not
 /// anonymity.
-final class NostrSignalingAdapter implements SignalingAdapter {
+final class NostrSignalingAdapter
+    implements SignalingAdapter, ReconnectableSignaling {
   /// Creates an adapter that publishes to and reads from [relays].
   NostrSignalingAdapter({
     required this.relays,
@@ -87,6 +88,7 @@ final class NostrSignalingAdapter implements SignalingAdapter {
   final List<_RelayLink> _links = <_RelayLink>[];
   final Map<String, int> _seen = <String, int>{};
   final List<_Queued> _queue = <_Queued>[];
+  final List<_Queued> _recent = <_Queued>[];
   Timer? _epochTimer;
   Timer? _sweepTimer;
   Uint8List? _secret;
@@ -213,6 +215,33 @@ final class NostrSignalingAdapter implements SignalingAdapter {
     for (final link in ready) {
       link.send(message);
     }
+    // Relays that are still reconnecting get the message once they are up,
+    // so a signal is not lost when the only "ready" socket was half-open.
+    if (ready.length < _links.length) {
+      _recent.add(_Queued(message, _clock()));
+      if (_recent.length > 64) _recent.removeAt(0);
+    }
+  }
+
+  /// Replaces every relay socket with a fresh one.
+  ///
+  /// After a network change the old sockets are often half-open: writes
+  /// succeed locally but never reach the relay, and the ping timeout takes
+  /// a while to notice. Signals sent while no relay is ready are queued and
+  /// flushed as soon as one reconnects.
+  @override
+  Future<void> reconnect() async {
+    if (_closed) return;
+    final old = List<_RelayLink>.of(_links);
+    _links.clear();
+    for (final link in old) {
+      unawaited(link.stop().catchError((Object _) {}));
+    }
+    for (final relay in _activeRelays) {
+      final link = _RelayLink(this, relay);
+      _links.add(link);
+      unawaited(link.start());
+    }
   }
 
   @override
@@ -228,6 +257,7 @@ final class NostrSignalingAdapter implements SignalingAdapter {
       await link.stop();
     }
     _queue.clear();
+    _recent.clear();
     _seen.clear();
     _cipher = null;
   }
@@ -262,6 +292,16 @@ final class NostrSignalingAdapter implements SignalingAdapter {
     _seen.removeWhere((String _, int t) => t < cutoff);
     final stale = _clock().subtract(const Duration(seconds: 30));
     _queue.removeWhere((q) => q.at.isBefore(stale));
+    _recent.removeWhere((q) => q.at.isBefore(stale));
+  }
+
+  /// Sends recent messages to a relay that just (re)connected.
+  void _replayRecent(_RelayLink link) {
+    final fresh = _clock().subtract(const Duration(seconds: 20));
+    _recent.removeWhere((q) => q.at.isBefore(fresh));
+    for (final q in _recent) {
+      link.send(q.message);
+    }
   }
 
   void _flushQueue() {
@@ -345,6 +385,7 @@ final class _RelayLink {
       ready = true;
       _attempt = 0;
       subscribe();
+      _owner._replayRecent(this);
       _owner._flushQueue();
       _ping?.cancel();
       // Re-send the subscription periodically: cheap keep-alive that also

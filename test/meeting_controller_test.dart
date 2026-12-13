@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:p2p_rooms/p2p_rooms.dart';
-import 'package:quran_meeting/meeting/meeting_controller.dart';
-import 'package:quran_meeting/meeting/meeting_session.dart';
-import 'package:quran_meeting/meeting/models/meeting_chat_message.dart';
-import 'package:quran_meeting/meeting/services/meeting_chat_extension.dart';
+import 'package:p2p_rooms/meeting_ui.dart';
+import 'package:p2p_rooms/p2p_rooms.dart' hide MeetingSession;
+// The chat extension is internal to the package's meeting UI.
+// ignore: implementation_imports
+import 'package:p2p_rooms/src/ui/meeting_chat_extension.dart';
+import 'package:quran_meeting/meeting/quran_meeting_feature.dart';
 import 'package:quran_meeting/meeting/services/p2p_meeting_service.dart';
 import 'package:quran_meeting/schedule/models/schedule_meeting.dart';
 import 'package:quran_meeting/schedule/models/scheduled_meeting.dart';
@@ -83,6 +84,7 @@ void main() {
       () async {
         final received = <(String, String)>[];
         final ext = MeetingChatExtension(
+          id: 'quran_meeting_chat',
           selfId: 'self-1',
           onIncomingMessage: (senderId, text) => received.add((senderId, text)),
         );
@@ -129,14 +131,15 @@ void main() {
       expect(camFocus.participantId, 'peer-2');
     });
 
-    test('MeetingController starts connecting and leaves safely', () async {
-      final controller = MeetingController(
-        meeting: sampleMeeting,
-        service: P2PMeetingService(),
-      );
+    MeetingRoomController newController() => MeetingRoomController(
+      connector: P2PMeetingService().connectorFor(sampleMeeting),
+      expectHost: true,
+    );
 
-      expect(controller.phase, MeetingPhase.connecting);
-      expect(controller.session, isNull);
+    test('MeetingRoomController is safe before joining and leaves', () async {
+      final controller = newController();
+      expect(controller.phase, MeetingPhase.idle);
+      expect(controller.room, isNull);
 
       // Safe no-ops before a room exists.
       controller.setChatOpen(true);
@@ -145,30 +148,38 @@ void main() {
       await controller.toggleCamera();
       await controller.toggleScreenShare();
 
-      await controller.leaveMeeting();
+      await controller.leave();
       expect(controller.phase, MeetingPhase.ended);
 
       // Leave/end must stay idempotent after the meeting ended.
-      await controller.leaveMeeting();
-      await controller.endMeetingForAll();
+      await controller.leave();
+      await controller.endForAll();
       expect(controller.phase, MeetingPhase.ended);
-
       await controller.close();
     });
 
-    test('MeetingController endMeetingForAll transitions to ended', () async {
-      final controller = MeetingController(
-        meeting: sampleMeeting,
-        service: P2PMeetingService(),
-      );
-
-      await controller.endMeetingForAll();
+    test('MeetingRoomController endForAll transitions to ended', () async {
+      final controller = newController();
+      await controller.endForAll();
       expect(controller.phase, MeetingPhase.ended);
       await controller.close();
+    });
+
+    test('QuranMeetingFeature keeps the board state', () async {
+      final feature = QuranMeetingFeature(meeting: sampleMeeting);
+      expect(feature.isMushafOpen, isFalse);
+      await feature.setInteractiveMushaf(isOpen: true, page: 42);
+      expect(feature.isMushafOpen, isTrue);
+      expect(feature.mushafPage, 42);
+      feature.toggleMushafFullScreen();
+      expect(feature.isMushafFullScreen, isTrue);
+      await feature.setInteractiveMushaf(isOpen: false);
+      expect(feature.isMushafFullScreen, isFalse);
+      feature.dispose();
     });
 
     test('MeetingChatMessage stores sender and self flags cleanly', () {
-      final msg = MeetingChatMessage(
+      final msg = MeetingChatEntry(
         id: '1',
         senderId: 'self-1',
         senderName: 'O�O-U.O_',

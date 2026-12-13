@@ -76,6 +76,8 @@
     "showAll": "عرض الكل",
     "autoJoiningWhenHostStarts": "سيتم دخولك تلقائياً فور بدء المعلم للاجتماع",
     "reconnectingStatus": "جاري إعادة الاتصال...",
+    "cameraStartFailed": "تعذّر تشغيل الكاميرا. تأكد من منح الإذن وأنها غير مستخدمة في تطبيق آخر.",
+    "microphoneStartFailed": "تعذّر تشغيل الميكروفون. تأكد من منح الإذن.",
     "connectionLog": "سجل الاتصال",
     "copyLogs": "نسخ السجل",
     "clearLogs": "مسح",

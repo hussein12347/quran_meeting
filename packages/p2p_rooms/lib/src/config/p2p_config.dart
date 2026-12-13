@@ -27,6 +27,7 @@ final class P2PConfig {
     this.eventBufferSize = 1024,
     this.iceProviders = const <IceServerProvider>[],
     this.iceProviderTimeout = const Duration(seconds: 8),
+    this.hostMigration = true,
     this.logger,
   });
 
@@ -72,6 +73,17 @@ final class P2PConfig {
   /// Overall wait for [iceProviders].
   final Duration iceProviderTimeout;
 
+  /// Whether a guest takes over the host role when the host's connection
+  /// is lost for good.
+  ///
+  /// Turn it off when the host is a fixed person (a teacher) and guests
+  /// should rather rejoin: a guest that promoted itself would answer host
+  /// discovery and split the room in islands. With migration off the lost
+  /// host is still removed (`ParticipantLeft` with reason `connectionLost`),
+  /// but nobody claims its role. An explicit hand-over by a host that
+  /// leaves (`Room.leave`) is unaffected.
+  final bool hostMigration;
+
   /// Optional diagnostics sink.
   final P2PLogger? logger;
 
@@ -90,6 +102,7 @@ final class P2PConfig {
         eventBufferSize: eventBufferSize,
         iceProviders: const <IceServerProvider>[],
         iceProviderTimeout: iceProviderTimeout,
+        hostMigration: hostMigration,
         logger: logger,
       );
 
@@ -108,6 +121,7 @@ final class P2PConfig {
         eventBufferSize: eventBufferSize,
         iceProviders: iceProviders,
         iceProviderTimeout: iceProviderTimeout,
+        hostMigration: hostMigration,
         logger: logger,
       );
 

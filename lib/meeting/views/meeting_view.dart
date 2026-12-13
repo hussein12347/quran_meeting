@@ -1,19 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:quran_meeting/core/helpers/adaptive_layout.dart';
+import 'package:p2p_rooms/meeting_ui.dart';
 import 'package:quran_meeting/core/helpers/show_message.dart';
-import 'package:quran_meeting/core/widgets/custom_button.dart';
-import 'package:quran_meeting/meeting/meeting_controller.dart';
-import 'package:quran_meeting/meeting/meeting_session.dart';
-import 'package:quran_meeting/meeting/views/widgets/meeting_desktop_layout.dart';
-import 'package:quran_meeting/meeting/views/widgets/meeting_join_lobby.dart';
-import 'package:quran_meeting/meeting/views/widgets/meeting_logs_sheet.dart';
-import 'package:quran_meeting/meeting/views/widgets/meeting_mobile_layout.dart';
-import 'package:quran_meeting/meeting/views/widgets/meeting_tablet_layout.dart';
-import 'package:quran_meeting/schedule/models/scheduled_meeting.dart';
+import 'package:quran_meeting/core/services/notification_service.dart';
+import 'package:quran_meeting/core/widgets/app_svg_icon.dart';
+import 'package:quran_meeting/features/quran/presentation/views/widgets/interactive_mushaf_board.dart';
+import 'package:quran_meeting/features/quran/presentation/views/widgets/teacher_recitation_assistant_sheet.dart';
 import 'package:quran_meeting/generated/l10n.dart';
+import 'package:quran_meeting/meeting/quran_meeting_feature.dart';
+import 'package:quran_meeting/meeting/services/p2p_meeting_service.dart';
+import 'package:quran_meeting/meeting/views/widgets/meeting_join_lobby.dart';
+import 'package:quran_meeting/schedule/models/scheduled_meeting.dart';
 import 'package:share_plus/share_plus.dart';
 
+/// The meeting screen: the package's ready-made `MeetingRoomView`, with the
+/// Quran board and the teacher assistant plugged in.
 class MeetingView extends StatefulWidget {
   const MeetingView({super.key, required this.meeting});
 
@@ -24,45 +27,16 @@ class MeetingView extends StatefulWidget {
 }
 
 class _MeetingViewState extends State<MeetingView> {
-  MeetingSidePanel _activePanel = MeetingSidePanel.none;
-  MeetingController? _controller;
-  String? _displayName;
-  bool _initialAudio = true;
-  bool _initialVideo = false;
-  String? _lastShownActionError;
-  bool _hasPopped = false;
+  MeetingRoomController? _controller;
+  late final QuranMeetingFeature _quran = QuranMeetingFeature(
+    meeting: widget.meeting,
+  );
 
   @override
   void dispose() {
-    _controller?.removeListener(_onControllerChanged);
     _controller?.dispose();
+    _quran.dispose();
     super.dispose();
-  }
-
-  void _onControllerChanged() {
-    final controller = _controller;
-    if (controller == null || !mounted) return;
-
-    final actionError = controller.actionError;
-    if (actionError == null) {
-      _lastShownActionError = null;
-    } else if (actionError != _lastShownActionError) {
-      _lastShownActionError = actionError;
-      ShowMessage.showToast(actionError, context: context);
-    }
-
-    if (controller.isEnded && !_hasPopped) {
-      _hasPopped = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        final navigator = Navigator.of(context);
-        final currentRoute = ModalRoute.of(context);
-        if (currentRoute != null && currentRoute.isActive) {
-          navigator.popUntil((route) => route == currentRoute);
-          navigator.maybePop();
-        }
-      });
-    }
   }
 
   void _join({
@@ -70,18 +44,26 @@ class _MeetingViewState extends State<MeetingView> {
     required bool audioEnabled,
     required bool videoEnabled,
   }) {
-    final controller = MeetingController(meeting: widget.meeting)
-      ..addListener(_onControllerChanged);
-    setState(() {
-      _displayName = displayName;
-      _initialAudio = audioEnabled;
-      _initialVideo = videoEnabled;
-      _controller = controller;
-    });
-    controller.joinOrStart(
-      displayName: displayName,
-      audioEnabled: audioEnabled,
-      videoEnabled: videoEnabled,
+    final controller = MeetingRoomController(
+      connector: P2PMeetingService().connectorFor(widget.meeting),
+      expectHost: widget.meeting.isHost,
+      // Same id as earlier app versions, so they can still chat together.
+      chatExtensionId: 'quran_meeting_chat',
+      extensions: (room) => [_quran.createExtension(room)],
+      onScreenShareStarting: () =>
+          NotificationService.startScreenShareForegroundService(
+            title: widget.meeting.title,
+          ),
+      onScreenShareStopped: NotificationService.stopScreenShareForegroundService,
+    );
+    _quran.bind(controller);
+    setState(() => _controller = controller);
+    unawaited(
+      controller.join(
+        displayName: displayName,
+        audioEnabled: audioEnabled,
+        videoEnabled: videoEnabled,
+      ),
     );
   }
 
@@ -99,6 +81,34 @@ class _MeetingViewState extends State<MeetingView> {
     await SharePlus.instance.share(ShareParams(text: shareText));
   }
 
+  /// The app's own SVG artwork for the icons it has; Material icons for
+  /// the rest.
+  static Widget? _appIcon(MeetingIconKind kind, Color color, double size) {
+    final asset = switch (kind) {
+      MeetingIconKind.micOn => AppIcons.micOn,
+      MeetingIconKind.micOff => AppIcons.micOff,
+      MeetingIconKind.cameraOn => AppIcons.cameraOn,
+      MeetingIconKind.cameraOff => AppIcons.cameraOff,
+      MeetingIconKind.screenShare => AppIcons.screenShare,
+      MeetingIconKind.screenShareStop => AppIcons.screenShareStop,
+      MeetingIconKind.chat => AppIcons.chatBubble,
+      MeetingIconKind.participants => AppIcons.participants,
+      MeetingIconKind.hangUp => AppIcons.endCall,
+      _ => null,
+    };
+    return asset == null ? null : AppSvgIcon(asset, size: size, color: color);
+  }
+
+  void _showNotice(BuildContext context, MeetingNotice notice) {
+    final s = S.of(context);
+    final message = switch (notice.kind) {
+      MeetingNoticeKind.cameraFailed => s.cameraStartFailed,
+      MeetingNoticeKind.microphoneFailed => s.microphoneStartFailed,
+      _ => notice.detail ?? '',
+    };
+    if (message.isNotEmpty) ShowMessage.showToast(message, context: context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
@@ -110,170 +120,104 @@ class _MeetingViewState extends State<MeetingView> {
               required String displayName,
               required bool audioEnabled,
               required bool videoEnabled,
-            }) {
-              _join(
-                displayName: displayName,
-                audioEnabled: audioEnabled,
-                videoEnabled: videoEnabled,
-              );
-            },
+            }) => _join(
+              displayName: displayName,
+              audioEnabled: audioEnabled,
+              videoEnabled: videoEnabled,
+            ),
       );
     }
 
-    return ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) {
-        final s = S.of(context);
-        if (controller.phase == MeetingPhase.connected) {
-          final canTwoPage = MediaQuery.sizeOf(context).width >= 820;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            controller.reportSelfTwoPageCapability(canTwoPage);
-          });
-        }
-
-        return Scaffold(
-          backgroundColor: const Color(0xFF0E1014),
-          body: SafeArea(
-            child: switch (controller.phase) {
-              MeetingPhase.connecting => Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const CircularProgressIndicator(),
-                    const SizedBox(height: 16),
-                    Text(
-                      s.connectingToMeeting,
-                      style: Theme.of(context).textTheme.bodyLarge
-                          ?.copyWith(color: Colors.white),
-                    ),
-                  ],
-                ),
-              ),
-              MeetingPhase.waitingForHost => Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const CircularProgressIndicator(),
-                        const SizedBox(height: 20),
-                        Text(
-                          s.waitingForHost,
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(color: Colors.white),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          s.autoJoiningWhenHostStarts,
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: Colors.white70),
-                        ),
-                        const SizedBox(height: 22),
-                        CustomButton(
-                          text: s.connectionLog,
-                          icon: Icons.terminal_rounded,
-                          isOutlined: true,
-                          onPressed: () =>
-                              showMeetingLogsSheet(context, controller),
-                        ),
-                        const SizedBox(height: 10),
-                        CustomButton(
-                          text: s.leaveMeeting,
-                          isOutlined: true,
-                          onPressed: () => Navigator.of(context).maybePop(),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              MeetingPhase.failed => Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.hourglass_empty_rounded,
-                          size: 48,
-                          color: Colors.amber,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          widget.meeting.isHost
-                              ? (controller.errorMessage ?? '')
-                              : s.waitingForHost,
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(color: Colors.white),
-                        ),
-                        const SizedBox(height: 20),
-                        CustomButton(
-                          text: s.retry,
-                          onPressed: () => controller.joinOrStart(
-                            displayName: _displayName!,
-                            audioEnabled: _initialAudio,
-                            videoEnabled: _initialVideo,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        CustomButton(
-                          text: s.connectionLog,
-                          icon: Icons.terminal_rounded,
-                          isOutlined: true,
-                          onPressed: () =>
-                              showMeetingLogsSheet(context, controller),
-                        ),
-                        const SizedBox(height: 10),
-                        CustomButton(
-                          text: s.leaveMeeting,
-                          isOutlined: true,
-                          onPressed: () => Navigator.of(context).maybePop(),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              MeetingPhase.connected => AdaptiveLayout(
-                mobileLayout: (_) => MeetingMobileLayout(
-                  session: controller.session!,
-                  controller: controller,
-                  meetingTitle: widget.meeting.title,
-                  onShareLink: () => _shareLink(context),
-                ),
-                tabletLayout: (_) => MeetingTabletLayout(
-                  session: controller.session!,
-                  controller: controller,
-                  meetingTitle: widget.meeting.title,
-                  activePanel: _activePanel,
-                  onPanelChanged: (panel) {
-                    controller.setChatOpen(panel == MeetingSidePanel.chat);
-                    setState(() => _activePanel = panel);
-                  },
-                  onShareLink: () => _shareLink(context),
-                ),
-                desktopLayout: (_) => MeetingDesktopLayout(
-                  session: controller.session!,
-                  controller: controller,
-                  meetingTitle: widget.meeting.title,
-                  activePanel: _activePanel,
-                  onPanelChanged: (panel) {
-                    controller.setChatOpen(panel == MeetingSidePanel.chat);
-                    setState(() => _activePanel = panel);
-                  },
-                  onShareLink: () => _shareLink(context),
-                ),
-              ),
-              MeetingPhase.ended => const SizedBox.shrink(),
-            },
+    final s = S.of(context);
+    return MeetingRoomView(
+      controller: controller,
+      title: widget.meeting.title,
+      leading: const AppSvgIcon(
+        AppIcons.quranLogo,
+        size: 22,
+        color: Colors.white,
+      ),
+      icons: const MeetingIcons(builder: _appIcon),
+      // Tooltips only; the screen itself shows icons, no text.
+      labels: MeetingLabels(
+        micOn: s.micOn,
+        micOff: s.micOff,
+        cameraOn: s.cameraOn,
+        cameraOff: s.cameraOff,
+        flipCamera: s.flipCamera,
+        screenShare: s.screenShare,
+        stopScreenShare: s.stopScreenShare,
+        chat: s.chat,
+        participants: s.participants,
+        devices: s.devices,
+        leave: s.leaveMeeting,
+        endForAll: s.endMeeting,
+        connectionLog: s.connectionLog,
+        retry: s.retry,
+      ),
+      listenables: [_quran],
+      onNotice: _showNotice,
+      topBarActions: (context, _) => [
+        MeetingAction(
+          icon: const AppSvgIcon(
+            AppIcons.shareLink,
+            size: 19,
+            color: Colors.white,
           ),
+          tooltip: s.shareLink,
+          onPressed: () => _shareLink(context),
+        ),
+      ],
+      controlActions: (context, room) => [
+        if (room.isHost)
+          MeetingAction(
+            icon: const AppSvgIcon(
+              AppIcons.quranLogo,
+              size: 20,
+              color: Colors.white,
+            ),
+            active: true,
+            onPressed: () => showTeacherAssistantMenu(context, _quran),
+          ),
+      ],
+      stageBuilder: (context, room) {
+        // Students tell the teacher whether their screen fits two pages.
+        final canTwoPage = MediaQuery.sizeOf(context).width >= 820;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _quran.reportSelfTwoPageCapability(canTwoPage);
+        });
+        if (!_quran.isMushafOpen) return null;
+        return MeetingStage(
+          child: InteractiveMushafBoard(feature: _quran),
+          immersive: _quran.isMushafFullScreen,
+        );
+      },
+      phaseBuilder: (context, room) {
+        // Students waiting for the teacher get an explanation above the
+        // package's icon-only status view.
+        if (room.phase != MeetingPhase.waitingForHost) return null;
+        return Column(
+          children: [
+            const Spacer(),
+            Text(
+              s.waitingForHost,
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(color: Colors.white),
+            ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                s.autoJoiningWhenHostStarts,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70),
+              ),
+            ),
+            SizedBox(height: 260, child: MeetingStatusView(controller: room)),
+            const Spacer(),
+          ],
         );
       },
     );

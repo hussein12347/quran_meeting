@@ -160,10 +160,13 @@ class QuranSurahListView extends StatelessWidget {
                   children: [
                     const SizedBox(height: 16),
                     surahHeaderBuilder?.call(context, surahNumber) ??
-                        SurahHeaderWidget(suraNumber: surahNumber),
+                        SurahHeaderWidget(
+                          suraNumber: surahNumber,
+                          isDark: isDarkMode,
+                        ),
                     if (surahNumber != 9)
                       basmallahBuilder?.call(context, surahNumber) ??
-                          BasmallahWidget(surahNumber),
+                          BasmallahWidget(surahNumber, isDark: isDarkMode),
                     const SizedBox(height: 16),
                   ],
                 );

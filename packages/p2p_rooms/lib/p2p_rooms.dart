@@ -49,6 +49,7 @@ export 'src/signaling/manual_signaling_adapter.dart'
     show ManualSignalPackage, ManualSignalingAdapter;
 export 'src/signaling/signaling_adapter.dart'
     show
+        ReconnectableSignaling,
         SignalingAdapter,
         SignalingCapabilities,
         SignalingMessage,

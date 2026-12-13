@@ -813,6 +813,26 @@ class S {
     );
   }
 
+  /// `Couldn't start the camera. Check the permission and that no other app is using it.`
+  String get cameraStartFailed {
+    return Intl.message(
+      'Couldn\'t start the camera. Check the permission and that no other app is using it.',
+      name: 'cameraStartFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Couldn't start the microphone. Check the permission.`
+  String get microphoneStartFailed {
+    return Intl.message(
+      'Couldn\'t start the microphone. Check the permission.',
+      name: 'microphoneStartFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Reconnecting...`
   String get reconnectingStatus {
     return Intl.message(

@@ -10,14 +10,14 @@ import 'package:quran_meeting/features/quran/presentation/views/widgets/mushaf_g
 import 'package:quran_meeting/features/quran/presentation/views/widgets/natlu_mushaf_frame.dart';
 import 'package:quran_meeting/features/quran/presentation/views/widgets/quran_note_editor_dialog.dart';
 import 'package:quran_meeting/features/quran/presentation/views/widgets/quran_surah_picker_dialog.dart';
-import 'package:quran_meeting/meeting/meeting_controller.dart';
+import 'package:quran_meeting/meeting/quran_meeting_feature.dart';
 
 /// Opens the Teacher Assistant menu floating over the meeting:
 /// 1) Student Recitation Tracker + Word/Ayah Notes (floating overlay + fullscreen)
 /// 2) Live Interactive Mushaf Explanation (Pen, Highlighter, Eraser synced to students)
 Future<void> showTeacherAssistantMenu(
   BuildContext context,
-  MeetingController controller,
+  QuranMeetingFeature controller,
 ) async {
   await QuranNotesStore.instance.ensureQcfReady();
   if (!context.mounted) return;
@@ -110,7 +110,7 @@ Future<void> showTeacherAssistantMenu(
 
   if (!context.mounted || choice == null) return;
   if (choice == 'board') {
-    final currentPage = controller.session?.mushafPage ?? 1;
+    final currentPage = controller.mushafPage;
     await controller.setInteractiveMushaf(isOpen: true, page: currentPage);
   } else if (choice == 'recitation') {
     await showGeneralDialog<void>(
@@ -206,7 +206,7 @@ class _AssistantOptionTile extends StatelessWidget {
 class TeacherRecitationFloatingOverlay extends StatefulWidget {
   const TeacherRecitationFloatingOverlay({super.key, required this.controller});
 
-  final MeetingController controller;
+  final QuranMeetingFeature controller;
 
   @override
   State<TeacherRecitationFloatingOverlay> createState() =>
@@ -233,10 +233,9 @@ class _TeacherRecitationFloatingOverlayState
     QuranNotesStore.instance.addListener(_onServiceChanged);
     widget.controller.addListener(_onServiceChanged);
     final students =
-        widget.controller.session?.participants
+        widget.controller.participants
             .where((p) => !p.isSelf)
-            .toList() ??
-        const [];
+            .toList();
     if (students.isNotEmpty) {
       _selectedStudentId = students.first.id;
       unawaited(widget.controller.requestStudentNotes(_selectedStudentId!));
@@ -359,10 +358,9 @@ class _TeacherRecitationFloatingOverlayState
     final isDark = theme.brightness == Brightness.dark;
     final size = MediaQuery.sizeOf(context);
     final students =
-        widget.controller.session?.participants
+        widget.controller.participants
             .where((p) => !p.isSelf)
-            .toList() ??
-        const [];
+            .toList();
     final notesList = _activeNotes;
 
     final combinedWordHighlights = <WordHighlight>[

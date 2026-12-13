@@ -117,6 +117,7 @@ final class Cluster {
     DataConfig data = const DataConfig(),
     String? token,
     ScreenShareBackend? screenShareBackend,
+    Map<String, dynamic> metadata = const <String, dynamic>{},
   }) async {
     final secret = password ?? token ?? host.invitation.token!;
     final room = await Room.joinAsGuest(
@@ -126,7 +127,7 @@ final class Cluster {
       secret: secret,
       secretIsPassword: password != null,
       hints: const <String, dynamic>{},
-      options: JoinOptions(displayName: displayName),
+      options: JoinOptions(displayName: displayName, metadata: metadata),
       onDisposed: (Room _) {},
       peerFactory: net.factory,
       screenShareBackend: screenShareBackend,

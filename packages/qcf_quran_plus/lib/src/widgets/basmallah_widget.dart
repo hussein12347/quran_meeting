@@ -23,8 +23,20 @@ class BasmallahWidget extends StatefulWidget {
   /// When `null`, a responsive size is derived from the screen width.
   final double? fontSize;
 
+  /// Whether the Mushaf itself is in dark mode (independent of the host app theme).
+  final bool isDark;
+
+  /// Optional explicit ink color override for the Basmallah.
+  final Color? color;
+
   /// Creates a [BasmallahWidget].
-  const BasmallahWidget(this.surahNumber, {super.key, this.fontSize});
+  const BasmallahWidget(
+    this.surahNumber, {
+    super.key,
+    this.fontSize,
+    this.isDark = false,
+    this.color,
+  });
 
   @override
   State<BasmallahWidget> createState() => _BasmallahWidgetState();
@@ -122,9 +134,8 @@ class _BasmallahWidgetState extends State<BasmallahWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).textTheme.bodyLarge?.color ??
-        DefaultTextStyle.of(context).style.color ??
-        Colors.black;
+    final color =
+        widget.color ?? (widget.isDark ? Colors.white : Colors.black);
     final ink = _page;
     final mq = MediaQuery.sizeOf(context).width;
     final deco = ink == null ? null : _decoration(ink);

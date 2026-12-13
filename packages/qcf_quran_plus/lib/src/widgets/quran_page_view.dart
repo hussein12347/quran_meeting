@@ -905,10 +905,10 @@ class _QuranSinglePageWidgetState extends State<QuranSinglePageWidget> {
     if (widget.page.ayahs.isNotEmpty) {
       final surahNumber = widget.page.ayahs.first.surahNumber;
       final header = widget.surahHeaderBuilder?.call(context, surahNumber) ??
-          SurahHeaderWidget(suraNumber: surahNumber);
+          SurahHeaderWidget(suraNumber: surahNumber, isDark: widget.isDark);
       final basmallah = widget.pageIndex == 2
           ? (widget.basmallahBuilder?.call(context, surahNumber) ??
-              BasmallahWidget(surahNumber))
+              BasmallahWidget(surahNumber, isDark: widget.isDark))
           : null;
       final group = _SurahStart(header: header, basmallah: basmallah);
       flexChildren.add(
@@ -1009,12 +1009,12 @@ class _QuranSinglePageWidgetState extends State<QuranSinglePageWidget> {
       if (headerLines.contains(lineIndex) && line.ayahs.isNotEmpty) {
         final surahNumber = line.ayahs.first.surahNumber;
         final header = widget.surahHeaderBuilder?.call(context, surahNumber) ??
-            SurahHeaderWidget(suraNumber: surahNumber);
+            SurahHeaderWidget(suraNumber: surahNumber, isDark: widget.isDark);
         // Surah At-Tawbah (9) has no basmallah.
         final basmallah = surahNumber == 9
             ? null
             : (widget.basmallahBuilder?.call(context, surahNumber) ??
-                BasmallahWidget(surahNumber));
+                BasmallahWidget(surahNumber, isDark: widget.isDark));
         final group = _SurahStart(header: header, basmallah: basmallah);
         children.add(
           shouldFit

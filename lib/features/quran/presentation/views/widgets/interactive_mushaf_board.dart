@@ -6,21 +6,15 @@ import 'package:quran_meeting/features/quran/presentation/views/widgets/mushaf_d
 import 'package:quran_meeting/features/quran/presentation/views/widgets/mushaf_glass_chrome.dart';
 import 'package:quran_meeting/features/quran/presentation/views/widgets/natlu_mushaf_frame.dart';
 import 'package:quran_meeting/features/quran/presentation/views/widgets/quran_surah_picker_dialog.dart';
-import 'package:quran_meeting/meeting/meeting_controller.dart';
-import 'package:quran_meeting/meeting/meeting_session.dart';
+import 'package:quran_meeting/meeting/quran_meeting_feature.dart';
 
 /// Synchronized Interactive Mushaf Board shown inside a live meeting.
 /// - Host (Teacher) gets Pen, Highlighter, Eraser, Undo, Clear & Page Turn controls.
 /// - Students see the exact page & strokes live in real time.
 class InteractiveMushafBoard extends StatefulWidget {
-  const InteractiveMushafBoard({
-    super.key,
-    required this.controller,
-    required this.session,
-  });
+  const InteractiveMushafBoard({super.key, required this.feature});
 
-  final MeetingController controller;
-  final MeetingSession session;
+  final QuranMeetingFeature feature;
 
   @override
   State<InteractiveMushafBoard> createState() => _InteractiveMushafBoardState();
@@ -28,6 +22,7 @@ class InteractiveMushafBoard extends StatefulWidget {
 
 class _InteractiveMushafBoardState extends State<InteractiveMushafBoard> {
   late final PageController _pageController;
+  late int _shownPage;
   MushafDrawTool _tool = MushafDrawTool.pen;
   Color _color = const Color(0xFFEF4444);
   bool _isTajweed = true;
@@ -45,19 +40,30 @@ class _InteractiveMushafBoardState extends State<InteractiveMushafBoard> {
   void initState() {
     super.initState();
     QuranNotesStore.instance.ensureQcfReady();
+    _shownPage = widget.feature.mushafPage;
     _pageController = PageController(
-      initialPage: (widget.session.mushafPage - 1).clamp(0, totalPagesCount - 1),
+      initialPage: (_shownPage - 1).clamp(0, totalPagesCount - 1),
     );
+    widget.feature.addListener(_onFeatureChanged);
   }
 
   @override
   void didUpdateWidget(covariant InteractiveMushafBoard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!widget.session.room.isHost &&
-        oldWidget.session.mushafPage != widget.session.mushafPage &&
-        _pageController.hasClients) {
+    if (oldWidget.feature != widget.feature) {
+      oldWidget.feature.removeListener(_onFeatureChanged);
+      widget.feature.addListener(_onFeatureChanged);
+    }
+  }
+
+  /// Students follow the teacher's page turns.
+  void _onFeatureChanged() {
+    final page = widget.feature.mushafPage;
+    if (page == _shownPage) return;
+    _shownPage = page;
+    if (!widget.feature.isHost && _pageController.hasClients) {
       _pageController.animateToPage(
-        (widget.session.mushafPage - 1).clamp(0, totalPagesCount - 1),
+        (page - 1).clamp(0, totalPagesCount - 1),
         duration: const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
       );
@@ -66,6 +72,7 @@ class _InteractiveMushafBoardState extends State<InteractiveMushafBoard> {
 
   @override
   void dispose() {
+    widget.feature.removeListener(_onFeatureChanged);
     _pageController.dispose();
     super.dispose();
   }
@@ -75,11 +82,11 @@ class _InteractiveMushafBoardState extends State<InteractiveMushafBoard> {
     if (_pageController.hasClients) {
       _pageController.jumpToPage(clamped - 1);
     }
-    widget.controller.setInteractiveMushaf(isOpen: true, page: clamped);
+    widget.feature.setInteractiveMushaf(isOpen: true, page: clamped);
   }
 
   void _stepPage(int delta, bool isTwoPageActive) {
-    final page = widget.session.mushafPage;
+    final page = widget.feature.mushafPage;
     if (isTwoPageActive) {
       final spreadStart = ((page - 1) ~/ 2) * 2 + 1;
       _goToPage((spreadStart + delta * 2).clamp(1, totalPagesCount));
@@ -90,21 +97,21 @@ class _InteractiveMushafBoardState extends State<InteractiveMushafBoard> {
 
   @override
   Widget build(BuildContext context) {
-    final isHost = widget.session.room.isHost;
-    final page = widget.session.mushafPage;
+    final isHost = widget.feature.isHost;
+    final page = widget.feature.mushafPage;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final isFullScreen = widget.controller.isMushafFullScreen;
+    final isFullScreen = widget.feature.isMushafFullScreen;
     final selfCanTwoPage = MediaQuery.sizeOf(context).width >= 820;
     final canUseTwoPage =
-        selfCanTwoPage && widget.session.allStudentsSupportTwoPage;
-    final isTwoPage = canUseTwoPage && widget.session.isMushafTwoPage;
+        selfCanTwoPage && widget.feature.allStudentsSupportTwoPage;
+    final isTwoPage = canUseTwoPage && widget.feature.isMushafTwoPage;
 
     if (!isHost) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          widget.controller.reportSelfTwoPageCapability(selfCanTwoPage);
+          widget.feature.reportSelfTwoPageCapability(selfCanTwoPage);
         }
       });
     }
@@ -151,7 +158,7 @@ class _InteractiveMushafBoardState extends State<InteractiveMushafBoard> {
                                 wordHighlights: QuranNotesStore.instance
                                     .wordHighlights(),
                                 onPageChanged: isHost
-                                    ? (newPage) => widget.controller
+                                    ? (newPage) => widget.feature
                                           .setInteractiveMushaf(
                                             isOpen: true,
                                             page: newPage,
@@ -162,14 +169,14 @@ class _InteractiveMushafBoardState extends State<InteractiveMushafBoard> {
                           ),
                           MushafDrawingCanvas(
                             page: page,
-                            strokes: widget.session.mushafStrokes,
+                            strokes: widget.feature.mushafStrokes,
                             isInteractive: isHost,
                             activeTool: _tool,
                             activeColor: _color,
                             onStrokeCompleted:
-                                widget.controller.addMushafStroke,
+                                widget.feature.addMushafStroke,
                             onStrokeErased:
-                                widget.controller.eraseMushafStroke,
+                                widget.feature.eraseMushafStroke,
                           ),
                         ],
                       ),
@@ -249,7 +256,7 @@ class _InteractiveMushafBoardState extends State<InteractiveMushafBoard> {
                     IconButton(
                       tooltip: isTwoPage ? 'عرض صفحة واحدة' : 'عرض صفحتين',
                       visualDensity: VisualDensity.compact,
-                      onPressed: () => widget.controller.setInteractiveMushaf(
+                      onPressed: () => widget.feature.setInteractiveMushaf(
                         isOpen: true,
                         twoPage: !isTwoPage,
                       ),
@@ -276,7 +283,7 @@ class _InteractiveMushafBoardState extends State<InteractiveMushafBoard> {
                   IconButton(
                     tooltip: isFullScreen ? 'تصغير' : 'ملء الشاشة',
                     visualDensity: VisualDensity.compact,
-                    onPressed: widget.controller.toggleMushafFullScreen,
+                    onPressed: widget.feature.toggleMushafFullScreen,
                     icon: Icon(
                       isFullScreen
                           ? Icons.fullscreen_exit_rounded
@@ -331,7 +338,7 @@ class _InteractiveMushafBoardState extends State<InteractiveMushafBoard> {
                         ),
                       ),
                       onPressed: () =>
-                          widget.controller.setInteractiveMushaf(isOpen: false),
+                          widget.feature.setInteractiveMushaf(isOpen: false),
                       icon: const Icon(Icons.close_rounded, size: 16),
                       label: const Text('إنهاء'),
                     ),
@@ -422,7 +429,7 @@ class _InteractiveMushafBoardState extends State<InteractiveMushafBoard> {
                         tooltip: 'تراجع',
                         visualDensity: VisualDensity.compact,
                         onPressed: () =>
-                            widget.controller.undoLastMushafStroke(page),
+                            widget.feature.undoLastMushafStroke(page),
                         icon: const Icon(
                           Icons.undo_rounded,
                           color: Colors.white70,
@@ -432,7 +439,7 @@ class _InteractiveMushafBoardState extends State<InteractiveMushafBoard> {
                       IconButton(
                         tooltip: 'مسح الصفحة',
                         visualDensity: VisualDensity.compact,
-                        onPressed: () => widget.controller.clearMushafPage(page),
+                        onPressed: () => widget.feature.clearMushafPage(page),
                         icon: const Icon(
                           Icons.delete_sweep_rounded,
                           color: Colors.redAccent,
