@@ -123,8 +123,11 @@ class MeetingParticipantTile extends StatelessWidget {
                         ),
                         if (participant.isSelf) ...[
                           const SizedBox(width: 4),
-                          scope.icon(MeetingIconKind.self,
-                              color: accent, size: 14),
+                          Text(
+                            '(${scope.texts.you})',
+                            style: const TextStyle(
+                                color: Colors.white70, fontSize: 12),
+                          ),
                         ],
                       ],
                     ),
@@ -418,7 +421,11 @@ class _ShareStage extends StatelessWidget {
                     ),
                     if (sharer.isSelf) ...[
                       const SizedBox(width: 4),
-                      scope.icon(MeetingIconKind.self, color: accent, size: 14),
+                      Text(
+                        '(${scope.texts.you})',
+                        style: const TextStyle(
+                            color: Colors.white70, fontSize: 12),
+                      ),
                     ],
                   ],
                 ),

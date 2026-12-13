@@ -216,6 +216,19 @@ class MeetingTopBar extends StatelessWidget {
                   BoxDecoration(color: statusColor, shape: BoxShape.circle),
             ),
           const SizedBox(width: 6),
+          Text(
+            ok
+                ? scope.texts.connected
+                : reconnecting
+                    ? scope.texts.reconnecting
+                    : scope.texts.disconnected,
+            style: TextStyle(
+              color: statusColor,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(width: 10),
           scope.icon(MeetingIconKind.participants,
               color: theme.foreground.withValues(alpha: 0.7), size: 13),
           const SizedBox(width: 4),
@@ -374,6 +387,7 @@ class _Rescope extends StatelessWidget {
         theme: scope.theme,
         icons: scope.icons,
         labels: scope.labels,
+        texts: scope.texts,
         child: child,
       ),
     );

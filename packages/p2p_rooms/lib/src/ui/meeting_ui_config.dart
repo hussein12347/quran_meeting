@@ -122,9 +122,8 @@ enum MeetingIconKind {
 typedef MeetingIconBuilder = Widget? Function(
     MeetingIconKind kind, Color color, double size);
 
-/// Icons of the ready-made screen. The screen shows no text of its own, so
-/// it works in every language unchanged; pass [builder] to use your own
-/// artwork (SVG, another icon font) for some or all of them.
+/// Icons of the ready-made screen; pass [builder] to use your own artwork
+/// (SVG, another icon font) for some or all of them.
 @immutable
 final class MeetingIcons {
   /// Creates an icon set.
@@ -170,10 +169,122 @@ final class MeetingIcons {
       Icon(_defaults[kind], color: color, size: size);
 }
 
-/// Optional words for tooltips and screen readers, all null by default.
-///
-/// The screen is fully usable without them; set them (in the user's
-/// language) only if you want tooltips or richer accessibility.
+/// The words the screen shows: panel titles, device sections and connection
+/// states. English by default; pass your own to translate them. Buttons are
+/// icons and use [MeetingLabels] for their optional tooltips.
+@immutable
+final class MeetingTexts {
+  /// Creates the texts.
+  const MeetingTexts({
+    this.devices = 'Devices',
+    this.microphone = 'Microphone',
+    this.speaker = 'Speaker',
+    this.camera = 'Camera',
+    this.systemDefault = 'System default',
+    this.noDevices = 'No devices found',
+    this.chat = 'Chat',
+    this.noMessages = 'No messages yet',
+    this.messageHint = 'Type a message',
+    this.participants = 'Participants',
+    this.you = 'You',
+    this.host = 'Host',
+    this.connectionLog = 'Connection log',
+    this.connected = 'Connected',
+    this.reconnecting = 'Reconnecting…',
+    this.disconnected = 'Disconnected',
+    this.connecting = 'Connecting…',
+    this.waitingForHost = 'Waiting for the host',
+    this.waitingForHostHint =
+        'You will join automatically when the meeting starts',
+    this.connectionFailed = 'Could not connect',
+    this.yourName = 'Your name',
+    this.cameraFailed = 'Could not start the camera',
+    this.microphoneFailed = 'Could not start the microphone',
+    this.screenShareFailed = 'Could not share the screen',
+    this.deviceFailed = 'Could not switch the device',
+    this.actionFailed = 'Something went wrong',
+  });
+
+  /// Title of the device pickers.
+  final String devices;
+
+  /// Microphone section.
+  final String microphone;
+
+  /// Speaker section.
+  final String speaker;
+
+  /// Camera section.
+  final String camera;
+
+  /// The "let the system choose" device.
+  final String systemDefault;
+
+  /// A device section with nothing to pick.
+  final String noDevices;
+
+  /// Title of the chat.
+  final String chat;
+
+  /// Empty chat.
+  final String noMessages;
+
+  /// Hint of the message field.
+  final String messageHint;
+
+  /// Title of the participants list.
+  final String participants;
+
+  /// Marks the local participant.
+  final String you;
+
+  /// Marks the host.
+  final String host;
+
+  /// Title of the connection log.
+  final String connectionLog;
+
+  /// Top bar status while in the room.
+  final String connected;
+
+  /// Top bar status while the connection is restored.
+  final String reconnecting;
+
+  /// Top bar status without a connection.
+  final String disconnected;
+
+  /// First connection screen.
+  final String connecting;
+
+  /// A guest waits for the host.
+  final String waitingForHost;
+
+  /// Explanation under [waitingForHost].
+  final String waitingForHostHint;
+
+  /// Joining failed.
+  final String connectionFailed;
+
+  /// Hint of the lobby's name field.
+  final String yourName;
+
+  /// Notice: the camera could not start.
+  final String cameraFailed;
+
+  /// Notice: the microphone could not start.
+  final String microphoneFailed;
+
+  /// Notice: screen sharing could not start.
+  final String screenShareFailed;
+
+  /// Notice: a device could not be selected.
+  final String deviceFailed;
+
+  /// Notice: any other failure.
+  final String actionFailed;
+}
+
+/// Optional words for button tooltips and screen readers, all null by default.
 @immutable
 final class MeetingLabels {
   /// Creates labels; every one is optional.

@@ -12,13 +12,13 @@ import 'meeting_video_stage.dart';
 
 /// A complete, ready-made meeting screen.
 ///
-/// It shows no text of its own (icons only), so it needs no translation;
-/// the only words on screen are the ones you pass (the title, names).
+/// Buttons are icons; titles, device sections and connection states are
+/// English by default and can be translated with [texts].
 ///
 /// Customize it without forking:
 /// * [features] turns built-in parts on and off;
-/// * [theme], [icons] and [labels] change the look, the artwork and the
-///   optional tooltips;
+/// * [theme] and [icons] change the look and the artwork;
+/// * [texts] changes the words, [labels] adds button tooltips;
 /// * [controlActions] and [topBarActions] add your own buttons;
 /// * [panels] adds your own side panels next to chat and participants;
 /// * [stageBuilder] replaces the video grid when you want (a whiteboard, a
@@ -46,6 +46,7 @@ class MeetingRoomView extends StatefulWidget {
     this.theme = const MeetingRoomTheme(),
     this.icons = const MeetingIcons(),
     this.labels = const MeetingLabels(),
+    this.texts = const MeetingTexts(),
     this.controlActions,
     this.topBarActions,
     this.panels,
@@ -77,6 +78,9 @@ class MeetingRoomView extends StatefulWidget {
   /// Optional tooltips (none by default).
   final MeetingLabels labels;
 
+  /// Titles, section names and states; English by default.
+  final MeetingTexts texts;
+
   /// Extra buttons in the controls bar, before hang up.
   final MeetingActionsBuilder? controlActions;
 
@@ -92,8 +96,8 @@ class MeetingRoomView extends StatefulWidget {
   /// Custom screens for the phases before `connected`.
   final MeetingPhaseBuilder? phaseBuilder;
 
-  /// Shows a notice (camera failed, ...). By default an icon-only snack bar
-  /// appears; pass this to show your own, localized message.
+  /// Shows a notice (camera failed, ...). By default a snack bar with the
+  /// matching [texts] entry appears; pass this to show your own.
   final void Function(BuildContext context, MeetingNotice notice)? onNotice;
 
   /// Called once when the meeting ends; by default the route is popped.
@@ -165,24 +169,41 @@ class _MeetingRoomViewState extends State<MeetingRoomView> {
       custom(context, notice);
       return;
     }
-    final icon = switch (notice.kind) {
-      MeetingNoticeKind.cameraFailed => MeetingIconKind.cameraOff,
-      MeetingNoticeKind.microphoneFailed => MeetingIconKind.micOff,
-      MeetingNoticeKind.screenShareFailed => MeetingIconKind.screenShareStop,
-      MeetingNoticeKind.deviceFailed => MeetingIconKind.devices,
-      MeetingNoticeKind.actionFailed => MeetingIconKind.failed,
+    final texts = widget.texts;
+    final (icon, message) = switch (notice.kind) {
+      MeetingNoticeKind.cameraFailed => (
+          MeetingIconKind.cameraOff,
+          texts.cameraFailed
+        ),
+      MeetingNoticeKind.microphoneFailed => (
+          MeetingIconKind.micOff,
+          texts.microphoneFailed
+        ),
+      MeetingNoticeKind.screenShareFailed => (
+          MeetingIconKind.screenShareStop,
+          texts.screenShareFailed
+        ),
+      MeetingNoticeKind.deviceFailed => (
+          MeetingIconKind.devices,
+          texts.deviceFailed
+        ),
+      MeetingNoticeKind.actionFailed => (
+          MeetingIconKind.failed,
+          texts.actionFailed
+        ),
     };
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
         backgroundColor: widget.theme.danger,
-        width: 120,
         content: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            widget.icons.icon(MeetingIconKind.failed, color: Colors.white),
-            const SizedBox(width: 10),
             widget.icons.icon(icon, color: Colors.white),
+            const SizedBox(width: 10),
+            Expanded(
+              child:
+                  Text(message, style: const TextStyle(color: Colors.white)),
+            ),
           ],
         ),
       ),
@@ -237,6 +258,7 @@ class _MeetingRoomViewState extends State<MeetingRoomView> {
           theme: widget.theme,
           icons: widget.icons,
           labels: widget.labels,
+          texts: widget.texts,
           child: Builder(
             builder: (context) => Scaffold(
               backgroundColor: widget.theme.background,
@@ -310,7 +332,7 @@ class _MeetingRoomViewState extends State<MeetingRoomView> {
 }
 
 /// The screen shown while connecting, waiting for the host, or after a
-/// failure: icons and buttons only.
+/// failure.
 class MeetingStatusView extends StatelessWidget {
   /// Creates the view.
   const MeetingStatusView({super.key, required this.controller});
@@ -326,7 +348,14 @@ class MeetingStatusView extends StatelessWidget {
     if (phase == MeetingPhase.ended) return const SizedBox.shrink();
     if (phase == MeetingPhase.connecting || phase == MeetingPhase.idle) {
       return Center(
-        child: CircularProgressIndicator(color: scope.theme.accentOf(context)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(color: scope.theme.accentOf(context)),
+            const SizedBox(height: 16),
+            Text(scope.texts.connecting, style: TextStyle(color: fg)),
+          ],
+        ),
       );
     }
     final failed = phase == MeetingPhase.failed;
@@ -353,6 +382,32 @@ class MeetingStatusView extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              failed
+                  ? scope.texts.connectionFailed
+                  : scope.texts.waitingForHost,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: fg,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          if (!failed) ...[
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                scope.texts.waitingForHostHint,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: fg.withValues(alpha: 0.7)),
+              ),
+            ),
+          ],
           if (!failed && controller.waitAttempt > 0) ...[
             const SizedBox(height: 10),
             Text(
@@ -395,7 +450,7 @@ class MeetingStatusView extends StatelessWidget {
   }
 }
 
-/// A ready-made lobby: name, microphone and camera choice, join. Icons only.
+/// A ready-made lobby: name, microphone and camera choice, join.
 class MeetingLobbyView extends StatefulWidget {
   /// Creates the lobby.
   const MeetingLobbyView({
@@ -407,6 +462,7 @@ class MeetingLobbyView extends StatefulWidget {
     this.initialVideo = false,
     this.theme = const MeetingRoomTheme(),
     this.icons = const MeetingIcons(),
+    this.texts = const MeetingTexts(),
   });
 
   /// Called with the choices.
@@ -429,6 +485,9 @@ class MeetingLobbyView extends StatefulWidget {
 
   /// Icons.
   final MeetingIcons icons;
+
+  /// Words.
+  final MeetingTexts texts;
 
   @override
   State<MeetingLobbyView> createState() => _MeetingLobbyViewState();
@@ -507,6 +566,9 @@ class _MeetingLobbyViewState extends State<MeetingLobbyView> {
                     decoration: InputDecoration(
                       filled: true,
                       fillColor: theme.button,
+                      hintText: widget.texts.yourName,
+                      hintStyle: TextStyle(
+                          color: theme.foreground.withValues(alpha: 0.5)),
                       prefixIcon: Padding(
                         padding: const EdgeInsets.all(12),
                         child: icons.icon(MeetingIconKind.person,

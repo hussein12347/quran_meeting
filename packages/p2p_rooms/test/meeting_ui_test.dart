@@ -71,23 +71,27 @@ void main() {
     await tester.binding.setSurfaceSize(null);
   }
 
-  testWidgets('the default screen shows no words of its own', (tester) async {
+  testWidgets('buttons are icons; titles are English by default',
+      (tester) async {
     final controller = await connected(tester);
     await show(tester, MeetingRoomView(controller: controller));
 
-    // Only data appears as text: the participant's name, its avatar
-    // initial, and counts.
-    final texts = tester
-        .widgetList<Text>(find.byType(Text))
-        .map((t) => t.data ?? '')
-        .where((t) => t.isNotEmpty)
-        .toSet();
+    // No text on the control buttons.
     expect(
-      texts.every((t) =>
-          t == 'Teacher' || t == 'T' || RegExp(r'^\d+$').hasMatch(t)),
-      isTrue,
-      reason: 'unexpected text: $texts',
+      find.descendant(
+        of: find.byType(MeetingControlsBar),
+        matching: find.byType(Text),
+      ),
+      findsNothing,
     );
+    expect(find.text('Connected'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.pumpAndSettle();
+    for (final title in ['Devices', 'Microphone', 'Speaker', 'Camera']) {
+      expect(find.text(title), findsOneWidget);
+    }
+    Navigator.of(tester.element(find.text('Devices'))).pop();
+    await tester.pumpAndSettle();
     expect(find.byType(Tooltip), findsNothing,
         reason: 'no tooltips unless labels are given');
     await finish(tester, controller);
@@ -164,6 +168,21 @@ void main() {
     board.value = false;
     await tester.pump();
     expect(find.byType(MeetingVideoStage), findsOneWidget);
+    await finish(tester, controller);
+  });
+
+  testWidgets('texts can be translated', (tester) async {
+    final controller = await connected(tester);
+    await show(
+      tester,
+      MeetingRoomView(
+        controller: controller,
+        texts: const MeetingTexts(participants: 'المشاركون'),
+      ),
+    );
+    await tester.tap(find.byIcon(Icons.people_alt_rounded).last);
+    await tester.pump();
+    expect(find.text('المشاركون (1)'), findsOneWidget);
     await finish(tester, controller);
   });
 

@@ -2,8 +2,8 @@
 ///
 /// `MeetingRoomController` runs the meeting (connection, automatic
 /// recovery, media, screen sharing, chat); `MeetingRoomView` is a complete
-/// screen for it that shows icons only, so it works in every language as
-/// is. Turn parts on and off with `MeetingFeatures`, restyle it with
+/// screen for it: icon buttons, plus titles and states in English that
+/// `MeetingTexts` can translate. Turn parts on and off with `MeetingFeatures`, restyle it with
 /// `MeetingRoomTheme` and `MeetingIcons`, and add your own buttons, panels
 /// and stage content (whiteboards, documents, ...) through the view's
 /// builders and room extensions. The individual widgets are exported too,

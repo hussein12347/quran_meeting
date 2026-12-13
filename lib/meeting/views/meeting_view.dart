@@ -138,7 +138,7 @@ class _MeetingViewState extends State<MeetingView> {
         color: Colors.white,
       ),
       icons: const MeetingIcons(builder: _appIcon),
-      // Tooltips only; the screen itself shows icons, no text.
+      // Button tooltips; titles and states use the package's English texts.
       labels: MeetingLabels(
         micOn: s.micOn,
         micOff: s.micOff,
@@ -190,34 +190,6 @@ class _MeetingViewState extends State<MeetingView> {
         return MeetingStage(
           child: InteractiveMushafBoard(feature: _quran),
           immersive: _quran.isMushafFullScreen,
-        );
-      },
-      phaseBuilder: (context, room) {
-        // Students waiting for the teacher get an explanation above the
-        // package's icon-only status view.
-        if (room.phase != MeetingPhase.waitingForHost) return null;
-        return Column(
-          children: [
-            const Spacer(),
-            Text(
-              s.waitingForHost,
-              textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(color: Colors.white),
-            ),
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Text(
-                s.autoJoiningWhenHostStarts,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white70),
-              ),
-            ),
-            SizedBox(height: 260, child: MeetingStatusView(controller: room)),
-            const Spacer(),
-          ],
         );
       },
     );

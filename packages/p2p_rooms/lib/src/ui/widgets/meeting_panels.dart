@@ -12,12 +12,16 @@ class MeetingPanelHeader extends StatelessWidget {
   const MeetingPanelHeader({
     super.key,
     required this.icon,
+    this.title,
     this.trailing = const [],
     this.onClose,
   });
 
   /// What the panel is about.
   final Widget icon;
+
+  /// Heading next to the icon.
+  final String? title;
 
   /// Extra widgets before the close button.
   final List<Widget> trailing;
@@ -33,7 +37,19 @@ class MeetingPanelHeader extends StatelessWidget {
       child: Row(
         children: [
           icon,
-          const Spacer(),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              title ?? '',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: scope.theme.foreground,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
           ...trailing,
           if (onClose != null)
             IconButton(
@@ -95,15 +111,24 @@ class _MeetingChatPanelState extends State<MeetingChatPanel> {
         children: [
           MeetingPanelHeader(
             icon: scope.icon(MeetingIconKind.chat, color: accent),
+            title: scope.texts.chat,
             onClose: widget.onClose,
           ),
           Divider(height: 1, color: theme.foreground.withValues(alpha: 0.08)),
           Expanded(
             child: messages.isEmpty
                 ? Center(
-                    child: scope.icon(MeetingIconKind.empty,
-                        color: theme.foreground.withValues(alpha: 0.25),
-                        size: 48),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        scope.icon(MeetingIconKind.empty,
+                            color: theme.foreground.withValues(alpha: 0.25),
+                            size: 48),
+                        const SizedBox(height: 10),
+                        Text(scope.texts.noMessages,
+                            style: TextStyle(color: muted)),
+                      ],
+                    ),
                   )
                 : ListView.builder(
                     controller: _scroll,
@@ -165,6 +190,8 @@ class _MeetingChatPanelState extends State<MeetingChatPanel> {
                     cursorColor: accent,
                     decoration: InputDecoration(
                       isDense: true,
+                      hintText: scope.texts.messageHint,
+                      hintStyle: TextStyle(color: muted),
                       filled: true,
                       fillColor: theme.button,
                       prefixIcon: Padding(
@@ -219,21 +246,8 @@ class MeetingParticipantsPanel extends StatelessWidget {
       child: Column(
         children: [
           MeetingPanelHeader(
-            icon: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                scope.icon(MeetingIconKind.participants, color: accent),
-                const SizedBox(width: 8),
-                Text(
-                  '${participants.length}',
-                  style: TextStyle(
-                    color: theme.foreground,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
+            icon: scope.icon(MeetingIconKind.participants, color: accent),
+            title: '${scope.texts.participants} (${participants.length})',
             onClose: onClose,
           ),
           Divider(height: 1, color: theme.foreground.withValues(alpha: 0.08)),
@@ -271,11 +285,15 @@ class MeetingParticipantsPanel extends StatelessWidget {
                       ],
                       if (p.isSelf) ...[
                         const SizedBox(width: 6),
-                        scope.icon(MeetingIconKind.self,
-                            color: accent, size: 16),
+                        Text('(${scope.texts.you})',
+                            style: TextStyle(color: dim)),
                       ],
                     ],
                   ),
+                  subtitle: p.isHost
+                      ? Text(scope.texts.host,
+                          style: TextStyle(color: dim, fontSize: 12))
+                      : null,
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -341,24 +359,38 @@ class _MeetingDevicesPanelState extends State<MeetingDevicesPanel> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: scope.icon(MeetingIconKind.devices,
-                  color: scope.theme.accentOf(context), size: 24),
+            Row(
+              children: [
+                scope.icon(MeetingIconKind.devices,
+                    color: scope.theme.accentOf(context), size: 22),
+                const SizedBox(width: 10),
+                Text(
+                  scope.texts.devices,
+                  style: TextStyle(
+                    color: scope.theme.foreground,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
             _DeviceSection(
               icon: MeetingIconKind.micOn,
+              title: scope.texts.microphone,
               devices: ofKind('audioinput'),
               selectedId: c.selectedMicId,
               onSelected: c.selectMicrophone,
             ),
             _DeviceSection(
               icon: MeetingIconKind.speaker,
+              title: scope.texts.speaker,
               devices: ofKind('audiooutput'),
               selectedId: c.selectedSpeakerId,
               onSelected: c.selectSpeaker,
             ),
             _DeviceSection(
               icon: MeetingIconKind.cameraOn,
+              title: scope.texts.camera,
               devices: ofKind('videoinput'),
               selectedId: c.selectedCameraId,
               onSelected: c.selectCamera,
@@ -373,12 +405,14 @@ class _MeetingDevicesPanelState extends State<MeetingDevicesPanel> {
 class _DeviceSection extends StatelessWidget {
   const _DeviceSection({
     required this.icon,
+    required this.title,
     required this.devices,
     required this.selectedId,
     required this.onSelected,
   });
 
   final MeetingIconKind icon;
+  final String title;
   final List<MediaDeviceInfo> devices;
   final String? selectedId;
   final ValueChanged<String?> onSelected;
@@ -392,17 +426,27 @@ class _DeviceSection extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         const SizedBox(height: 14),
-        scope.icon(icon, color: fg.withValues(alpha: 0.7), size: 18),
+        Row(
+          children: [
+            scope.icon(icon, color: fg.withValues(alpha: 0.7), size: 18),
+            const SizedBox(width: 8),
+            Text(
+              title,
+              style: TextStyle(color: fg, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
         if (devices.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
-            child: scope.icon(MeetingIconKind.failed,
-                color: fg.withValues(alpha: 0.35), size: 18),
+            child: Text(
+              scope.texts.noDevices,
+              style: TextStyle(color: fg.withValues(alpha: 0.5)),
+            ),
           )
         else ...[
           _DeviceTile(
-            leading: scope.icon(MeetingIconKind.systemDefault,
-                color: fg.withValues(alpha: 0.7), size: 18),
+            label: scope.texts.systemDefault,
             value: null,
             selected: selectedId == null,
             onSelected: onSelected,
@@ -423,16 +467,14 @@ class _DeviceSection extends StatelessWidget {
 
 class _DeviceTile extends StatelessWidget {
   const _DeviceTile({
-    this.label,
-    this.leading,
+    required this.label,
     required this.value,
     required this.selected,
     required this.onSelected,
   });
 
   /// Device name as reported by the system.
-  final String? label;
-  final Widget? leading;
+  final String label;
   final String? value;
   final bool selected;
   final ValueChanged<String?> onSelected;
@@ -458,17 +500,15 @@ class _DeviceTile extends StatelessWidget {
                   : fg.withValues(alpha: 0.4),
             ),
             const SizedBox(width: 10),
-            if (leading != null) leading!,
-            if (label != null)
-              Expanded(
-                child: Text(
-                  label!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      color: selected ? fg : fg.withValues(alpha: 0.7)),
-                ),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: selected ? fg : fg.withValues(alpha: 0.7)),
               ),
+            ),
           ],
         ),
       ),
@@ -493,6 +533,7 @@ class MeetingLogsPanel extends StatelessWidget {
           MeetingPanelHeader(
             icon: scope.icon(MeetingIconKind.connectionLog,
                 color: Colors.greenAccent),
+            title: scope.texts.connectionLog,
             trailing: [
               IconButton(
                 onPressed: logs.isEmpty

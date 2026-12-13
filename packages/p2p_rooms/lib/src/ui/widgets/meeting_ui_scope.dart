@@ -16,6 +16,7 @@ class MeetingUiScope extends InheritedWidget {
     this.theme = const MeetingRoomTheme(),
     this.icons = const MeetingIcons(),
     this.labels = const MeetingLabels(),
+    this.texts = const MeetingTexts(),
     required super.child,
   });
 
@@ -34,6 +35,9 @@ class MeetingUiScope extends InheritedWidget {
   /// Optional tooltips.
   final MeetingLabels labels;
 
+  /// Titles, section names and states.
+  final MeetingTexts texts;
+
   /// The nearest scope.
   static MeetingUiScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<MeetingUiScope>();
@@ -51,7 +55,8 @@ class MeetingUiScope extends InheritedWidget {
       features != oldWidget.features ||
       theme != oldWidget.theme ||
       icons != oldWidget.icons ||
-      labels != oldWidget.labels;
+      labels != oldWidget.labels ||
+      texts != oldWidget.texts;
 }
 
 /// Round icon button used across the meeting screen.
