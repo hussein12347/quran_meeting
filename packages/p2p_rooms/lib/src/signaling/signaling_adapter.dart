@@ -55,6 +55,15 @@ final class SignalingCapabilities {
   final bool supportsTrickleIce;
 }
 
+/// Optional capability of an adapter whose transport can be re-established
+/// on demand, for example after the device switched from Wi-Fi to mobile
+/// data and the old sockets silently stopped working.
+abstract interface class ReconnectableSignaling {
+  /// Drops the current transport connections and opens new ones, keeping the
+  /// session, so signals sent meanwhile are queued instead of lost.
+  Future<void> reconnect();
+}
+
 /// Transport for connection-setup messages.
 ///
 /// Implementations only move opaque JSON maps; authentication, replay

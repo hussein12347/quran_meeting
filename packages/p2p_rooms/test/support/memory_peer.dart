@@ -9,8 +9,6 @@ import 'package:p2p_rooms/src/data/frame.dart';
 import 'package:p2p_rooms/src/peer/peer_link.dart';
 import 'package:p2p_rooms/src/security/signal_authenticator.dart';
 
-import 'fake_media.dart';
-
 /// In-memory stand-in for WebRTC used to test room protocol logic.
 ///
 /// It proves nothing about real connectivity, media or SCTP behavior; those
@@ -151,19 +149,6 @@ final class MemoryPeer implements PeerChannel {
   /// Number of ICE restarts requested on this side.
   int iceRestarts = 0;
 
-  /// Tracks published on this link, by slot.
-  final Map<String, ({MediaStreamTrack track, MediaStream stream})> localTracks =
-      <String, ({MediaStreamTrack track, MediaStream stream})>{};
-
-  /// Slots whose stream was already handed to the remote side.
-  final Set<String> _delivered = <String>{};
-
-  /// Offers sent on this link, including renegotiations.
-  int offersSent = 0;
-
-  /// Renegotiation requests received over the control channel.
-  int renegotiationRequests = 0;
-
   @override
   final String remoteId;
 
@@ -195,7 +180,7 @@ final class MemoryPeer implements PeerChannel {
   }
 
   @override
-  Future<void> handleOffer(String sdp) async {
+  Future<void> handleOffer(String sdp, {int? negotiation}) async {
     if (_closed) return;
     final initiator = _net._initiators[sdp.split(':').last];
     if (initiator == null || initiator._closed) return;
@@ -203,59 +188,21 @@ final class MemoryPeer implements PeerChannel {
     initiator._other = this;
     await handlers.onSignal(
         SignalKind.answer, <String, dynamic>{'sdp': 'mem-answer', 'g': generation});
-    _deliverMedia();
   }
 
   @override
-  Future<void> handleAnswer(String sdp) async {
+  Future<void> handleAnswer(String sdp, {int? negotiation}) async {
     final other = _other;
     if (_closed || other == null || other._closed || _net._blocked(this)) return;
     _restore();
     other._restore();
-    _deliverMedia();
   }
 
   @override
   Future<void> handleCandidate(Map<String, dynamic> body) async {}
 
   @override
-  Future<void> requestNegotiation() async {
-    if (_closed) return;
-    if (isInitiator) {
-      await _renegotiate();
-    } else if (controlOpen) {
-      await sendControl(<String, dynamic>{'t': 'renego'});
-    }
-  }
-
-  /// Sends a fresh offer, the way the real link does after tracks change.
-  Future<void> _renegotiate() async {
-    final token = _token;
-    if (_closed || !isInitiator || token == null) return;
-    offersSent++;
-    await handlers.onSignal(SignalKind.offer,
-        <String, dynamic>{'sdp': 'mem-offer:$token', 'g': generation});
-  }
-
-  /// Hands the remote side the streams it would receive through `onTrack`.
-  ///
-  /// WebRTC fires `onTrack` when a track is added, and stays silent when one
-  /// is removed, which is exactly what this models: a receiver that wants to
-  /// react to a removed track has to hear it over the control channel.
-  void _deliverMedia() {
-    final other = _other;
-    if (_closed || other == null || other._closed) return;
-    for (final entry in localTracks.entries) {
-      if (_delivered.contains(entry.key)) continue;
-      _delivered.add(entry.key);
-      final source = entry.value.stream;
-      final stream = source is FakeStream ? source.mirror() : source;
-      scheduleMicrotask(() {
-        if (_closed || other._closed) return;
-        other.handlers.onRemoteStream(stream);
-      });
-    }
-  }
+  Future<void> requestNegotiation() async {}
 
   @override
   Future<void> restartIce() async {
@@ -268,23 +215,15 @@ final class MemoryPeer implements PeerChannel {
   }
 
   @override
-  Future<void> setLocalTrack(
-      MediaStreamTrack track, MediaStream stream, int? maxBitrateKbps,
-      {String? slot,
-      RTCDegradationPreference? degradation,
-      int? maxFramerate}) async {
-    if (_closed) return;
-    localTracks[slot ?? track.kind ?? 'video'] =
-        (track: track, stream: stream);
-  }
+  Future<bool> setLocalTrack(
+          MediaStreamTrack track, MediaStream stream, int? maxBitrateKbps,
+          {String? slot,
+          RTCDegradationPreference? degradation,
+          int? maxFramerate}) async =>
+      false;
 
   @override
-  Future<bool> clearLocalTrack(String slot) async {
-    if (_closed) return false;
-    final removed = localTracks.remove(slot) != null;
-    _delivered.remove(slot);
-    return removed;
-  }
+  Future<bool> clearLocalTrack(String slot) async => false;
 
   @override
   ({String local, String remote})? get fingerprints {
@@ -301,17 +240,6 @@ final class MemoryPeer implements PeerChannel {
           peerId: remoteId);
     }
     final copy = jsonDecode(jsonEncode(message)) as Map<String, dynamic>;
-    if (copy['t'] == 'renego') {
-      // The real link answers this itself instead of passing it to the room.
-      _deliver((MemoryPeer other) {
-        other.lastControlActivity = DateTime.now();
-        other.renegotiationRequests++;
-        if (other.isInitiator) {
-          unawaited(other._renegotiate());
-        }
-      });
-      return;
-    }
     _deliver((MemoryPeer other) {
       other.lastControlActivity = DateTime.now();
       other.handlers.onControl(copy);

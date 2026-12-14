@@ -5,7 +5,6 @@ import 'package:qcf_quran_plus/qcf_quran_plus.dart';
 import 'package:quran_meeting/core/widgets/app_svg_icon.dart';
 import 'package:quran_meeting/features/quran/data/models/quran_note_model.dart';
 import 'package:quran_meeting/features/quran/data/services/quran_notes_store.dart';
-import 'package:quran_meeting/features/quran/data/services/quran_tarteel_service.dart';
 import 'package:quran_meeting/features/quran/presentation/views/widgets/mushaf_glass_chrome.dart';
 import 'package:quran_meeting/features/quran/presentation/views/widgets/natlu_mushaf_frame.dart';
 import 'package:quran_meeting/features/quran/presentation/views/widgets/quran_note_editor_dialog.dart';
@@ -215,7 +214,6 @@ class TeacherRecitationFloatingOverlay extends StatefulWidget {
 
 class _TeacherRecitationFloatingOverlayState
     extends State<TeacherRecitationFloatingOverlay> {
-  final QuranTarteelService _tarteel = QuranTarteelService();
   late final PageController _pageController;
   int _currentPage = 1;
   bool _isTajweed = true;
@@ -229,7 +227,6 @@ class _TeacherRecitationFloatingOverlayState
     super.initState();
     _currentPage = QuranNotesStore.instance.lastReadPage;
     _pageController = PageController(initialPage: _currentPage - 1);
-    _tarteel.addListener(_onServiceChanged);
     QuranNotesStore.instance.addListener(_onServiceChanged);
     widget.controller.addListener(_onServiceChanged);
     final students =
@@ -240,7 +237,6 @@ class _TeacherRecitationFloatingOverlayState
       _selectedStudentId = students.first.id;
       unawaited(widget.controller.requestStudentNotes(_selectedStudentId!));
     }
-    unawaited(_tarteel.prefetchModel());
   }
 
   void _onServiceChanged() {
@@ -250,10 +246,8 @@ class _TeacherRecitationFloatingOverlayState
 
   @override
   void dispose() {
-    _tarteel.removeListener(_onServiceChanged);
     QuranNotesStore.instance.removeListener(_onServiceChanged);
     widget.controller.removeListener(_onServiceChanged);
-    _tarteel.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -268,20 +262,46 @@ class _TeacherRecitationFloatingOverlayState
     );
   }
 
+  String? _activeStudentId() {
+    final students = widget.controller.participants
+        .where((p) => !p.isSelf)
+        .toList();
+    if (students.isEmpty) return null;
+    if (_selectedStudentId != null &&
+        students.any((s) => s.id == _selectedStudentId)) {
+      return _selectedStudentId;
+    }
+    return students.first.id;
+  }
+
   Future<void> _toggleRecitationTracking() async {
-    if (_tarteel.isListening) {
-      await _tarteel.stopListening();
+    final studentId = _activeStudentId();
+    if (studentId == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('بانتظار انضمام طالب لبدء التسميع'),
+          ),
+        );
+      }
+      return;
+    }
+    if (_selectedStudentId != studentId) {
+      setState(() => _selectedStudentId = studentId);
+    }
+
+    final recitation = widget.controller.recitationForStudent(studentId);
+    if (recitation.isListening) {
+      await widget.controller.stopStudentRecitation(studentId: studentId);
       return;
     }
 
     final (surah, ayah) = _firstAyahOnPage(_currentPage);
-    final ok = await _tarteel.startListening(surah: surah, ayah: ayah);
-    if (!ok && mounted) {
-      final msg = _tarteel.errorMessage ?? _tarteel.statusMessage;
-      if (msg != null) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-      }
-    }
+    await widget.controller.startStudentRecitation(
+      studentId: studentId,
+      surah: surah,
+      ayah: ayah,
+    );
   }
 
   List<QuranNoteModel> get _activeNotes {
@@ -309,9 +329,13 @@ class _TeacherRecitationFloatingOverlayState
         )
         .firstOrNull;
 
+    final activeStudentId = _activeStudentId();
+    final recitation = activeStudentId != null
+        ? widget.controller.recitationForStudent(activeStudentId)
+        : const StudentRecitationState();
     final detectedError = wordIndex != null
-        ? _tarteel.errorForWord(surah, ayah, wordIndex)?.summary
-        : _tarteel.latestErrorForAyah(surah, ayah)?.summary;
+        ? recitation.errorForWord(surah, ayah, wordIndex)?.summary
+        : recitation.latestErrorForAyah(surah, ayah)?.summary;
 
     final result = await showDialog<QuranNoteEditorResult>(
       context: context,
@@ -363,8 +387,13 @@ class _TeacherRecitationFloatingOverlayState
             .toList();
     final notesList = _activeNotes;
 
+    final activeStudentId = _activeStudentId();
+    final recitation = activeStudentId != null
+        ? widget.controller.recitationForStudent(activeStudentId)
+        : const StudentRecitationState();
+
     final combinedWordHighlights = <WordHighlight>[
-      ..._tarteel.liveWordHighlights,
+      ...recitation.highlights,
       ...notesList.map((n) => n.toWordHighlight()).whereType<WordHighlight>(),
     ];
     final verseHighlights = notesList
@@ -374,7 +403,7 @@ class _TeacherRecitationFloatingOverlayState
     final pageNotes = notesList
         .where((n) => n.page == _currentPage)
         .toList(growable: false);
-    final detectedErrors = _tarteel.detectedErrors;
+    final detectedErrors = recitation.errors;
 
     final panelWidth = _isFullScreen
         ? size.width
@@ -438,16 +467,13 @@ class _TeacherRecitationFloatingOverlayState
                                   isDarkMode: isDark,
                                   isTajweed: _isTajweed,
                                   enableTwoPageLayout: isTwoPage,
+                                  forceFitSinglePage: true,
                                   pageBackgroundColor:
                                       NatluMushafTheme.paperColor(isDark),
                                   highlights: verseHighlights,
                                   wordHighlights: combinedWordHighlights,
                                   onPageChanged: (page) {
                                     setState(() => _currentPage = page);
-                                    final (s, a) = _firstAyahOnPage(page);
-                                    if (_tarteel.isListening) {
-                                      _tarteel.setTargetAyah(s, a);
-                                    }
                                   },
                                   onWordTap: (surah, verse, wordIndex, word) {
                                     _lastWordTapAt = DateTime.now();
@@ -648,25 +674,25 @@ class _TeacherRecitationFloatingOverlayState
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 FilledButton.icon(
-                                  onPressed: _tarteel.isInitializing
+                                  onPressed: recitation.isInitializing
                                       ? null
                                       : _toggleRecitationTracking,
                                   style: FilledButton.styleFrom(
                                     visualDensity: VisualDensity.compact,
-                                    backgroundColor: _tarteel.isListening
+                                    backgroundColor: recitation.isListening
                                         ? const Color(0xFFDC2626)
                                         : colorScheme.primary,
                                     foregroundColor: Colors.white,
                                   ),
                                   icon: AppSvgIcon(
-                                    _tarteel.isListening
+                                    recitation.isListening
                                         ? AppIcons.micOff
                                         : AppIcons.micOn,
                                     size: 16,
                                     color: Colors.white,
                                   ),
                                   label: Text(
-                                    _tarteel.isListening
+                                    recitation.isListening
                                         ? 'إيقاف التتبع'
                                         : 'بدء التسميع',
                                   ),
@@ -736,18 +762,22 @@ class _TeacherRecitationFloatingOverlayState
                                     ),
                                   ),
                                 ),
-                                if (_tarteel.statusMessage != null) ...[
+                                if (recitation.errorMessage != null ||
+                                    recitation.statusMessage != null) ...[
                                   const SizedBox(width: 10),
                                   ConstrainedBox(
                                     constraints: const BoxConstraints(
                                       maxWidth: 260,
                                     ),
                                     child: Text(
-                                      _tarteel.statusMessage!,
+                                      recitation.errorMessage ??
+                                          recitation.statusMessage!,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white70,
+                                      style: TextStyle(
+                                        color: recitation.errorMessage != null
+                                            ? const Color(0xFFFCA5A5)
+                                            : Colors.white70,
                                         fontSize: 12,
                                       ),
                                     ),
@@ -756,7 +786,12 @@ class _TeacherRecitationFloatingOverlayState
                                 if (detectedErrors.isNotEmpty) ...[
                                   const SizedBox(width: 6),
                                   TextButton.icon(
-                                    onPressed: _tarteel.clearSessionHighlights,
+                                    onPressed: activeStudentId == null
+                                        ? null
+                                        : () => widget.controller
+                                            .clearStudentRecitation(
+                                              studentId: activeStudentId,
+                                            ),
                                     icon: const Icon(
                                       Icons.refresh_rounded,
                                       size: 16,

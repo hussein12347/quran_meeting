@@ -665,7 +665,7 @@ class MeetingRoomController extends ChangeNotifier with WidgetsBindingObserver {
         }
       case VideoStateChanged(:final participantId, :final enabled):
         if (participantId == room.selfId) {
-          _syncLocalRenderer();
+          _syncLocalRenderer(force: enabled);
         } else if (enabled) {
           // Rebind: the native renderer picks the stream's first video
           // track when srcObject is set, which may predate the track.

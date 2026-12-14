@@ -7,21 +7,21 @@ import '../meeting_ui_config.dart';
 ///
 /// `MeetingRoomView` installs it; wrap your own layout in one to reuse the
 /// individual widgets (`MeetingControlsBar`, `MeetingVideoStage`, ...).
-class MeetingUiScope extends InheritedWidget {
+class MeetingUiScope extends InheritedNotifier<MeetingRoomController> {
   /// Creates a scope.
   const MeetingUiScope({
     super.key,
-    required this.controller,
+    required MeetingRoomController controller,
     this.features = const MeetingFeatures(),
     this.theme = const MeetingRoomTheme(),
     this.icons = const MeetingIcons(),
     this.labels = const MeetingLabels(),
     this.texts = const MeetingTexts(),
     required super.child,
-  });
+  }) : super(notifier: controller);
 
   /// The meeting.
-  final MeetingRoomController controller;
+  MeetingRoomController get controller => notifier!;
 
   /// Enabled features.
   final MeetingFeatures features;
@@ -51,7 +51,7 @@ class MeetingUiScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(MeetingUiScope oldWidget) =>
-      controller != oldWidget.controller ||
+      super.updateShouldNotify(oldWidget) ||
       features != oldWidget.features ||
       theme != oldWidget.theme ||
       icons != oldWidget.icons ||

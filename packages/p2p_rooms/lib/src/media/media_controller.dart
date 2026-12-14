@@ -5,23 +5,20 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../config/media_config.dart';
 import '../errors/p2p_exception.dart';
+import '../services/screen_share_service.dart';
 import '../services/share_models.dart';
-import 'media_backend.dart';
 
 /// A screen capture started by [MediaController.startScreenCapture].
-final class MediaScreenCapture implements MediaCapture {
+final class MediaScreenCapture implements ScreenCapture {
   MediaScreenCapture._(this.stream, this.video, this.audio, this._ended);
 
   /// Stream holding the capture tracks.
-  @override
   final MediaStream stream;
 
   /// Screen video track.
-  @override
   final MediaStreamTrack video;
 
   /// System or tab audio, when captured.
-  @override
   final MediaStreamTrack? audio;
 
   final Completer<void> _ended;
@@ -55,7 +52,7 @@ final class MediaScreenCapture implements MediaCapture {
 ///
 /// The controller is independent of rooms: it captures and exposes tracks,
 /// and a room attaches them to its peer connections.
-final class MediaController implements MediaBackend {
+final class MediaController {
   /// Creates a controller using [config] as the initial preferences.
   MediaController(MediaConfig config)
       : _audioConfig = config.audio,
@@ -74,35 +71,27 @@ final class MediaController implements MediaBackend {
   bool _deviceChangeHookInstalled = false;
 
   /// Stream holding the local tracks; attach it to a renderer for preview.
-  @override
   MediaStream? get stream => _stream;
 
   /// Whether a microphone track exists.
-  @override
   bool get audioEnabled => _audio != null;
 
   /// Whether the microphone track is muted.
-  @override
   bool get audioMuted => _audioMuted;
 
   /// Whether a camera track exists.
-  @override
   bool get videoEnabled => _video != null;
 
   /// Current microphone track.
-  @override
   MediaStreamTrack? get audioTrack => _audio;
 
   /// Current camera track.
-  @override
   MediaStreamTrack? get videoTrack => _video;
 
   /// Current video preferences.
-  @override
   VideoConfig get videoConfig => _videoConfig;
 
   /// Track failures (device unplugged, capture stopped by the OS).
-  @override
   Stream<P2PException> get failures => _failures.stream;
 
   /// Fires when the set of media devices changes (a headset or camera was
@@ -112,7 +101,6 @@ final class MediaController implements MediaBackend {
   /// application should listen here instead of setting that callback itself.
   /// On platforms without device-change notifications the stream simply
   /// stays silent.
-  @override
   Stream<void> get deviceChanges {
     // Closed in [dispose].
     // ignore: close_sinks
@@ -142,7 +130,6 @@ final class MediaController implements MediaBackend {
   /// On the web and on Android the platform shows its own consent dialog; on
   /// desktop pass the `sourceId` of a source listed by `ScreenSources`, or
   /// leave it null for the system picker where there is one.
-  @override
   Future<MediaScreenCapture> startScreenCapture(
       ScreenCaptureOptions options) async {
     options.validate();
@@ -208,8 +195,7 @@ final class MediaController implements MediaBackend {
   }
 
   /// Stops and releases a capture.
-  @override
-  Future<void> stopScreenCapture(MediaCapture capture) async {
+  Future<void> stopScreenCapture(MediaScreenCapture capture) async {
     _screens.remove(capture);
     capture.video.onEnded = null;
     for (final track in <MediaStreamTrack?>[capture.video, capture.audio]) {
@@ -227,7 +213,6 @@ final class MediaController implements MediaBackend {
       _stream ??= await createLocalMediaStream('p2p-local');
 
   /// Starts capturing audio.
-  @override
   Future<MediaStreamTrack> startAudio({String? deviceId}) async {
     final existing = _audio;
     if (existing != null) return existing;
@@ -243,7 +228,6 @@ final class MediaController implements MediaBackend {
   }
 
   /// Stops capturing audio and releases the microphone.
-  @override
   Future<MediaStreamTrack?> stopAudio() async {
     final track = _audio;
     if (track == null) return null;
@@ -253,14 +237,12 @@ final class MediaController implements MediaBackend {
   }
 
   /// Mutes or unmutes the microphone without renegotiation.
-  @override
   void setAudioMuted(bool muted) {
     _audioMuted = muted;
     _audio?.enabled = !muted;
   }
 
   /// Starts capturing video.
-  @override
   Future<MediaStreamTrack> startVideo({VideoConfig? config}) async {
     final existing = _video;
     if (existing != null) return existing;
@@ -277,7 +259,6 @@ final class MediaController implements MediaBackend {
   }
 
   /// Stops capturing video and releases the camera.
-  @override
   Future<MediaStreamTrack?> stopVideo() async {
     final track = _video;
     if (track == null) return null;
@@ -288,7 +269,6 @@ final class MediaController implements MediaBackend {
 
   /// Captures a new video track with [config]; the caller must swap it into
   /// the peer connections (see [MediaController.replaceVideo]).
-  @override
   Future<MediaStreamTrack> replaceVideo(VideoConfig config) async {
     config.validate();
     final previous = _video;
@@ -305,7 +285,6 @@ final class MediaController implements MediaBackend {
   }
 
   /// Lists capture and playback devices.
-  @override
   Future<List<MediaDeviceInfo>> devices() =>
       navigator.mediaDevices.enumerateDevices();
 
@@ -314,7 +293,6 @@ final class MediaController implements MediaBackend {
   /// Native plugins switch the live input in place and this returns null. In a
   /// browser there is no such call, so the microphone is captured again from
   /// the new device and the new track is returned for the caller to publish.
-  @override
   Future<MediaStreamTrack?> selectAudioInput(String deviceId) async {
     if (!kIsWeb) {
       await Helper.selectAudioInput(deviceId);
@@ -340,7 +318,6 @@ final class MediaController implements MediaBackend {
   ///
   /// Browsers cannot route playback globally; attach the remote stream to a
   /// renderer and call `RTCVideoRenderer.audioOutput(deviceId)` instead.
-  @override
   Future<void> selectAudioOutput(String deviceId) {
     if (kIsWeb) {
       throw const P2PException(P2PErrorCode.unsupported,
@@ -350,7 +327,6 @@ final class MediaController implements MediaBackend {
   }
 
   /// Switches between loudspeaker and earpiece on Android and iOS.
-  @override
   Future<void> setSpeakerphone(bool enabled) {
     if (kIsWeb) {
       throw const P2PException(P2PErrorCode.unsupported,
@@ -361,7 +337,6 @@ final class MediaController implements MediaBackend {
 
   /// Switches camera: flips front/rear on mobile, cycles devices elsewhere.
   /// Returns the new track when the capture device was replaced, else null.
-  @override
   Future<MediaStreamTrack?> switchCamera() async {
     final track = _video;
     if (track == null) {
@@ -451,7 +426,6 @@ final class MediaController implements MediaBackend {
   }
 
   /// Stops all tracks and releases the stream.
-  @override
   Future<void> dispose() async {
     for (final capture in List<MediaScreenCapture>.of(_screens)) {
       await stopScreenCapture(capture);

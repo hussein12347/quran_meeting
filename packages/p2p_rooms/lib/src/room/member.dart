@@ -35,6 +35,18 @@ final class Member {
   Map<String, MediaStream> streams = <String, MediaStream>{};
   Completer<bool>? connectedWaiter;
   Timer? graceTimer;
+
+  /// Until then, signals to this member also travel over the signaling
+  /// server: the direct connection is suspected dead (recovery or a network
+  /// change) and in-band messages may silently vanish.
+  DateTime outOfBandUntil = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// The link only counts as healthy again once control traffic arrived
+  /// after this moment.
+  DateTime healthCheckSince = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Last time an immediate ICE restart was triggered for this member.
+  DateTime lastRestartKick = DateTime.fromMillisecondsSinceEpoch(0);
   MediaStream? remoteStream;
   final AsyncLock sendLock = AsyncLock();
 

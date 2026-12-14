@@ -121,6 +121,10 @@ class QuranPageView extends StatefulWidget {
   /// (available width >= 750 logical pixels).
   final bool enableTwoPageLayout;
 
+  /// Forces single-page layout to scale and fit all 15 lines within the
+  /// available height (even in landscape/desktop) instead of scrolling.
+  final bool forceFitSinglePage;
+
   /// Whether pages that appear during an active swipe stay lightweight until
   /// the scroll settles. Can be toggled at runtime.
   final bool deferNewPages;
@@ -150,6 +154,7 @@ class QuranPageView extends StatefulWidget {
     this.isTajweed = true,
     required this.isDarkMode,
     this.enableTwoPageLayout = true,
+    this.forceFitSinglePage = false,
     this.deferNewPages = true,
     this.deferDelay = const Duration(milliseconds: 50),
     this.ayahMarkerColor,
@@ -493,7 +498,12 @@ class _QuranPageViewState extends State<QuranPageView> {
           return Column(
             children: [
               if (widget.topBar != null) widget.topBar!,
-              Expanded(child: _buildPage(index, forceFitConstraints: false)),
+              Expanded(
+                child: _buildPage(
+                  index,
+                  forceFitConstraints: widget.forceFitSinglePage,
+                ),
+              ),
               if (widget.bottomBar != null) widget.bottomBar!,
             ],
           );

@@ -151,6 +151,7 @@ class _InteractiveMushafBoardState extends State<InteractiveMushafBoard> {
                                 isDarkMode: isDark,
                                 isTajweed: _isTajweed,
                                 enableTwoPageLayout: isTwoPage,
+                                forceFitSinglePage: true,
                                 pageBackgroundColor:
                                     NatluMushafTheme.paperColor(isDark),
                                 highlights: QuranNotesStore.instance
@@ -193,25 +194,33 @@ class _InteractiveMushafBoardState extends State<InteractiveMushafBoard> {
               return NatluMushafViewport(
                 isTwoPage: isTwoPage,
                 backdropColor: const Color(0xFF0E1014),
-                child: isTwoPage
-                    ? mushafShell
-                    : LayoutBuilder(
-                        builder: (context, constraints) {
-                          final maxW = constraints.maxWidth;
-                          final maxH = constraints.maxHeight;
-                          if (maxW <= 0 || maxH <= 0) {
-                            return const SizedBox.shrink();
-                          }
-                          final pageW = (maxH * 0.68).clamp(0.0, maxW);
-                          return Center(
-                            child: SizedBox(
-                              width: pageW,
-                              height: maxH,
-                              child: mushafShell,
-                            ),
-                          );
-                        },
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final maxW = constraints.maxWidth;
+                    final maxH = constraints.maxHeight;
+                    if (maxW <= 0 || maxH <= 0) {
+                      return const SizedBox.shrink();
+                    }
+                    // Fixed canonical aspect ratio on both teacher & student
+                    // so normalized drawing strokes align on the exact same
+                    // words across desktop, tablet, and phone screens, and
+                    // single-page desktop never overflows vertically.
+                    final aspect = isTwoPage ? 1.36 : 0.68;
+                    var boxW = maxW;
+                    var boxH = boxW / aspect;
+                    if (boxH > maxH) {
+                      boxH = maxH;
+                      boxW = boxH * aspect;
+                    }
+                    return Center(
+                      child: SizedBox(
+                        width: boxW,
+                        height: boxH,
+                        child: mushafShell,
                       ),
+                    );
+                  },
+                ),
               );
             },
           ),

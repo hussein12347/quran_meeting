@@ -23,6 +23,10 @@ final class MeetingMushafExtension extends RoomExtension {
     required this.onStrokeRemoved,
     required this.onPageCleared,
     required this.onSnapshotRequested,
+    this.onRecitationStartRequested,
+    this.onRecitationStopRequested,
+    this.onRecitationClearRequested,
+    this.onRecitationSyncReceived,
   });
 
   final bool isHost;
@@ -45,6 +49,15 @@ final class MeetingMushafExtension extends RoomExtension {
   final void Function(String strokeId) onStrokeRemoved;
   final void Function(int page) onPageCleared;
   final Map<String, dynamic> Function()? onSnapshotRequested;
+  final void Function({
+    required String teacherId,
+    required int surah,
+    required int ayah,
+  })? onRecitationStartRequested;
+  final void Function()? onRecitationStopRequested;
+  final void Function()? onRecitationClearRequested;
+  final void Function(String studentId, Map<String, dynamic> data)?
+  onRecitationSyncReceived;
 
   ExtensionContext? _ctx;
 
@@ -148,6 +161,30 @@ final class MeetingMushafExtension extends RoomExtension {
               MushafStroke.fromJson(Map<String, dynamic>.from(item)),
             );
           }
+        }
+      case 'recitation_start':
+        if (!isHost) {
+          final surah = (payload['surah'] as num?)?.toInt() ?? 1;
+          final ayah = (payload['ayah'] as num?)?.toInt() ?? 1;
+          onRecitationStartRequested?.call(
+            teacherId: message.senderId,
+            surah: surah,
+            ayah: ayah,
+          );
+        }
+      case 'recitation_stop':
+        if (!isHost) {
+          onRecitationStopRequested?.call();
+        }
+      case 'recitation_clear':
+        if (!isHost) {
+          onRecitationClearRequested?.call();
+        }
+      case 'recitation_sync':
+        if (isHost) {
+          final studentId =
+              payload['studentId']?.toString() ?? message.senderId;
+          onRecitationSyncReceived?.call(studentId, payload);
         }
     }
   }
@@ -253,5 +290,48 @@ final class MeetingMushafExtension extends RoomExtension {
     final ctx = _ctx;
     if (ctx == null) return;
     await ctx.send('draw_clear', {'t': 'draw_clear', 'page': page});
+  }
+
+  Future<void> sendRecitationStart({
+    required String studentId,
+    required int surah,
+    required int ayah,
+  }) async {
+    final ctx = _ctx;
+    if (ctx == null) return;
+    await ctx.send(
+      'recitation_start',
+      {'t': 'recitation_start', 'surah': surah, 'ayah': ayah},
+      to: studentId,
+    );
+  }
+
+  Future<void> sendRecitationStop({required String studentId}) async {
+    final ctx = _ctx;
+    if (ctx == null) return;
+    await ctx.send('recitation_stop', {'t': 'recitation_stop'}, to: studentId);
+  }
+
+  Future<void> sendRecitationClear({required String studentId}) async {
+    final ctx = _ctx;
+    if (ctx == null) return;
+    await ctx.send(
+      'recitation_clear',
+      {'t': 'recitation_clear'},
+      to: studentId,
+    );
+  }
+
+  Future<void> sendRecitationSync(
+    Map<String, dynamic> syncPayload, {
+    String? to,
+  }) async {
+    final ctx = _ctx;
+    if (ctx == null) return;
+    await ctx.send(
+      'recitation_sync',
+      {'t': 'recitation_sync', 'studentId': selfId, ...syncPayload},
+      to: to,
+    );
   }
 }

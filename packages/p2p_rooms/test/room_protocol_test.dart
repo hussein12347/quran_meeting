@@ -310,6 +310,54 @@ void main() {
           timeout: const Duration(seconds: 15));
     }, timeout: const Timeout(Duration(seconds: 60)));
 
+    test('reconnect() on the answering side makes the offerer restart ICE',
+        () async {
+      final host = await c.host();
+      final guest = await c.join(host);
+      await eventually(() => converged(<Room>[host, guest]));
+      final before =
+          c.link(host, guest).iceRestarts + c.link(guest, host).iceRestarts;
+
+      // The host answers every connection, so it cannot restart ICE itself:
+      // it must ask the guest to, over the signaling server.
+      await host.reconnect();
+      await eventually(
+          () =>
+              c.link(host, guest).iceRestarts +
+                  c.link(guest, host).iceRestarts >
+              before,
+          what: 'an ICE restart');
+      await eventually(() => converged(<Room>[host, guest]));
+
+      await host.sendData('after network change');
+      await c.of(guest).next<DataReceived>(
+          (DataReceived e) => e.message.data == 'after network change');
+    });
+
+    test('a participant rejoining with the same client id replaces its ghost',
+        () async {
+      final host = await c.host();
+      final first = await c.join(host,
+          displayName: 'student', metadata: <String, dynamic>{'cid': 'dev-1'});
+      await eventually(() => converged(<Room>[host, first]));
+
+      // The device loses its connection and comes back as a new participant
+      // before the host gave up on the old one.
+      c.crash(first);
+      final second = await c.join(host,
+          displayName: 'student', metadata: <String, dynamic>{'cid': 'dev-1'});
+
+      final events = c.of(host).seen;
+      final leftAt = events.indexWhere((RoomEvent e) =>
+          e is ParticipantLeft && e.participant.id == first.selfId);
+      final joinedAt = events.indexWhere((RoomEvent e) =>
+          e is ParticipantJoined && e.participant.id == second.selfId);
+      expect(leftAt, isNonNegative, reason: 'the ghost was removed');
+      expect(leftAt, lessThan(joinedAt),
+          reason: 'removed on rejoin, not after recovery ran out');
+      await eventually(() => converged(<Room>[host, second]));
+    });
+
     test('an unrecoverable participant is removed by the host', () async {
       final host = await c.host();
       final a = await c.join(host);
