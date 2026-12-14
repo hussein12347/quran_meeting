@@ -31,7 +31,7 @@ dependencies:
   bip340: ^0.3.0  # 0.3.1+ needs pointycastle 4; nostr_core_dart needs 3
   crypto: ^3.0.3
   cryptography: ^2.7.0
-  flutter_webrtc: ^1.6.3
+  flutter_webrtc: ^1.7.0
   http: ^1.2.2
   # The pinned nostr-dart commit references shared_preferences without
   # declaring it; declare it here so the package is self-contained.

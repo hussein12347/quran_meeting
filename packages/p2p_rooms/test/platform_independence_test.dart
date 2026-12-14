@@ -21,8 +21,7 @@ void main() {
   bool isNativeOnlyFile(String path) {
     final normalized = path.replaceAll(r'\', '/');
     return normalized.contains('/signaling/io/') ||
-        normalized.endsWith('ws/ws_connect_io.dart') ||
-        normalized.endsWith('ui/network_snapshot_io.dart');
+        normalized.endsWith('ws/ws_connect_io.dart');
   }
 
   List<File> dartFiles() => root

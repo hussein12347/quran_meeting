@@ -7,6 +7,6 @@ WebSocketChannel openWebSocket(Uri uri, {Map<String, dynamic>? headers}) {
   return IOWebSocketChannel.connect(
     uri,
     headers: headers,
-    pingInterval: const Duration(seconds: 10),
+    pingInterval: const Duration(seconds: 20),
   );
 }

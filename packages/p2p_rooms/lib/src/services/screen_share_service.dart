@@ -4,7 +4,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart' show MediaStream;
 
 import '../errors/p2p_exception.dart';
 import '../events/room_events.dart';
-import '../media/media_controller.dart' show MediaScreenCapture;
+import '../media/media_backend.dart' show MediaCapture;
 import 'service_host.dart';
 import 'share_models.dart';
 
@@ -109,7 +109,7 @@ final class ScreenShareService {
   /// The local screen capture stream while sharing, or null.
   MediaStream? get localStream {
     final capture = _local?.capture;
-    return capture is MediaScreenCapture ? capture.stream : null;
+    return capture is MediaCapture ? capture.stream : null;
   }
 
   /// Every announced and authorized share (local and remote).

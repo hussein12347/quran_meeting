@@ -34,6 +34,8 @@ class MessageLookup extends MessageLookupByLibrary {
         "camera": MessageLookupByLibrary.simpleMessage("Camera"),
         "cameraOff": MessageLookupByLibrary.simpleMessage("Turn off camera"),
         "cameraOn": MessageLookupByLibrary.simpleMessage("Turn on camera"),
+        "cameraStartFailed": MessageLookupByLibrary.simpleMessage(
+            "Couldn\'t start the camera. Check the permission and that no other app is using it."),
         "chat": MessageLookupByLibrary.simpleMessage("Chat"),
         "chooseDaysOfWeek":
             MessageLookupByLibrary.simpleMessage("Choose Days of Week"),
@@ -84,6 +86,8 @@ class MessageLookup extends MessageLookupByLibrary {
         "micOff": MessageLookupByLibrary.simpleMessage("Mute mic"),
         "micOn": MessageLookupByLibrary.simpleMessage("Unmute mic"),
         "microphone": MessageLookupByLibrary.simpleMessage("Microphone"),
+        "microphoneStartFailed": MessageLookupByLibrary.simpleMessage(
+            "Couldn\'t start the microphone. Check the permission."),
         "monday": MessageLookupByLibrary.simpleMessage("Monday"),
         "nameRequired": MessageLookupByLibrary.simpleMessage(
             "Please enter your name before joining"),
@@ -100,10 +104,6 @@ class MessageLookup extends MessageLookupByLibrary {
         "participants": MessageLookupByLibrary.simpleMessage("Participants"),
         "quran": MessageLookupByLibrary.simpleMessage("Quran"),
         "readyToJoin": MessageLookupByLibrary.simpleMessage("Ready to join?"),
-        "cameraStartFailed": MessageLookupByLibrary.simpleMessage(
-            "Couldn't start the camera. Check the permission and that no other app is using it."),
-        "microphoneStartFailed": MessageLookupByLibrary.simpleMessage(
-            "Couldn't start the microphone. Check the permission."),
         "reconnectingStatus":
             MessageLookupByLibrary.simpleMessage("Reconnecting..."),
         "recurring": MessageLookupByLibrary.simpleMessage("Recurring"),

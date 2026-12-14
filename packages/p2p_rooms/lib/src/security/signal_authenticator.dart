@@ -26,10 +26,6 @@ enum SignalKind {
 
   /// The host received the join request and waits for its administrator.
   pending,
-
-  /// The answering side of a connection lost it and asks the offering side
-  /// to restart ICE now instead of waiting for its own failure detection.
-  restart,
 }
 
 /// An envelope whose integrity and freshness were verified.

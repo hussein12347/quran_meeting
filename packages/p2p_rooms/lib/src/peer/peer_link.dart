@@ -95,13 +95,11 @@ abstract interface class PeerChannel {
   /// Starts the first negotiation (initiator only).
   Future<void> start();
 
-  /// Applies a remote offer and answers it. [negotiation] is the offer's
-  /// sequence number, echoed in the answer; older offers are ignored.
-  Future<void> handleOffer(String sdp, {int? negotiation});
+  /// Applies a remote offer and answers it.
+  Future<void> handleOffer(String sdp);
 
-  /// Applies a remote answer (initiator only). An answer whose
-  /// [negotiation] does not match the offer in flight is stale and ignored.
-  Future<void> handleAnswer(String sdp, {int? negotiation});
+  /// Applies a remote answer (initiator only).
+  Future<void> handleAnswer(String sdp);
 
   /// Adds a remote ICE candidate.
   Future<void> handleCandidate(Map<String, dynamic> body);
@@ -115,18 +113,13 @@ abstract interface class PeerChannel {
   /// Publishes [track]; replaces the previous track in the same [slot]
   /// (default: the track kind, so camera and microphone use `video` and
   /// `audio`; a screen share uses its own slots).
-  ///
-  /// Returns true when a new sender was added, which needs a renegotiation;
-  /// false when an existing sender only swapped its track.
-  Future<bool> setLocalTrack(
+  Future<void> setLocalTrack(
       MediaStreamTrack track, MediaStream stream, int? maxBitrateKbps,
       {String? slot,
       RTCDegradationPreference? degradation,
       int? maxFramerate});
 
-  /// Stops publishing the track in [slot]; true if a renegotiation is
-  /// needed. Camera and microphone keep their sender (with no track) so that
-  /// turning them back on needs no renegotiation at all.
+  /// Stops publishing the track in [slot]; true if one was published.
   Future<bool> clearLocalTrack(String slot);
 
   /// Local and remote DTLS certificate fingerprints once both are known.
@@ -216,8 +209,6 @@ final class PeerLink implements PeerChannel {
   /// Owner callbacks.
   final PeerLinkHandlers handlers;
 
-  static const Duration _renegotiationTimeout = Duration(seconds: 10);
-
   static const int _controlId = 0;
   static const int _reliableId = 1;
   static const int _unreliableId = 2;
@@ -228,6 +219,7 @@ final class PeerLink implements PeerChannel {
   final Map<String, RTCRtpSender> _senders = <String, RTCRtpSender>{};
   String? _localFingerprint;
   String? _remoteFingerprint;
+  String? _lastRemoteOfferSdp;
 
   @override
   ({String local, String remote})? get fingerprints {
@@ -251,11 +243,6 @@ final class PeerLink implements PeerChannel {
   bool _negotiating = false;
   bool _negotiateAgain = false;
   bool _renegotiationPending = false;
-  bool _iceRestartPending = false;
-  bool _everConnected = false;
-  int _negotiationId = 0;
-  int _lastRemoteOffer = -1;
-  Set<String> _remoteUfrags = const <String>{};
   LinkStatus _status = LinkStatus.connecting;
   MediaStream? _remoteStream;
   MediaStream? _ownedRemoteStream;
@@ -380,25 +367,10 @@ final class PeerLink implements PeerChannel {
       return;
     }
     _negotiating = true;
-    var lostAnswers = 0;
     try {
       do {
         _negotiateAgain = false;
-        try {
-          await _sendOffer();
-        } on _Superseded {
-          // An ICE restart replaced the offer in flight; send the new one.
-          _negotiateAgain = true;
-        } on P2PException catch (error) {
-          // A renegotiation of a working link whose answer got lost is
-          // retried instead of tearing the connection down.
-          if (error.code != P2PErrorCode.joinTimeout ||
-              !_everConnected ||
-              ++lostAnswers > 2) {
-            rethrow;
-          }
-          _negotiateAgain = true;
-        }
+        await _sendOffer();
       } while (_negotiateAgain && !_closed);
     } catch (error) {
       _fail('Negotiation failed', error);
@@ -408,47 +380,28 @@ final class PeerLink implements PeerChannel {
   }
 
   Future<void> _sendOffer() async {
-    final iceRestart = _iceRestartPending;
-    _iceRestartPending = false;
-    final constraints = <String, dynamic>{
-      'mandatory': <String, dynamic>{
-        'OfferToReceiveAudio': receiveAudio,
-        'OfferToReceiveVideo': receiveVideo,
-        if (iceRestart) 'IceRestart': true,
-      },
-      'optional': <dynamic>[],
-      'offerToReceiveAudio': receiveAudio,
-      'offerToReceiveVideo': receiveVideo,
-      if (iceRestart) 'iceRestart': true,
-    };
+    final constraints = _remoteDescriptionSet
+        ? <String, dynamic>{}
+        : <String, dynamic>{
+            'mandatory': <String, dynamic>{
+              'OfferToReceiveAudio': receiveAudio,
+              'OfferToReceiveVideo': receiveVideo,
+            },
+            'optional': <dynamic>[],
+            'offerToReceiveAudio': receiveAudio,
+            'offerToReceiveVideo': receiveVideo,
+          };
     final offer = await _pc.createOffer(constraints);
     await _pc.setLocalDescription(offer);
     _localFingerprint ??= fingerprintFromSdp(offer.sdp);
     final description = trickle ? offer : await _gatheredDescription();
-    final previous = _answered;
     final answered = Completer<void>();
     _answered = answered;
-    if (previous != null && !previous.isCompleted) {
-      previous.completeError(const _Superseded());
-      unawaited(previous.future.catchError((Object _) {}));
-    }
-    final negotiation = ++_negotiationId;
     await handlers.onSignal(SignalKind.offer, <String, dynamic>{
       'sdp': description.sdp,
       'g': generation,
-      'n': negotiation,
     });
-    if (_iceRestartPending) {
-      // restartIce() was called while this offer was being created: do not
-      // wait for its answer, send the restarting offer right away.
-      throw const _Superseded();
-    }
-    // A working link answers within a round trip or two; waiting the whole
-    // join timeout (which covers host approval) only delays the retry.
-    final timeout = _everConnected && answerTimeout > _renegotiationTimeout
-        ? _renegotiationTimeout
-        : answerTimeout;
-    await answered.future.timeout(timeout, onTimeout: () {
+    await answered.future.timeout(answerTimeout, onTimeout: () {
       throw const P2PException(
           P2PErrorCode.joinTimeout, 'No answer to the offer was received');
     });
@@ -456,63 +409,142 @@ final class PeerLink implements PeerChannel {
 
   /// Applies a remote offer and sends the answer (responder only).
   @override
-  Future<void> handleOffer(String sdp, {int? negotiation}) =>
-      _lock.run(() async {
+  Future<void> handleOffer(String sdp) => _lock.run(() async {
         if (_closed) return;
-        if (negotiation != null) {
-          if (negotiation <= _lastRemoteOffer) return;
-          _lastRemoteOffer = negotiation;
-        }
+        if (_lastRemoteOfferSdp == sdp && _remoteDescriptionSet) return;
+        final sanitizedSdp = _stripVideoCodec(sdp, 'H265');
         try {
-          await _pc.setRemoteDescription(RTCSessionDescription(sdp, 'offer'));
+          await _pc.setRemoteDescription(
+              RTCSessionDescription(sanitizedSdp, 'offer'));
+          _lastRemoteOfferSdp = sdp;
           _remoteDescriptionSet = true;
-          _remoteUfrags = _ufragsOf(sdp);
           _remoteFingerprint ??= fingerprintFromSdp(sdp);
           await _flushCandidates();
-          final answer = await _pc.createAnswer(<String, dynamic>{
-            'mandatory': <String, dynamic>{
-              'OfferToReceiveAudio': receiveAudio,
-              'OfferToReceiveVideo': receiveVideo,
-            },
-            'optional': <dynamic>[],
-          });
+          final answer = await _pc.createAnswer(<String, dynamic>{});
           await _pc.setLocalDescription(answer);
           _localFingerprint ??= fingerprintFromSdp(answer.sdp);
           final description = trickle ? answer : await _gatheredDescription();
           await handlers.onSignal(SignalKind.answer, <String, dynamic>{
             'sdp': description.sdp,
             'g': generation,
-            if (negotiation != null) 'n': negotiation,
           });
           if (_renegotiationPending && _controlOpen) {
             _renegotiationPending = false;
             await sendControl(<String, dynamic>{'t': 'renego'});
           }
         } catch (error) {
-          _fail('Could not answer offer', error);
+          final summary = _summarizeVideoSdp(sdp);
+          try {
+            final state = await _pc.getSignalingState();
+            if (state == RTCSignalingState.RTCSignalingStateHaveRemoteOffer) {
+              await _pc.setLocalDescription(
+                  RTCSessionDescription('', 'rollback'));
+            }
+          } catch (_) {}
+          final msg = 'Could not answer offer: $error ($summary)';
+          if (_status == LinkStatus.connected) {
+            handlers.onError(P2PException(
+              error is P2PException ? error.code : P2PErrorCode.connectionFailed,
+              msg,
+              cause: error,
+              peerId: remoteId,
+            ));
+          } else {
+            _fail(msg, error);
+          }
         }
       });
 
+  /// Removes [codecName] (and its associated RTX/fmtp/rtcp-fb lines) from
+  /// `m=video` sections so Windows `libwebrtc` does not fail `SetRecvParameters`
+  /// on experimental `H265` (`tx-mode=SRST`) during renegotiation.
+  String _stripVideoCodec(String sdp, String codecName) {
+    final lines = sdp.split('\r\n');
+    final separator = lines.length > 1 ? '\r\n' : '\n';
+    final rawLines = separator == '\r\n' ? lines : sdp.split('\n');
+
+    final targetUpper = codecName.toUpperCase();
+    final dropPts = <String>{};
+    final aptByPt = <String, String>{};
+
+    for (final line in rawLines) {
+      final rtpmap = RegExp(r'^a=rtpmap:(\d+)\s+([^/\s]+)/').firstMatch(line);
+      if (rtpmap != null && rtpmap.group(2)!.toUpperCase() == targetUpper) {
+        dropPts.add(rtpmap.group(1)!);
+      }
+      final apt = RegExp(r'^a=fmtp:(\d+)\s+.*\bapt=(\d+)').firstMatch(line);
+      if (apt != null) {
+        aptByPt[apt.group(1)!] = apt.group(2)!;
+      }
+    }
+    if (dropPts.isEmpty) return sdp;
+
+    // Also drop RTX payload types associated with the stripped codec.
+    for (final entry in aptByPt.entries) {
+      if (dropPts.contains(entry.value)) {
+        dropPts.add(entry.key);
+      }
+    }
+
+    final out = <String>[];
+    for (final line in rawLines) {
+      if (line.startsWith('m=video ')) {
+        final parts = line.split(' ');
+        if (parts.length > 3) {
+          final header = parts.take(3);
+          final pts = parts.skip(3).where((pt) => !dropPts.contains(pt));
+          out.add(<String>[...header, ...pts].join(' '));
+          continue;
+        }
+      }
+      final attrPt =
+          RegExp(r'^a=(?:rtpmap|fmtp|rtcp-fb):(\d+)\b').firstMatch(line);
+      if (attrPt != null && dropPts.contains(attrPt.group(1))) {
+        continue;
+      }
+      out.add(line);
+    }
+    return out.join(separator);
+  }
+
+  String _summarizeVideoSdp(String sdp) {
+    final out = <String>[];
+    var inVideo = false;
+    for (final raw in sdp.split('\n')) {
+      final line = raw.trim();
+      if (line.startsWith('m=')) {
+        inVideo = line.startsWith('m=video');
+        if (inVideo) out.add(line);
+        continue;
+      }
+      if (!inVideo) continue;
+      if (line.startsWith('a=mid:') ||
+          line == 'a=sendrecv' ||
+          line == 'a=sendonly' ||
+          line == 'a=recvonly' ||
+          line == 'a=inactive' ||
+          line.startsWith('a=rtpmap:') ||
+          line.startsWith('a=fmtp:')) {
+        out.add(line);
+      }
+    }
+    return out.join(' | ');
+  }
+
   /// Applies a remote answer (initiator only).
   @override
-  Future<void> handleAnswer(String sdp, {int? negotiation}) =>
-      _lock.run(() async {
+  Future<void> handleAnswer(String sdp) => _lock.run(() async {
         if (_closed) return;
-        final waiter = _answered;
-        // Only the answer to the offer in flight may be applied: an answer to
-        // a superseded offer (for example one sent before an ICE restart)
-        // carries credentials the remote side no longer uses.
-        if (waiter == null || waiter.isCompleted) return;
-        if (negotiation != null && negotiation != _negotiationId) return;
         try {
           await _pc.setRemoteDescription(RTCSessionDescription(sdp, 'answer'));
           _remoteDescriptionSet = true;
-          _remoteUfrags = _ufragsOf(sdp);
           _remoteFingerprint ??= fingerprintFromSdp(sdp);
           await _flushCandidates();
-          if (!waiter.isCompleted) waiter.complete();
+          final waiter = _answered;
+          if (waiter != null && !waiter.isCompleted) waiter.complete();
         } catch (error) {
-          if (!waiter.isCompleted) waiter.completeError(error);
+          final waiter = _answered;
+          if (waiter != null && !waiter.isCompleted) waiter.completeError(error);
         }
       });
 
@@ -525,11 +557,8 @@ final class PeerLink implements PeerChannel {
     final index = body['i'];
     final value = RTCIceCandidate(
         candidate, mid is String ? mid : null, index is int ? index : null);
-    if (!_remoteDescriptionSet || _belongsToOtherDescription(candidate)) {
-      // Either no description yet, or a candidate of an ICE restart whose
-      // description has not arrived yet (signaling does not keep order).
-      if (_pendingCandidates.length >= 64) _pendingCandidates.removeAt(0);
-      _pendingCandidates.add(value);
+    if (!_remoteDescriptionSet) {
+      if (_pendingCandidates.length < 64) _pendingCandidates.add(value);
       return;
     }
     try {
@@ -541,29 +570,9 @@ final class PeerLink implements PeerChannel {
     }
   }
 
-  static final RegExp _candidateUfrag = RegExp(r'\bufrag (\S+)');
-  static final RegExp _sdpUfrag = RegExp(r'a=ice-ufrag:(\S+)');
-
-  static Set<String> _ufragsOf(String sdp) => <String>{
-        for (final match in _sdpUfrag.allMatches(sdp)) match.group(1)!,
-      };
-
-  bool _belongsToOtherDescription(String candidate) {
-    if (_remoteUfrags.isEmpty) return false;
-    final ufrag = _candidateUfrag.firstMatch(candidate)?.group(1);
-    return ufrag != null && !_remoteUfrags.contains(ufrag);
-  }
-
   Future<void> _flushCandidates() async {
-    final pending = <RTCIceCandidate>[];
-    final keep = <RTCIceCandidate>[];
-    for (final candidate in _pendingCandidates) {
-      (_belongsToOtherDescription(candidate.candidate ?? '') ? keep : pending)
-          .add(candidate);
-    }
-    _pendingCandidates
-      ..clear()
-      ..addAll(keep);
+    final pending = List<RTCIceCandidate>.of(_pendingCandidates);
+    _pendingCandidates.clear();
     for (final candidate in pending) {
       try {
         await _pc.addCandidate(candidate);
@@ -621,33 +630,15 @@ final class PeerLink implements PeerChannel {
 
   /// Restarts ICE (initiator only).
   @override
-  ///
-  /// An offer still waiting for its answer is abandoned: after a network
-  /// change that answer is usually lost, and waiting for it would delay the
-  /// restart by the whole answer timeout.
   Future<void> restartIce() async {
     if (_closed || !isInitiator) return;
-    _iceRestartPending = true;
-    try {
-      await _pc.restartIce();
-    } catch (_) {
-      // The IceRestart offer option below still forces new credentials.
-    }
-    if (_negotiating) {
-      _negotiateAgain = true;
-      final waiter = _answered;
-      if (waiter != null && !waiter.isCompleted) {
-        waiter.completeError(const _Superseded());
-        unawaited(waiter.future.catchError((Object _) {}));
-      }
-      return;
-    }
+    await _pc.restartIce();
     await negotiate();
   }
 
   /// Publishes [track]; replaces the previous track in the same slot.
   @override
-  Future<bool> setLocalTrack(
+  Future<void> setLocalTrack(
       MediaStreamTrack track, MediaStream stream, int? maxBitrateKbps,
       {String? slot,
       RTCDegradationPreference? degradation,
@@ -655,50 +646,62 @@ final class PeerLink implements PeerChannel {
     final kind = track.kind ?? 'audio';
     final key = slot ?? kind;
     final existing = _senders[key];
-    var added = false;
     if (existing != null) {
       await existing.replaceTrack(track);
+    } else if (slot == null) {
+      // Reuse an existing unbound transceiver (e.g. mid='1' from
+      // OfferToReceiveVideo) so Unified Plan does not collide with it.
+      RTCRtpTransceiver? reusable;
+      try {
+        final transceivers = await _pc.getTransceivers();
+        for (final t in transceivers) {
+          if (t.receiver.track?.kind == kind &&
+              t.sender.track == null &&
+              !_senders.values.any((s) => s.senderId == t.sender.senderId)) {
+            reusable = t;
+            break;
+          }
+        }
+      } catch (_) {}
+      if (reusable != null) {
+        await reusable.sender.replaceTrack(track);
+        try {
+          await reusable.setDirection(TransceiverDirection.SendRecv);
+        } catch (_) {}
+        _senders[key] = reusable.sender;
+      } else {
+        _senders[key] = await _pc.addTrack(track, stream);
+      }
     } else {
       _senders[key] = await _pc.addTrack(track, stream);
-      added = true;
     }
     if (kind == 'video' &&
+        _remoteDescriptionSet &&
         (maxBitrateKbps != null || degradation != null || maxFramerate != null)) {
       await _tuneSender(_senders[key]!, maxBitrateKbps, degradation, maxFramerate);
     }
-    return added;
   }
 
-  /// Stops publishing the track in [slot].
-  ///
-  /// Camera and microphone senders stay attached with no track, so the
-  /// remote side keeps its receiver and turning the device back on is a
-  /// plain track swap: no renegotiation, no new media section, and nothing
-  /// that a lost signaling message could break.
+  /// Stops publishing the track in [slot] without tearing down the
+  /// transceiver (`replaceTrack(null)`), avoiding Unified Plan `mid` churn.
   @override
   Future<bool> clearLocalTrack(String slot) async {
     final sender = _senders[slot];
     if (sender == null) return false;
-    if (slot == 'audio' || slot == 'video') {
-      await sender.replaceTrack(null);
-      return false;
-    }
-    _senders.remove(slot);
-    await _pc.removeTrack(sender);
-    return true;
+    await sender.replaceTrack(null);
+    return false;
   }
 
   Future<void> _tuneSender(RTCRtpSender sender, int? kbps,
       RTCDegradationPreference? degradation, int? maxFramerate) async {
     try {
       final parameters = sender.parameters;
-      if (degradation != null) parameters.degradationPreference = degradation;
       final encodings = parameters.encodings;
-      if (encodings != null) {
-        for (final encoding in encodings) {
-          if (kbps != null) encoding.maxBitrate = kbps * 1000;
-          if (maxFramerate != null) encoding.maxFramerate = maxFramerate;
-        }
+      if (encodings == null || encodings.isEmpty) return;
+      if (degradation != null) parameters.degradationPreference = degradation;
+      for (final encoding in encodings) {
+        if (kbps != null) encoding.maxBitrate = kbps * 1000;
+        if (maxFramerate != null) encoding.maxFramerate = maxFramerate;
       }
       await sender.setParameters(parameters);
     } catch (error) {
@@ -782,6 +785,7 @@ final class PeerLink implements PeerChannel {
 
   void _onDataMessage(RTCDataChannelMessage message, DataReliability how) {
     if (_closed || !message.isBinary) return;
+    lastControlActivity = DateTime.now();
     try {
       final frame = FrameCodec.decode(message.binary);
       if (how == DataReliability.unreliable &&
@@ -920,7 +924,6 @@ final class PeerLink implements PeerChannel {
           ? LinkStatus.connected
           : LinkStatus.connecting;
     }
-    if (next == LinkStatus.connected) _everConnected = true;
     if (next == _status) return;
     _status = next;
     handlers.onStatus(next);
@@ -1040,9 +1043,4 @@ final class PeerLink implements PeerChannel {
       await _pc.dispose();
     } catch (_) {}
   }
-}
-
-/// Completes the answer waiter of an offer replaced by a newer one.
-final class _Superseded implements Exception {
-  const _Superseded();
 }

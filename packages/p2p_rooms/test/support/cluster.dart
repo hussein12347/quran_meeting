@@ -78,9 +78,14 @@ final class Cluster {
   final List<Recorder> recorders = <Recorder>[];
 
   /// Configuration with short timers suitable for tests.
-  P2PConfig config({DataConfig data = const DataConfig()}) => P2PConfig(
+  P2PConfig config({
+    DataConfig data = const DataConfig(),
+    MediaConfig media = const MediaConfig(),
+  }) =>
+      P2PConfig(
         signaling: hub.adapter(),
         data: data,
+        media: media,
         joinTimeout: const Duration(seconds: 5),
         connectTimeout: const Duration(seconds: 3),
         heartbeatInterval: const Duration(seconds: 1),
@@ -97,14 +102,17 @@ final class Cluster {
   Future<Room> host({
     RoomOptions options = const RoomOptions(),
     DataConfig data = const DataConfig(),
+    MediaConfig media = const MediaConfig(),
     ScreenShareBackend? screenShareBackend,
+    MediaBackend? mediaBackend,
   }) async {
     final room = await Room.createAsHost(
-      config: config(data: data),
+      config: config(data: data, media: media),
       options: options,
       onDisposed: (Room _) {},
       peerFactory: net.factory,
       screenShareBackend: screenShareBackend,
+      mediaBackend: mediaBackend,
     );
     return _track(room);
   }
@@ -117,7 +125,9 @@ final class Cluster {
     DataConfig data = const DataConfig(),
     String? token,
     ScreenShareBackend? screenShareBackend,
-    Map<String, dynamic> metadata = const <String, dynamic>{},
+    MediaBackend? mediaBackend,
+    bool audioEnabled = false,
+    bool videoEnabled = false,
   }) async {
     final secret = password ?? token ?? host.invitation.token!;
     final room = await Room.joinAsGuest(
@@ -127,10 +137,14 @@ final class Cluster {
       secret: secret,
       secretIsPassword: password != null,
       hints: const <String, dynamic>{},
-      options: JoinOptions(displayName: displayName, metadata: metadata),
+      options: JoinOptions(
+          displayName: displayName,
+          audioEnabled: audioEnabled,
+          videoEnabled: videoEnabled),
       onDisposed: (Room _) {},
       peerFactory: net.factory,
       screenShareBackend: screenShareBackend,
+      mediaBackend: mediaBackend,
     );
     return _track(room);
   }

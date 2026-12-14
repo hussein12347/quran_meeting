@@ -813,6 +813,16 @@ class S {
     );
   }
 
+  /// `Reconnecting...`
+  String get reconnectingStatus {
+    return Intl.message(
+      'Reconnecting...',
+      name: 'reconnectingStatus',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Couldn't start the camera. Check the permission and that no other app is using it.`
   String get cameraStartFailed {
     return Intl.message(
@@ -828,16 +838,6 @@ class S {
     return Intl.message(
       'Couldn\'t start the microphone. Check the permission.',
       name: 'microphoneStartFailed',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Reconnecting...`
-  String get reconnectingStatus {
-    return Intl.message(
-      'Reconnecting...',
-      name: 'reconnectingStatus',
       desc: '',
       args: [],
     );

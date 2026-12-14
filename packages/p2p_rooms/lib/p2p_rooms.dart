@@ -39,6 +39,7 @@ export 'src/services/annotation_service.dart' show AnnotationService;
 export 'src/services/remote_control_service.dart' show RemoteControlService;
 export 'src/services/room_extension.dart'
     show ExtensionContext, ExtensionMessage, RoomExtension, isValidExtensionId;
+export 'src/media/media_backend.dart' show MediaBackend, MediaCapture;
 export 'src/services/screen_share_service.dart'
     show ScreenCapture, ScreenShareBackend, ScreenShareService;
 export 'src/services/screen_sources.dart' show ScreenSource, ScreenSources;
@@ -49,7 +50,6 @@ export 'src/signaling/manual_signaling_adapter.dart'
     show ManualSignalPackage, ManualSignalingAdapter;
 export 'src/signaling/signaling_adapter.dart'
     show
-        ReconnectableSignaling,
         SignalingAdapter,
         SignalingCapabilities,
         SignalingMessage,
@@ -67,3 +67,4 @@ export 'src/chat/gift_wrap.dart' show GiftWrapper, Nip17GiftWrapper, Rumor;
 export 'src/chat/meeting.dart';
 export 'src/chat/relay_pool.dart'
     show PublishResult, RelayPool, RelaySocketOpener, RelaySubscription;
+export 'meeting.dart' hide MeetingEvent;

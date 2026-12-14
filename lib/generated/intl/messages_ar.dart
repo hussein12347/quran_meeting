@@ -34,6 +34,8 @@ class MessageLookup extends MessageLookupByLibrary {
         "camera": MessageLookupByLibrary.simpleMessage("الكاميرا"),
         "cameraOff": MessageLookupByLibrary.simpleMessage("إيقاف الكاميرا"),
         "cameraOn": MessageLookupByLibrary.simpleMessage("تشغيل الكاميرا"),
+        "cameraStartFailed": MessageLookupByLibrary.simpleMessage(
+            "تعذّر تشغيل الكاميرا. تأكد من منح الإذن وأنها غير مستخدمة في تطبيق آخر."),
         "chat": MessageLookupByLibrary.simpleMessage("المحادثة"),
         "chooseDaysOfWeek":
             MessageLookupByLibrary.simpleMessage("اختر أيام الأسبوع"),
@@ -83,6 +85,8 @@ class MessageLookup extends MessageLookupByLibrary {
         "micOff": MessageLookupByLibrary.simpleMessage("كتم الميكروفون"),
         "micOn": MessageLookupByLibrary.simpleMessage("تشغيل الميكروفون"),
         "microphone": MessageLookupByLibrary.simpleMessage("الميكروفون"),
+        "microphoneStartFailed": MessageLookupByLibrary.simpleMessage(
+            "تعذّر تشغيل الميكروفون. تأكد من منح الإذن."),
         "monday": MessageLookupByLibrary.simpleMessage("الاثنين"),
         "nameRequired":
             MessageLookupByLibrary.simpleMessage("يرجى إدخال اسمك قبل الدخول"),
@@ -100,10 +104,6 @@ class MessageLookup extends MessageLookupByLibrary {
         "quran": MessageLookupByLibrary.simpleMessage("القرآن"),
         "readyToJoin":
             MessageLookupByLibrary.simpleMessage("هل أنت مستعد للانضمام؟"),
-        "cameraStartFailed": MessageLookupByLibrary.simpleMessage(
-            "تعذّر تشغيل الكاميرا. تأكد من منح الإذن وأنها غير مستخدمة في تطبيق آخر."),
-        "microphoneStartFailed": MessageLookupByLibrary.simpleMessage(
-            "تعذّر تشغيل الميكروفون. تأكد من منح الإذن."),
         "reconnectingStatus":
             MessageLookupByLibrary.simpleMessage("جاري إعادة الاتصال..."),
         "recurring": MessageLookupByLibrary.simpleMessage("متكرر"),

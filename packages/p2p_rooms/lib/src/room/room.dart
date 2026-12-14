@@ -15,6 +15,7 @@ import '../config/p2p_config.dart';
 import '../data/frame.dart';
 import '../errors/p2p_exception.dart';
 import '../events/room_events.dart';
+import '../media/media_backend.dart';
 import '../media/media_controller.dart';
 import '../models/data_types.dart';
 import '../models/enums.dart';
@@ -60,6 +61,7 @@ final class Room {
     required PeerChannelFactory peerFactory,
     required ScreenShareSettings screenSettings,
     ScreenShareBackend? screenShareBackend,
+    MediaBackend? mediaBackend,
     Duration? approvalTimeout,
     Duration approvalExtra = Duration.zero,
     void Function()? onAwaitingApproval,
@@ -79,7 +81,7 @@ final class Room {
         _joinPolicy = joinPolicy,
         _onDisposed = onDisposed,
         _events = EventHub<RoomEvent>(maxBuffered: config.eventBufferSize),
-        _media = MediaController(config.media) {
+        _media = mediaBackend ?? MediaController(config.media) {
     _members[selfId] = Member(
       id: selfId,
       order: isHost ? 0 : -1,
@@ -101,7 +103,7 @@ final class Room {
   final PeerChannelFactory _peerFactory;
   final SignalAuthenticator _auth;
   final EventHub<RoomEvent> _events;
-  final MediaController _media;
+  final MediaBackend _media;
   late final FileTransferService _files =
       FileTransferService(config: config.data, host: _RoomFileHost(this));
   final Map<String, Member> _members = <String, Member>{};
@@ -113,7 +115,7 @@ final class Room {
   Duration? _approvalTimeout;
   final Duration _approvalExtra;
   void Function()? _onAwaitingApproval;
-  MediaScreenCapture? _screenPublished;
+  MediaCapture? _screenPublished;
   ScreenCaptureOptions? _screenOptions;
   late final _RoomServices _services = _RoomServices(this);
 
@@ -233,6 +235,12 @@ final class Room {
   /// Whether the local camera is published.
   bool get videoEnabled => _media.videoEnabled;
 
+  /// The capture and encoding settings the camera currently uses.
+  ///
+  /// Applications read this before turning the camera back on, so choosing a
+  /// device does not silently reset the configured frame rate and bitrate.
+  VideoConfig get videoConfig => _media.videoConfig;
+
   // ---------------------------------------------------------------- creation
 
   /// Creates a room as host. Used by the facade.
@@ -245,6 +253,7 @@ final class Room {
     required void Function(Room room) onDisposed,
     PeerChannelFactory? peerFactory,
     ScreenShareBackend? screenShareBackend,
+    MediaBackend? mediaBackend,
   }) async {
     options.validate();
     final roomId = options.roomId == null
@@ -280,6 +289,7 @@ final class Room {
       peerFactory: peerFactory ?? PeerLink.create,
       screenSettings: options.screenShare,
       screenShareBackend: screenShareBackend,
+      mediaBackend: mediaBackend,
       approvalTimeout: options.requireApproval ? options.approvalTimeout : null,
     );
     try {
@@ -304,6 +314,7 @@ final class Room {
     required void Function(Room room) onDisposed,
     PeerChannelFactory? peerFactory,
     ScreenShareBackend? screenShareBackend,
+    MediaBackend? mediaBackend,
     int approvalSeconds = 0,
     void Function()? onAwaitingApproval,
   }) async {
@@ -336,6 +347,7 @@ final class Room {
       peerFactory: peerFactory ?? PeerLink.create,
       screenSettings: const ScreenShareSettings(),
       screenShareBackend: screenShareBackend,
+      mediaBackend: mediaBackend,
       approvalExtra: Duration(seconds: approvalSeconds.clamp(0, 600)),
       onAwaitingApproval: onAwaitingApproval,
     );
@@ -422,24 +434,31 @@ final class Room {
   Future<void> _startInitialMedia(bool audio, bool video) async {
     _mediaSubscription = _media.failures.listen((P2PException error) {
       _emit(ConnectionError(roomId: id, error: error));
+      unawaited(_onCaptureFailed(error));
     });
-    // A missing permission or a busy camera must not cost the whole
-    // meeting: join without that device and report the problem.
-    if (audio) {
-      try {
-        await enableAudio();
-      } catch (error) {
-        _log('microphone could not start: $error');
-        _emitError(error);
+    if (audio) await enableAudio();
+    if (video) await enableVideo();
+  }
+
+  /// A capture stopped under us: the camera was unplugged, another
+  /// application grabbed it, or the OS ended the track.
+  ///
+  /// The room must stop claiming to publish that track. Otherwise every peer
+  /// keeps `videoEnabled` true with a dead stream, which is a frozen frame
+  /// that never goes away and a camera button that appears to do nothing.
+  Future<void> _onCaptureFailed(P2PException error) async {
+    if (_state == RoomState.closing || _state == RoomState.closed) return;
+    final text = error.message.toLowerCase();
+    final audio = text.contains('audio') || text.contains('microphone');
+    final video = text.contains('video') || text.contains('camera');
+    try {
+      if (video && !audio && _media.videoEnabled) {
+        await disableVideo();
+      } else if (audio && !video && _media.audioEnabled) {
+        await disableAudio();
       }
-    }
-    if (video) {
-      try {
-        await enableVideo();
-      } catch (error) {
-        _log('camera could not start: $error');
-        _emitError(error);
-      }
+    } catch (failure) {
+      _log('could not release a dead capture: $failure');
     }
   }
 
@@ -468,27 +487,13 @@ final class Room {
 
   Future<void> _route(
       String target, SignalKind kind, Map<String, dynamic> envelope) async {
-    final member = _members[target];
-    final link = member?.link;
+    final link = _members[target]?.link;
     if (link != null && link.controlOpen) {
-      final trusted = link.status == LinkStatus.connected &&
-          !member!.recovering &&
-          DateTime.now().isAfter(member.outOfBandUntil);
-      if (trusted) {
-        try {
-          await link.sendControl(<String, dynamic>{'t': 'sig', 'e': envelope});
-          return;
-        } catch (error) {
-          _log('in-band signaling to $target failed: $error');
-        }
-      } else {
-        // The data channel may still look open on a dead transport (SCTP
-        // notices late), so it cannot be the only route for the messages
-        // that repair it. Send both ways; the receiver drops the duplicate
-        // by its nonce.
-        unawaited(link
-            .sendControl(<String, dynamic>{'t': 'sig', 'e': envelope})
-            .catchError((Object _) {}));
+      try {
+        await link.sendControl(<String, dynamic>{'t': 'sig', 'e': envelope});
+        return;
+      } catch (error) {
+        _log('in-band signaling to $target failed: $error');
       }
     }
     final caps = _adapter.capabilities;
@@ -556,23 +561,11 @@ final class Room {
       case SignalKind.answer:
         final answerLink = _members[signal.from]?.link;
         final answerSdp = signal.body['sdp'];
-        final answerNegotiation = signal.body['n'];
         if (answerLink != null &&
             answerLink.isInitiator &&
             signal.body['g'] == answerLink.generation &&
             answerSdp is String) {
-          await answerLink.handleAnswer(answerSdp,
-              negotiation: answerNegotiation is int ? answerNegotiation : null);
-        }
-      case SignalKind.restart:
-        final restartMember = _members[signal.from];
-        final restartLink = restartMember?.link;
-        if (restartMember != null &&
-            restartLink != null &&
-            restartLink.isInitiator &&
-            signal.body['g'] == restartLink.generation) {
-          _log('${signal.from} asked for an ICE restart');
-          _kickRestart(restartMember);
+          await answerLink.handleAnswer(answerSdp);
         }
       case SignalKind.candidate:
         final candidateMember = _members[signal.from];
@@ -640,7 +633,6 @@ final class Room {
     if (link == null || generation > link.generation) {
       if (_isHost && signal.body['join'] is Map) member.pendingWelcome = true;
       _files.peerLost(member.id);
-      if (link != null) _dropRemoteStream(member);
       await link?.close();
       member.generation = generation;
       link = await _createLink(member, initiator: false, generation: generation);
@@ -650,9 +642,7 @@ final class Room {
     } else if (generation < link.generation) {
       return;
     }
-    final negotiation = signal.body['n'];
-    await link.handleOffer(sdp,
-        negotiation: negotiation is int ? negotiation : null);
+    await link.handleOffer(sdp);
   }
 
   ({String? name, Map<String, dynamic> meta}) _parseJoin(
@@ -751,7 +741,6 @@ final class Room {
 
   Future<Member?> _admit(String peerId, Map<String, dynamic> join,
       {bool preApproved = false}) async {
-    await _replaceStaleMember(peerId, _parseJoin(join).meta);
     if (_members.length >= _maxParticipants) {
       await _reject(peerId, 'roomFull');
       return null;
@@ -789,23 +778,6 @@ final class Room {
         participant: member.toInfo(hostId: _hostId, selfId: selfId)));
     _fire(_broadcastRoster(except: peerId));
     return member;
-  }
-
-  /// A participant that rejoins after losing its connection arrives with a
-  /// new identifier. When it carries the same client id (`cid` in its join
-  /// metadata) as a member still waiting for recovery, that old entry is a
-  /// ghost: remove it now instead of after the recovery attempts run out.
-  Future<void> _replaceStaleMember(
-      String peerId, Map<String, dynamic> metadata) async {
-    final clientId = metadata['cid'];
-    if (clientId is! String || clientId.isEmpty) return;
-    for (final other in _members.values.toList()) {
-      if (other.id == selfId || other.id == peerId) continue;
-      if (other.metadata['cid'] != clientId) continue;
-      _log('${other.id} rejoined as $peerId; removing the old entry');
-      await _removeMember(other.id, ParticipantLeaveReason.connectionLost,
-          broadcast: true);
-    }
   }
 
   Future<void> _reject(String peerId, String reason) async {
@@ -860,8 +832,7 @@ final class Room {
     member.link = link;
     _setState(member, ParticipantConnectionState.connecting);
     await _publishTracksTo(link, negotiate: false);
-    unawaited(link.start().catchError(
-        (Object error) => _emitError(error, peerId: member.id)));
+    unawaited(link.start());
   }
 
   Future<void> _sendLinkSignal(
@@ -903,7 +874,7 @@ final class Room {
         }
       case LinkStatus.disconnected:
         member.graceTimer?.cancel();
-        member.graceTimer = Timer(const Duration(seconds: 4), () {
+        member.graceTimer = Timer(const Duration(seconds: 10), () {
           if (!_stale(member, generation) &&
               member.link?.status == LinkStatus.disconnected) {
             _onLinkDown(member);
@@ -920,85 +891,7 @@ final class Room {
   void _onLinkDown(Member member) {
     if (member.recovering || member.removed) return;
     member.recovering = true;
-    member.healthCheckSince = DateTime.now();
-    member.outOfBandUntil = DateTime.now().add(const Duration(seconds: 30));
     _fire(_recover(member), peerId: member.id);
-  }
-
-  /// Whether the link to [member] carries traffic right now: the transport
-  /// is up and control messages (pongs at least) arrived recently and after
-  /// the last suspicion, so a link that only *looks* connected after a
-  /// network change does not count.
-  bool _linkHealthy(Member member) {
-    final link = member.link;
-    if (link == null || link.status != LinkStatus.connected) return false;
-    final activity = link.lastControlActivity;
-    return activity.isAfter(member.healthCheckSince) &&
-        DateTime.now().difference(activity) < config.heartbeatTimeout;
-  }
-
-  /// Restarts ICE on an initiator link right away (rate limited), and makes
-  /// sure the recovery loop watches the result.
-  void _kickRestart(Member member) {
-    final link = member.link;
-    if (link == null || member.removed || _state != RoomState.open) return;
-    final now = DateTime.now();
-    member.outOfBandUntil = now.add(const Duration(seconds: 30));
-    if (link.isInitiator &&
-        now.difference(member.lastRestartKick) > const Duration(seconds: 3)) {
-      member.lastRestartKick = now;
-      member.healthCheckSince = now;
-      unawaited(link.restartIce().catchError(
-          (Object error) => _emitError(error, peerId: member.id)));
-    }
-    _onLinkDown(member);
-  }
-
-  /// Asks the initiator of the link to [member] to restart ICE.
-  Future<void> _requestRestart(Member member) async {
-    final link = member.link;
-    if (link == null || link.isInitiator) return;
-    try {
-      await _sendSealed(member.id, SignalKind.restart,
-          <String, dynamic>{'g': link.generation});
-    } catch (error) {
-      _log('could not ask ${member.id} for a restart: $error');
-    }
-  }
-
-  /// Repairs every connection after the device changed networks (Wi-Fi to
-  /// mobile data, a new access point, or connectivity coming back).
-  ///
-  /// Signaling sockets are reopened when the adapter supports it, initiator
-  /// links restart ICE immediately, and responder links ask their initiator
-  /// to do so; the regular recovery then watches every link. Links that
-  /// still work are back to "connected" within a heartbeat or two.
-  Future<void> reconnect() async {
-    if (_state != RoomState.open) return;
-    _log('reconnecting after a network change');
-    final adapter = _adapter;
-    if (adapter is ReconnectableSignaling) {
-      try {
-        await (adapter as ReconnectableSignaling).reconnect();
-      } catch (error) {
-        _log('signaling reconnect failed: $error');
-      }
-    }
-    for (final member in _members.values.toList()) {
-      if (member.id == selfId || member.removed) continue;
-      final link = member.link;
-      if (link == null) continue;
-      member.lastRestartKick = DateTime.fromMillisecondsSinceEpoch(0);
-      member.healthCheckSince = DateTime.now();
-      if (link.isInitiator) {
-        _kickRestart(member);
-      } else {
-        member.outOfBandUntil =
-            DateTime.now().add(const Duration(seconds: 30));
-        _onLinkDown(member);
-        _fire(_requestRestart(member), peerId: member.id);
-      }
-    }
   }
 
   bool _gone(Member member) =>
@@ -1020,7 +913,7 @@ final class Room {
           delay: delay));
       await Future<void>.delayed(delay);
       if (_gone(member)) return;
-      if (_linkHealthy(member)) {
+      if (member.link?.status == LinkStatus.connected) {
         _recovered(member);
         return;
       }
@@ -1034,25 +927,19 @@ final class Room {
       try {
         final link = member.link;
         if (link != null && link.isInitiator) {
-          member.outOfBandUntil =
-              DateTime.now().add(const Duration(seconds: 30));
           if (attempt <= policy.iceRestartAttempts) {
-            // Skip when a restart was just kicked (network change or a
-            // request from the other side) so the two do not cancel out.
-            final now = DateTime.now();
-            if (now.difference(member.lastRestartKick) >
-                const Duration(seconds: 3)) {
-              member.lastRestartKick = now;
-              unawaited(link.restartIce().catchError(
-                  (Object error) => _emitError(error, peerId: member.id)));
-            }
+            unawaited(link.restartIce().catchError(
+                (Object error) => _emitError(error, peerId: member.id)));
           } else {
             await _rebuild(member);
           }
-        } else if (link != null) {
-          // Only the initiator can restart ICE; ask it to, over the
-          // signaling server, instead of waiting for it to notice.
-          await _requestRestart(member);
+        } else if (link != null && !link.isInitiator) {
+          if (attempt > policy.iceRestartAttempts &&
+              member.order < _self.order) {
+            await _rebuild(member);
+          } else {
+            _log('waiting for ${member.id} to reconnect');
+          }
         } else if (link == null && member.order > _self.order) {
           _log('waiting for ${member.id} to reconnect');
         } else if (link == null) {
@@ -1075,7 +962,6 @@ final class Room {
   void _recovered(Member member) {
     member.recovering = false;
     member.failedAttempts = 0;
-    member.outOfBandUntil = DateTime.now().add(const Duration(seconds: 5));
     _setState(member, ParticipantConnectionState.connected);
     _emit(Reconnected(roomId: id, participantId: member.id));
     _updateAggregate();
@@ -1085,7 +971,6 @@ final class Room {
     final old = member.link;
     member.link = null;
     _files.peerLost(member.id);
-    _dropRemoteStream(member);
     await old?.close();
     await _connectTo(member);
   }
@@ -1203,12 +1088,6 @@ final class Room {
 
   void _onControl(Member member, int generation, Map<String, dynamic> message) {
     if (_stale(member, generation)) return;
-    if (member.recovering && _linkHealthy(member)) {
-      // Traffic flows again (for example after an ICE restart that kept the
-      // transport "connected" the whole time).
-      final waiter = member.connectedWaiter;
-      if (waiter != null && !waiter.isCompleted) waiter.complete(true);
-    }
     switch (message['t']) {
       case 'ping':
         final link = member.link;
@@ -1309,6 +1188,14 @@ final class Room {
             participant: member.toInfo(hostId: _hostId, selfId: selfId)));
       } else {
         member.order = order;
+        // A guest creates the host entry before any roster arrives, so this is
+        // the only place a name, metadata or a renamed participant reaches it.
+        if (name is String && name.isNotEmpty && name.length <= 64) {
+          member.displayName = name;
+        }
+        if (meta is Map && jsonEncode(meta).length <= 4096) {
+          member.metadata = Map<String, dynamic>.from(meta);
+        }
         if (peerId != selfId && !(member.link?.controlOpen ?? false)) {
           member.audioEnabled = entry['a'] == true;
           member.audioMuted = entry['am'] == true;
@@ -1353,20 +1240,33 @@ final class Room {
     }
     if (video != member.videoEnabled) {
       member.videoEnabled = video;
+      if (!video) _dropRemoteVideo(member);
       _emit(VideoStateChanged(
           roomId: id, participantId: member.id, enabled: video));
     }
   }
 
-  /// Forgets the remote stream of a connection that is being replaced, so the
-  /// application detaches it before the underlying peer connection is
-  /// disposed; the new connection announces its own stream.
-  void _dropRemoteStream(Member member) {
-    member.streams = <String, MediaStream>{};
-    if (member.remoteStream == null) return;
-    member.remoteStream = null;
+  /// A peer stopped publishing video.
+  ///
+  /// The stream the receiver holds still contains the stopped video track, and
+  /// WebRTC never reports a removed track, so a renderer attached to it keeps
+  /// painting the last decoded frame. Drop the dead track and hand the
+  /// application the stream that is left: the microphone travels in the same
+  /// stream and must keep flowing.
+  void _dropRemoteVideo(Member member) {
+    final stream = member.remoteStream;
+    if (stream == null) return;
+    final videoTracks = stream.getVideoTracks().toList(growable: false);
+    if (videoTracks.isEmpty) return;
+    for (final track in videoTracks) {
+      unawaited(stream
+          .removeTrack(track, removeFromNative: false)
+          .catchError((Object error) =>
+              _log('could not drop a dead video track: $error')));
+    }
+    member.streams[stream.id] = stream;
     _emit(RemoteStreamChanged(
-        roomId: id, participantId: member.id, stream: null));
+        roomId: id, participantId: member.id, stream: stream));
   }
 
   void _onRemoteStream(Member member, int generation, MediaStream stream) {
@@ -1425,11 +1325,6 @@ final class Room {
         .toList()
       ..sort((Member a, Member b) => a.order.compareTo(b.order));
     await _removeMember(oldHost, ParticipantLeaveReason.connectionLost);
-    if (!config.hostMigration) {
-      _log('host $oldHost lost; host migration is disabled');
-      _updateAggregate();
-      return;
-    }
     final successor = candidates.isEmpty ? selfId : candidates.first.id;
     if (successor == selfId) {
       _becomeHost();
@@ -1802,9 +1697,13 @@ final class Room {
     _ensureOpenOrJoining();
     final track = await _media.startVideo(config: config);
     _self.videoEnabled = true;
-    await _publishTrackToAll(track);
-    await _announceMedia();
+    // Notify local UI immediately so the camera preview appears without
+    // waiting for remote SDP renegotiation round-trips.
     _emit(VideoStateChanged(roomId: id, participantId: selfId, enabled: true));
+    await Future.wait(<Future<void>>[
+      _announceMedia(),
+      _publishTrackToAll(track),
+    ]);
   }
 
   /// Stops the camera and stops publishing video.
@@ -1812,15 +1711,17 @@ final class Room {
     if (!_media.videoEnabled) return;
     await _media.stopVideo();
     _self.videoEnabled = false;
-    await _unpublishFromAll('video');
-    await _announceMedia();
     _emit(VideoStateChanged(roomId: id, participantId: selfId, enabled: false));
+    await Future.wait(<Future<void>>[
+      _announceMedia(),
+      _unpublishFromAll('video'),
+    ]);
   }
 
   /// Switches camera (front/rear on mobile, next device on desktop).
   Future<void> switchCamera() async {
     final replaced = await _media.switchCamera();
-    if (replaced != null) await _publishTrackToAll(replaced);
+    if (replaced != null) await _publishTrackToAll(replaced, negotiate: false);
   }
 
   /// Applies new capture and encoder settings to the running camera.
@@ -1830,20 +1731,30 @@ final class Room {
           P2PErrorCode.mediaFailure, 'The camera is not running');
     }
     final track = await _media.replaceVideo(newConfig);
-    await _publishTrackToAll(track);
+    await _publishTrackToAll(track, negotiate: false);
   }
 
-  /// Captures the camera again with the current settings and swaps the new
-  /// track in without renegotiation.
-  ///
-  /// Use it when the platform took the camera away, typically while a
-  /// mobile app was in the background: the old track stays "live" but
-  /// delivers no frames any more.
+  /// Re-captures the camera with the current settings and swaps the track
+  /// in without renegotiation (e.g. after backgrounding or OS preemption).
   Future<void> restartVideo() async {
     _ensureOpenOrJoining();
     if (!_media.videoEnabled) return;
     final track = await _media.replaceVideo(_media.videoConfig);
-    await _publishTrackToAll(track);
+    await _publishTrackToAll(track, negotiate: false);
+  }
+
+  /// Restarts ICE on initiator links after a network interface change.
+  Future<void> reconnect() async {
+    if (_state != RoomState.open) return;
+    _log('reconnecting after a network change');
+    for (final member in _members.values.toList()) {
+      final link = member.link;
+      if (member.id == selfId || link == null) continue;
+      if (link.isInitiator) {
+        unawaited(link.restartIce().catchError(
+            (Object error) => _emitError(error, peerId: member.id)));
+      }
+    }
   }
 
   /// Switches the capture device of the running camera.
@@ -1853,7 +1764,7 @@ final class Room {
   /// Routes microphone capture to [deviceId].
   Future<void> selectAudioInput(String deviceId) async {
     final replaced = await _media.selectAudioInput(deviceId);
-    if (replaced != null) await _publishTrackToAll(replaced);
+    if (replaced != null) await _publishTrackToAll(replaced, negotiate: false);
   }
 
   /// Routes playback to [deviceId] on Android, macOS and Windows.
@@ -1866,34 +1777,41 @@ final class Room {
   /// Lists audio and video devices.
   Future<List<MediaDeviceInfo>> devices() => _media.devices();
 
-  /// Publishes [track] on every link. Only a link that needed a new sender
-  /// renegotiates; swapping the track of an existing sender does not.
-  Future<void> _publishTrackToAll(MediaStreamTrack track) async {
+  Future<void> _publishTrackToAll(MediaStreamTrack track,
+      {bool negotiate = true}) async {
     final stream = _media.stream;
     if (stream == null) return;
+    final tasks = <Future<void>>[];
     for (final member in _members.values.toList()) {
       final link = member.link;
       if (member.id == selfId || link == null) continue;
-      try {
-        final added = await link.setLocalTrack(
-            track, stream, _media.videoConfig.maxBitrateKbps);
-        if (added) await link.requestNegotiation();
-      } catch (error) {
-        _emitError(error, peerId: member.id);
-      }
+      tasks.add(() async {
+        try {
+          await link.setLocalTrack(
+              track, stream, _media.videoConfig.maxBitrateKbps);
+          if (negotiate) await link.requestNegotiation();
+        } catch (error) {
+          _emitError(error, peerId: member.id);
+        }
+      }());
     }
+    if (tasks.isNotEmpty) await Future.wait(tasks);
   }
 
   Future<void> _unpublishFromAll(String kind) async {
+    final tasks = <Future<void>>[];
     for (final member in _members.values.toList()) {
       final link = member.link;
       if (member.id == selfId || link == null) continue;
-      try {
-        if (await link.clearLocalTrack(kind)) await link.requestNegotiation();
-      } catch (error) {
-        _emitError(error, peerId: member.id);
-      }
+      tasks.add(() async {
+        try {
+          if (await link.clearLocalTrack(kind)) await link.requestNegotiation();
+        } catch (error) {
+          _emitError(error, peerId: member.id);
+        }
+      }());
     }
+    if (tasks.isNotEmpty) await Future.wait(tasks);
   }
 
   Future<void> _publishTracksTo(PeerChannel link, {required bool negotiate}) async {
@@ -1915,7 +1833,7 @@ final class Room {
     if (negotiate) await link.requestNegotiation();
   }
 
-  Future<void> _publishScreenTo(PeerChannel link, MediaScreenCapture capture,
+  Future<void> _publishScreenTo(PeerChannel link, MediaCapture capture,
       ScreenCaptureOptions options) async {
     await link.setLocalTrack(capture.video, capture.stream, options.maxBitrateKbps,
         slot: 'screen',
@@ -1930,7 +1848,7 @@ final class Room {
   }
 
   Future<void> _publishScreen(
-      MediaScreenCapture capture, ScreenCaptureOptions options) async {
+      MediaCapture capture, ScreenCaptureOptions options) async {
     _screenPublished = capture;
     _screenOptions = options;
     for (final member in _members.values.toList()) {
@@ -1945,7 +1863,7 @@ final class Room {
     }
   }
 
-  Future<void> _unpublishScreen(MediaScreenCapture capture) async {
+  Future<void> _unpublishScreen(MediaCapture capture) async {
     if (identical(_screenPublished, capture)) {
       _screenPublished = null;
       _screenOptions = null;
@@ -2379,15 +2297,15 @@ final class _RoomServices implements RoomServiceHost, ScreenShareBackend {
 
   @override
   Future<void> publish(ScreenCapture capture, ScreenCaptureOptions options) =>
-      _room._publishScreen(capture as MediaScreenCapture, options);
+      _room._publishScreen(capture as MediaCapture, options);
 
   @override
   Future<void> unpublish(ScreenCapture capture) =>
-      _room._unpublishScreen(capture as MediaScreenCapture);
+      _room._unpublishScreen(capture as MediaCapture);
 
   @override
   void setPaused(ScreenCapture capture, bool paused) {
-    (capture as MediaScreenCapture).video.enabled = !paused;
+    (capture as MediaCapture).video.enabled = !paused;
   }
 }
 
