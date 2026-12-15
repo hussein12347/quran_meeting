@@ -242,6 +242,15 @@ final class NostrSignalingAdapter
       _links.add(link);
       unawaited(link.start());
     }
+    // Wait briefly for at least minConnectedRelays sockets to open so the
+    // immediate ICE restart offer/request goes out on a live socket instead
+    // of queueing into an empty pool.
+    final deadline = _clock().add(const Duration(seconds: 2));
+    while (_links.where((l) => l.ready).length < minConnectedRelays &&
+        !_closed &&
+        _clock().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
   }
 
   @override
@@ -437,7 +446,10 @@ final class _RelayLink {
     _attempt++;
     final cap = _owner.retry.maxAttempts <= 0 ? 0 : _attempt;
     if (cap == 0) return;
-    final delay = _owner.retry.delayFor(min(_attempt, 10), random: _owner._random);
+    final rawDelay = _owner.retry.delayFor(min(_attempt, 10), random: _owner._random);
+    final delay = rawDelay > const Duration(seconds: 3)
+        ? const Duration(seconds: 3)
+        : rawDelay;
     _retryTimer?.cancel();
     _retryTimer = Timer(delay, start);
   }

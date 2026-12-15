@@ -109,10 +109,11 @@ class P2PMeetingService {
         ),
         retry: const RetryPolicy(
           maxAttempts: 12,
-          initialDelay: Duration(seconds: 1),
-          maxDelay: Duration(seconds: 15),
+          initialDelay: Duration(milliseconds: 500),
+          maxDelay: Duration(seconds: 4),
           iceRestartAttempts: 4,
         ),
+        connectTimeout: const Duration(seconds: 10),
         joinTimeout: joinTimeout,
         // The teacher is the host. If the teacher's connection is lost,
         // students rejoin and wait for the teacher instead of promoting one

@@ -23,7 +23,7 @@ enum NetworkChange {
 /// and usually a dead old path. Not available in browsers, where the
 /// stream stays silent.
 class NetworkMonitor {
-  NetworkMonitor({this.interval = const Duration(seconds: 3)});
+  NetworkMonitor({this.interval = const Duration(milliseconds: 1500)});
 
   final Duration interval;
 
