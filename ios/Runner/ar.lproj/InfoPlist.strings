@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "اجتماع القرآن";
+"CFBundleName" = "اجتماع القرآن";
+"NSMicrophoneUsageDescription" = "ليسمعك المشاركون في اجتماعك، وليتابع المصحف تلاوتك.";
+"NSCameraUsageDescription" = "ليراك المشاركون في اجتماعك. لا تعمل الكاميرا إلا حين تشغّلها.";

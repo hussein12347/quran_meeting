@@ -1,0 +1,90 @@
+name: Deploy Natlu to Cloudflare Pages
+
+# The website is published from `quran`, the branch the app is developed on.
+# `Natlu-الحمدلله` is only what visitors of the repository see.
+on:
+  push:
+    branches:
+      - quran
+  workflow_dispatch:
+
+# A newer push replaces a deploy still running, so an older build never lands last.
+concurrency:
+  group: deploy-web
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: "3.44.8" # the same as the iOS workflow
+
+jobs:
+  # Runs beside the deploy and does not hold it back.
+  check:
+    runs-on: ubuntu-latest
+    name: Analyze & Test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos lib test
+      # Tests of the Mushaf need its engine, which only a built app finds by itself.
+      - run: |
+          package=$(jq -r '.packages[] | select(.name == "qvp_flutter").rootUri' .dart_tool/package_config.json)
+          export QVP_LIB="${package#file://}/linux/x64/libqvp_ffi.so"
+          test -f "$QVP_LIB"
+          flutter test
+
+  deploy:
+    runs-on: ubuntu-latest
+    name: Build & Deploy
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Verify Cloudflare Token
+        env:
+          TOKEN: ${{ secrets.SUBHAN_ALLAH || secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::SUBHAN_ALLAH secret is missing or empty! Go to GitHub repo -> Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Build Web App
+        env:
+          SUBHAN_ALLAH: ${{ secrets.SUBHAN_ALLAH }}
+          QURANLAB_KEY: ${{ secrets.QURANLAB_KEY }}
+          QURANLAB_KEY_WEB: ${{ secrets.QURANLAB_KEY_WEB }}
+        run: |
+          chmod +x web/scripts/build.sh
+          bash web/scripts/build.sh
+
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.SUBHAN_ALLAH || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 2aeefaef3564273a570980d9f70af9dc
+        run: |
+          # `main` here is Cloudflare's name for the live site, not a git branch:
+          # whatever is built above goes to natlu.pages.dev.
+          curl -s -X PATCH \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects/natlu" \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d '{"production_branch": "main"}' || true
+
+          npx --yes wrangler pages deploy build/web --project-name=natlu --branch=main --commit-dirty=true

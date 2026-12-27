@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "Quran Meeting";
+"CFBundleName" = "Quran Meeting";
+"NSMicrophoneUsageDescription" = "Lets the people in your meeting hear you, and follows your recitation in the Mushaf.";
+"NSCameraUsageDescription" = "Lets the people in your meeting see you. The camera is on only when you turn it on.";

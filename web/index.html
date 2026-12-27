@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="استمع وتتبع تلاوة القرآن الكريم بالذكاء الاصطناعي على جهازك بدون إنترنت.">
+  <meta name="theme-color" content="#335c86">
+
+  <!-- Mobile / iOS meta & icons -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="اتلو القران">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <!-- Open Graph / Facebook / WhatsApp -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://natlu.pages.dev/">
+  <meta property="og:site_name" content="Natlu — Recite Quran">
+  <meta property="og:title" content="اتلو القران — Recite Quran">
+  <meta property="og:description"
+    content="اتلُ والمصحف يتابعك كلمة بكلمة، وحدك أو مع غيرك. Recite, and the Mushaf follows you word by word, alone or together.">
+  <meta property="og:image" content="https://natlu.pages.dev/meeting-preview.png">
+  <meta property="og:image:secure_url" content="https://natlu.pages.dev/meeting-preview.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="نتلو القرآن معاً — Join us to recite the Quran together">
+
+  <!-- Twitter / X -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="اتلو القران — Recite Quran">
+  <meta name="twitter:description"
+    content="اتلُ والمصحف يتابعك كلمة بكلمة، وحدك أو مع غيرك. Recite, and the Mushaf follows you word by word, alone or together.">
+  <meta name="twitter:image" content="https://natlu.pages.dev/meeting-preview.png">
+  <link rel="image_src" href="https://natlu.pages.dev/meeting-preview.png">
+
+  <!-- Favicons -->
+  <link rel="icon" type="image/png" href="icons/favicon.png?v=quran" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/Icon-192.png?v=quran" />
+  <link rel="icon" type="image/png" sizes="512x512" href="icons/Icon-512.png?v=quran" />
+
+  <title>Recite Quran - اتلو القران</title>
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Preload critical Web bootstrap & font resources -->
+  <link rel="preload" href="flutter_bootstrap.js" as="script">
+  <link rel="preload" href="assets/assets/fonts/Vazirmatn-Variable.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="assets/assets/fonts/Onest-Variable.ttf" as="font" type="font/ttf" crossorigin>
+
+  <style>
+    /* Brand fonts — the same pairing used inside the app. */
+    @font-face {
+      font-family: 'Onest';
+      src: url('assets/assets/fonts/Onest-Variable.ttf') format('truetype');
+      font-weight: 100 900;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: 'Vazirmatn';
+      src: url('assets/assets/fonts/Vazirmatn-Variable.ttf') format('truetype');
+      font-weight: 100 900;
+      font-display: swap;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #f5f4f0;
+      overflow: hidden;
+    }
+
+    /* The first picture of SplashScreen (lib/ui/splash_screen.dart). */
+    #splash {
+      position: fixed;
+      inset: 0;
+      max-width: 480px;
+      margin: 0 auto;
+      background: linear-gradient(#0d2129, #123640, #2c6470);
+      color: #f6f0e3;
+      font: 800 54px/1.18 'Vazirmatn', sans-serif;
+      text-align: center;
+    }
+
+    #splash p {
+      position: absolute;
+      inset: min(50%, 100% - 230px) 0 auto;
+      margin: 0;
+      transform: translateY(-50%);
+    }
+
+    #splash span {
+      color: #8cc3d1;
+    }
+
+    #splash small {
+      position: absolute;
+      inset: auto 0 68px;
+      color: #cfe0e3;
+      font: 400 17px/1.9 'Vazirmatn', sans-serif;
+    }
+
+    #splash i {
+      position: absolute;
+      left: calc(50% - 22px);
+      bottom: 156px;
+      width: 44px;
+      height: 3px;
+      border-radius: 3px;
+      background: linear-gradient(90deg, #f6f0e3 50%, #f6f0e324 0) 0 0 / 200% 100%;
+      animation: splash 1.4s linear infinite;
+    }
+
+    @keyframes splash {
+      from { background-position: 100% 0; }
+      to { background-position: -100% 0; }
+    }
+
+    /* PWA Banner — glassy card matching the in-app surfaces. */
+    .pwa-banner {
+      position: fixed;
+      bottom: 1.25rem;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 92%;
+      max-width: 420px;
+      background: rgba(255, 255, 255, 0.97);
+      border: 1px solid #dce5df;
+      box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.22), 0 2px 8px rgba(15, 23, 42, 0.05);
+      border-radius: 20px;
+      padding: 0.8rem 0.9rem;
+      z-index: 10000;
+      direction: rtl;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      font-family: 'Onest', 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      animation: pwa-rise 0.28s ease-out;
+    }
+
+    @keyframes pwa-rise {
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+
+    .pwa-banner-content {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+    }
+
+    .pwa-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .pwa-text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .pwa-title-ar {
+      font-family: 'Onest', 'Vazirmatn', sans-serif;
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: #1a2b27;
+      line-height: 1.3;
+    }
+
+    .pwa-subtitle {
+      font-size: 0.73rem;
+      font-weight: 500;
+      color: #5e706a;
+      margin-top: 0.15rem;
+      line-height: 1.4;
+    }
+
+    .pwa-subtitle-en {
+      font-size: 0.66rem;
+      font-weight: 500;
+      color: #84958e;
+      direction: ltr;
+      text-align: right;
+      margin-top: 0.1rem;
+    }
+
+    .pwa-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .pwa-btn {
+      background: #335c86;
+      color: #ffffff;
+      border: none;
+      padding: 0.5rem 0.9rem;
+      border-radius: 12px;
+      font-family: 'Onest', 'Vazirmatn', sans-serif;
+      font-weight: 700;
+      font-size: 0.76rem;
+      cursor: pointer;
+      box-shadow: 0 4px 10px -2px rgba(51, 92, 134, 0.35);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .pwa-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 14px -2px rgba(51, 92, 134, 0.42);
+    }
+
+    .pwa-btn:active {
+      transform: scale(0.97);
+    }
+
+    .pwa-close-btn {
+      background: transparent;
+      border: none;
+      color: #84958e;
+      font-size: 1rem;
+      cursor: pointer;
+      padding: 0.3rem;
+      border-radius: 8px;
+      line-height: 1;
+    }
+
+    .pwa-close-btn:hover {
+      background: #ecf2ee;
+      color: #485b55;
+    }
+
+    /* Dark devices (Black theme family) */
+    @media (prefers-color-scheme: dark) {
+      .pwa-banner {
+        background: rgba(24, 34, 31, 0.97);
+        border-color: #26342f;
+        box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.3);
+      }
+
+      .pwa-title-ar {
+        color: #ecf2ee;
+      }
+
+      .pwa-subtitle {
+        color: #84958e;
+      }
+
+      .pwa-subtitle-en {
+        color: #5e706a;
+      }
+
+      .pwa-close-btn {
+        color: #5e706a;
+      }
+
+      .pwa-close-btn:hover {
+        background: #22302b;
+        color: #dde6e1;
+      }
+    }
+  </style>
+
+  <script>
+    // Prevent browser history navigation on horizontal touchpad swipes
+    window.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) e.preventDefault();
+    }, { passive: false });
+
+    // Self-contained Setup Engine (IIFE prevents any global identifier clashes)
+    (function () {
+      const PAGES_DB_NAME = 'MushafPagesDB';
+      const PAGES_STORE_NAME = 'pages';
+
+      // 1. Guard against third-party wakelock_plus web concurrency bug in no_sleep.js
+      if (typeof navigator !== 'undefined' && navigator.wakeLock && navigator.wakeLock.request) {
+        const _origWakeLock = navigator.wakeLock.request.bind(navigator.wakeLock);
+        let _pendingLock = null;
+        navigator.wakeLock.request = function (type) {
+          if (_pendingLock) return _pendingLock;
+          _pendingLock = _origWakeLock(type).catch(function () { return null; }).finally(function () { _pendingLock = null; });
+          return _pendingLock;
+        };
+      }
+
+      // 2. Flutter Web Bootstrapper
+      window.bootFlutterApp = function () {
+        if (window._flutterBootStarted) return;
+        window._flutterBootStarted = true;
+        const s = document.createElement('script');
+        s.src = 'flutter_bootstrap.js';
+        s.async = true;
+        (document.head || document.documentElement).appendChild(s);
+      };
+
+      // 3. IndexedDB Helpers for Decoded Mushaf Vector Pages (Singleton Connection)
+      let _pagesDbPromise = null;
+      function openPagesDB() {
+        if (_pagesDbPromise) return _pagesDbPromise;
+        _pagesDbPromise = new Promise((resolve, reject) => {
+          const req = indexedDB.open(PAGES_DB_NAME, 1);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(PAGES_STORE_NAME)) db.createObjectStore(PAGES_STORE_NAME);
+          };
+          req.onsuccess = (e) => {
+            const db = e.target.result;
+            db.onversionchange = () => { db.close(); _pagesDbPromise = null; };
+            db.onclose = () => { _pagesDbPromise = null; };
+            resolve(db);
+          };
+          req.onerror = (e) => {
+            _pagesDbPromise = null;
+            reject(e.target.error);
+          };
+        });
+        return _pagesDbPromise;
+      }
+
+      window.hasCachedPages = async function () {
+        try {
+          const db = await openPagesDB();
+          return new Promise((resolve) => {
+            const tx = db.transaction(PAGES_STORE_NAME, 'readonly');
+            const req = tx.objectStore(PAGES_STORE_NAME).count();
+            req.onsuccess = () => resolve(req.result >= 605);
+            req.onerror = () => resolve(false);
+          });
+        } catch (_) {
+          return false;
+        }
+      };
+
+      window.getPageFromDB = async function (key) {
+        try {
+          const db = await openPagesDB();
+          return new Promise((resolve) => {
+            const tx = db.transaction(PAGES_STORE_NAME, 'readonly');
+            const req = tx.objectStore(PAGES_STORE_NAME).get(String(key));
+            req.onsuccess = () => {
+              if (!req.result) return resolve(null);
+              if (req.result instanceof Uint8Array) return resolve(req.result);
+              if (req.result instanceof ArrayBuffer) return resolve(new Uint8Array(req.result));
+              return resolve(new Uint8Array(req.result.buffer || req.result));
+            };
+            req.onerror = () => resolve(null);
+          });
+        } catch (_) {
+          return null;
+        }
+      };
+
+      window.saveMushafPageToDB = async function (key, bytes) {
+        try {
+          const db = await openPagesDB();
+          const tx = db.transaction(PAGES_STORE_NAME, 'readwrite');
+          tx.objectStore(PAGES_STORE_NAME).put(bytes, String(key));
+        } catch (_) { }
+      };
+
+      window.saveMushafPagesBatchToDB = async function (batch) {
+        try {
+          const db = await openPagesDB();
+          return new Promise((resolve) => {
+            const tx = db.transaction(PAGES_STORE_NAME, 'readwrite');
+            const store = tx.objectStore(PAGES_STORE_NAME);
+            for (const key of Object.keys(batch)) {
+              store.put(batch[key], String(key));
+            }
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          });
+        } catch (_) {
+          return false;
+        }
+      };
+
+      // 5. High-Performance On-Demand Asset Fetcher (with multi-tier fallback for Firefox/AdBlock/ISP blocks)
+      window.fetchPageAsset = async function (url) {
+        const file = url.includes('/') ? url.split('/').pop() : url;
+        const targets = [url, '/api/qvp?file=' + encodeURIComponent(file)];
+        for (const target of targets) {
+          try {
+            const res = await fetch(target, { mode: 'cors' });
+            const type = res.headers.get('content-type') || '';
+            if (res.ok && !type.includes('text/html')) {
+              return new Uint8Array(await res.arrayBuffer());
+            }
+          } catch (_) { }
+        }
+        console.warn('[QVP Web] Failed to fetch on-demand asset:', url);
+        return null;
+      };
+
+      // Flutter starts at once; its first frame takes over from the splash.
+      // Only then is the site kept for the next start, or its next release
+      // fetched: neither may slow this one down.
+      let started = false;
+      window.bootFlutterApp();
+      window.addEventListener('flutter-first-frame', () => {
+        started = true;
+        sessionStorage.removeItem('start_repaired');
+        document.getElementById('splash')?.remove();
+        navigator.serviceWorker?.register('sw.js')
+          .then((reg) => { if (navigator.onLine) reg.update().catch(() => {}); })
+          .catch((err) => console.warn('[PWA] ServiceWorker error:', err));
+      }, { once: true });
+
+      window.clearAppCacheAndReload = async function () {
+        try {
+          for (const reg of await navigator.serviceWorker.getRegistrations()) await reg.unregister();
+          for (const name of await caches.keys()) await caches.delete(name);
+        } catch (_) { }
+        window.location.reload();
+      };
+
+      // A start that breaks, for instance on a damaged copy of the site, is
+      // tried once more with a new copy instead of staying on the splash.
+      function repairStart(e) {
+        const source = e.filename || e.target?.src || location.origin;
+        if (started || !source.startsWith(location.origin)) return;
+        setTimeout(() => {
+          if (started || !navigator.onLine || sessionStorage.getItem('start_repaired')) return;
+          sessionStorage.setItem('start_repaired', '1');
+          window.clearAppCacheAndReload();
+        }, 3000);
+      }
+      window.addEventListener('unhandledrejection', repairStart);
+      window.addEventListener('error', repairStart, true);
+    })();
+  </script>
+</head>
+
+<body>
+  <div id="splash" lang="ar" dir="rtl">
+    <p>القرآن<br><span>العظيم</span></p>
+    <i></i>
+    <small>وما أسألكم عليه من أجر<br>إن أجري إلا على رب العالمين</small>
+  </div>
+
+  <!-- Chromium / Android PWA Install Banner -->
+  <div id="pwa-install-banner" class="pwa-banner" style="display: none;">
+    <div class="pwa-banner-content">
+      <img src="icons/Icon-192.png" alt="App Icon" class="pwa-icon" />
+      <div class="pwa-text">
+        <div class="pwa-title-ar">أضف التطبيق للشاشة الرئيسية</div>
+        <div class="pwa-subtitle">للاستخدام السريع وبدون إنترنت في أي وقت</div>
+        <div class="pwa-subtitle-en">Add to Home Screen for quick offline access</div>
+      </div>
+      <div class="pwa-actions">
+        <button id="pwa-install-btn" class="pwa-btn">إضافة • Add</button>
+        <button id="pwa-close-btn" class="pwa-close-btn" aria-label="Close">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- iOS Safari PWA Guided Banner -->
+  <div id="pwa-ios-banner" class="pwa-banner" style="display: none;">
+    <div class="pwa-banner-content">
+      <img src="icons/Icon-192.png" alt="App Icon" class="pwa-icon" />
+      <div class="pwa-text">
+        <div class="pwa-title-ar">أضف التطبيق للشاشة الرئيسية</div>
+        <div class="pwa-subtitle">
+          اضغط على زر المشاركة
+          <svg viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.2" stroke-linecap="round"
+            stroke-linejoin="round" style="width: 1.1em; height: 1.1em; vertical-align: -0.2em; display: inline-block;">
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+            <polyline points="16 6 12 2 8 6"></polyline>
+            <line x1="12" y1="2" x2="12" y2="15"></line>
+          </svg>
+          ثم اختر <strong>"إضافة إلى الصفحة الرئيسية"</strong>
+        </div>
+        <div class="pwa-subtitle-en">
+          Tap Share below, then select <strong>"Add to Home Screen"</strong>
+        </div>
+      </div>
+      <div class="pwa-actions">
+        <button id="pwa-ios-close-btn" class="pwa-close-btn" aria-label="Close">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/pwa_install.js" defer></script>
+  <script src="js/qvp.js" defer></script>
+</body>
+
+</html>

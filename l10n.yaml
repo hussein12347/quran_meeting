@@ -1,0 +1,4 @@
+# Texts: lib/l10n/app_<language>.arb. Flutter needs this file to build them.
+# A text with several placeholders needs its "@" line in app_en.arb: that sets
+# their order. Without it they are sorted by name.
+output-dir: lib/l10n/generated

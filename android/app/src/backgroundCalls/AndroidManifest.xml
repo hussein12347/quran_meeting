@@ -1,0 +1,13 @@
+<!-- Added to the app when backgroundCalls=true in android/gradle.properties.
+     Google Play accepts it only with a declaration: see android/BACKGROUND_CALLS.md. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+
+    <application>
+        <service
+            android:name="com.recitequran.app.MaglisCallService"
+            android:foregroundServiceType="microphone"
+            android:exported="false" />
+    </application>
+</manifest>

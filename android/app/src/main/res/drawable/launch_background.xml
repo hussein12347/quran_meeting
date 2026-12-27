@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The first picture of SplashScreen (lib/ui/splash_screen.dart), before Flutter runs. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <gradient
+                android:angle="270"
+                android:startColor="#0A1E52"
+                android:centerColor="@color/splash_background"
+                android:endColor="#1E68E8" />
+        </shape>
+    </item>
+    <item android:bottom="@dimen/splash_logo_lift">
+        <bitmap
+            android:gravity="center"
+            android:src="@drawable/splash_logo" />
+    </item>
+    <item android:bottom="60dp">
+        <bitmap
+            android:gravity="bottom|center_horizontal"
+            android:src="@drawable/splash_name" />
+    </item>
+</layer-list>

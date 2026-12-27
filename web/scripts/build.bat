@@ -1,0 +1,43 @@
+@echo off
+setlocal
+cd /d "%~dp0\..\.."
+
+echo === [1/4] Preparing Asset Placeholders for Web ===
+if not exist assets\model mkdir assets\model
+if not exist assets\model\zipformer_p_arabic_v3.int8.onnx type nul > assets\model\zipformer_p_arabic_v3.int8.onnx
+
+echo === [2/4] Building Flutter Web App ===
+call flutter pub get
+set "KEY_ARG="
+if not "%QURANLAB_KEY%"=="" (
+    set "KEY_ARG=--dart-define=QURANLAB_KEY=%QURANLAB_KEY%"
+) else if exist quranlab.json (
+    set "KEY_ARG=--dart-define-from-file=quranlab.json"
+)
+call flutter build web --release --base-href "/" --pwa-strategy=none --no-web-resources-cdn --dart-define=RECITATION_MODEL_URL="/download-model?model=zipformer_p_arabic_v3.int8.onnx" %KEY_ARG%
+
+echo === [3/4] Packaging the Release ===
+echo // Neutralized to protect custom sw.js > build\web\flutter_service_worker.js
+
+node web\scripts\package_release.js || exit /b 1
+
+rem The page script must be the one of the installed qvp_flutter, like its wasm.
+copy /Y build\web\assets\packages\qvp_flutter\assets\js\qvp.js build\web\js\qvp.js >nul
+
+echo === [4/4] Setting Up Cloudflare Pages Artifacts ===
+if exist web\cloudflare\_headers copy /Y web\cloudflare\_headers build\web\_headers >nul
+if exist web\cloudflare\_redirects copy /Y web\cloudflare\_redirects build\web\_redirects >nul
+if not exist functions mkdir functions
+if not exist build\web\functions mkdir build\web\functions
+if exist web\cloudflare\functions xcopy /E /I /Y web\cloudflare\functions functions >nul
+if exist web\cloudflare\functions xcopy /E /I /Y web\cloudflare\functions build\web\functions >nul
+if exist web\.well-known xcopy /E /I /Y web\.well-known build\web\.well-known >nul
+if exist web\cloudflare\wrangler.toml copy /Y web\cloudflare\wrangler.toml build\web\wrangler.toml >nul
+if exist web\wasm\sherpa-onnx-wasm-main-asr.wasm copy /Y web\wasm\sherpa-onnx-wasm-main-asr.wasm build\web\sherpa-onnx-wasm-main-asr.wasm >nul
+if exist build\web\assets\packages\sherpa_onnx_web rmdir /s /q build\web\assets\packages\sherpa_onnx_web
+if exist build\web\assets\assets\model rmdir /s /q build\web\assets\assets\model
+if exist build\web\assets\assets\pages.tar.xz del /f /q build\web\assets\assets\pages.tar.xz
+if exist build\web\scripts rmdir /s /q build\web\scripts
+if exist build\web\cloudflare rmdir /s /q build\web\cloudflare
+
+echo === Build Complete! Output directory: build\web ===

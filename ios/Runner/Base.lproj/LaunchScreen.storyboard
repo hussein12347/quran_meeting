@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="12121" systemVersion="16G29" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" launchScreen="YES" colorMatched="YES" initialViewController="01J-lp-oVM">
+    <dependencies>
+        <deployment identifier="iOS"/>
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="12089"/>
+    </dependencies>
+    <scenes>
+        <!--View Controller-->
+        <scene sceneID="EHf-IW-A2E">
+            <objects>
+                <viewController id="01J-lp-oVM" sceneMemberID="viewController">
+                    <layoutGuides>
+                        <viewControllerLayoutGuide type="top" id="Ydg-fD-yQy"/>
+                        <viewControllerLayoutGuide type="bottom" id="xbc-2k-c8Z"/>
+                    </layoutGuides>
+                    <view key="view" contentMode="scaleToFill" id="Ze5-6b-2t3">
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <subviews>
+                            <imageView userInteractionEnabled="NO" contentMode="scaleToFill" image="SplashSky" translatesAutoresizingMaskIntoConstraints="NO" id="Sky-im-g01"/>
+                            <imageView opaque="NO" userInteractionEnabled="NO" contentMode="center" image="SplashLogo" translatesAutoresizingMaskIntoConstraints="NO" id="Ttl-im-g02"/>
+                            <imageView opaque="NO" userInteractionEnabled="NO" contentMode="center" image="SplashName" translatesAutoresizingMaskIntoConstraints="NO" id="Aya-im-g03"/>
+                        </subviews>
+                        <color key="backgroundColor" red="0.066666666666666666" green="0.24313725490196078" blue="0.61960784313725492" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                        <constraints>
+                            <constraint firstItem="Sky-im-g01" firstAttribute="top" secondItem="Ze5-6b-2t3" secondAttribute="top" id="Sky-tp-c01"/>
+                            <constraint firstItem="Sky-im-g01" firstAttribute="leading" secondItem="Ze5-6b-2t3" secondAttribute="leading" id="Sky-ld-c02"/>
+                            <constraint firstAttribute="trailing" secondItem="Sky-im-g01" secondAttribute="trailing" id="Sky-tr-c03"/>
+                            <constraint firstAttribute="bottom" secondItem="Sky-im-g01" secondAttribute="bottom" id="Sky-bt-c04"/>
+                            <constraint firstItem="Ttl-im-g02" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="Ttl-cx-c05"/>
+                            <constraint firstItem="Ttl-im-g02" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" priority="750" id="Ttl-cy-c06"/>
+                            <constraint firstAttribute="bottom" relation="greaterThanOrEqual" secondItem="Ttl-im-g02" secondAttribute="bottom" constant="86" id="Ttl-bt-c09"/>
+                            <constraint firstItem="Aya-im-g03" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="Aya-cx-c07"/>
+                            <constraint firstAttribute="bottom" secondItem="Aya-im-g03" secondAttribute="bottom" constant="60" id="Aya-bt-c08"/>
+                        </constraints>
+                    </view>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="iYj-Kq-Ea1" userLabel="First Responder" sceneMemberID="firstResponder"/>
+            </objects>
+            <point key="canvasLocation" x="53" y="375"/>
+        </scene>
+    </scenes>
+    <resources>
+        <image name="SplashName" width="200" height="80"/>
+        <image name="SplashSky" width="4" height="1024"/>
+        <image name="SplashLogo" width="288" height="288"/>
+    </resources>
+</document>

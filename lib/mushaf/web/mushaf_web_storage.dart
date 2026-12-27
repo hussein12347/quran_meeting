@@ -1,0 +1,8 @@
+import 'dart:typed_data';
+
+/// Stub implementation for non-web platforms (Windows, Android, iOS, macOS, Linux).
+Future<Uint8List?> getPageFromIndexedDb(String key) async => null;
+Future<void> savePageToIndexedDb(String key, Uint8List bytes) async {}
+Future<Uint8List?> fetchPageFromCdn(String filename) async => null;
+void initModelDownloadTracker() {}
+void onPageClosed(void Function() action) {}
