@@ -13,17 +13,12 @@ class SplashScreen extends StatelessWidget {
 
   const SplashScreen({super.key, this.error});
 
-  static const List<Color> _sky = [
-    Color(0xFF0A1E52),
-    Color(0xFF113E9E),
-    Color(0xFF1E68E8),
-  ];
+  static const Color _bg = MeetingLogoTile.background;
 
   /// Android shows no launch art outside a circle of 192.
   static const Widget logo = MeetingLogoIcon(
-    size: 136,
+    size: 164,
     color: Colors.white,
-    lensColor: MeetingLogoTile.lens,
   );
 
   static const Widget name = SizedBox(
@@ -56,7 +51,7 @@ class SplashScreen extends StatelessWidget {
               fontWeight: FontWeight.w500,
               fontSize: 16,
               height: 1.6,
-              color: Color(0xFFBFD6FF),
+              color: Color(0xFFD1D5DB),
             ),
           ),
         ],
@@ -69,14 +64,8 @@ class SplashScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    child: DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: _sky,
-        ),
-      ),
+    child: ColoredBox(
+      color: _bg,
       child: Stack(
         alignment: Alignment.bottomCenter,
         children: [

@@ -17,7 +17,7 @@ import 'zoom_prejoin_sheets.dart';
 /// Minimal Zoom Meeting home screen for Quran Meeting:
 /// - Clean flat header (brand + title + profile avatar)
 /// - 4 Zoom quick actions (New meeting, Join, Schedule, Mushaf)
-/// - Slim Personal Meeting ID row, Upcoming & Recent meetings
+/// - Slim Personal Meeting ID card, Upcoming & Recent meetings
 /// - 3-tab bottom bar (Meetings, History, Settings)
 class ZoomHomeScreen extends StatefulWidget {
   final VoidCallback onOpenMushaf;
@@ -314,7 +314,6 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
                     title: _tab == 1 ? l10n.homeHistory : null,
                     onProfile: _editDisplayName,
                   ),
-                  Divider(height: 1, thickness: 0.7, color: c.divider),
                   Expanded(
                     child: _tab == 0
                         ? _meetingsTab(context, c)
@@ -369,16 +368,16 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
                 child: Align(
                   alignment: Alignment.topCenter,
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(36, 40, 32, 32),
+                    padding: const EdgeInsets.fromLTRB(36, 32, 32, 32),
                     child: _buildZoomQuickActions(context, c),
                   ),
                 ),
               ),
-              VerticalDivider(width: 1, thickness: 0.7, color: c.divider),
+              VerticalDivider(width: 1, thickness: 0.7, color: c.hairline),
               Expanded(
                 flex: 10,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(28, 18, 36, 32),
+                  padding: const EdgeInsets.fromLTRB(28, 16, 36, 32),
                   children: listBlock,
                 ),
               ),
@@ -393,10 +392,9 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
           padding: const EdgeInsets.only(bottom: 24),
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(side, 22, side, 20),
+              padding: EdgeInsets.fromLTRB(side, 12, side, 14),
               child: _buildZoomQuickActions(context, c),
             ),
-            Container(height: 8, color: c.card.withValues(alpha: 0.75)),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: side),
               child: Column(
@@ -421,7 +419,7 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
           icon: const Icon(
             Icons.videocam_rounded,
             color: Colors.white,
-            size: 31,
+            size: 28,
           ),
           onTap: _onTapNewMeeting,
         ),
@@ -429,8 +427,8 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
           label: l10n.meetingJoin,
           color: ZoomPalette.blue,
           icon: Container(
-            width: 28,
-            height: 28,
+            width: 27,
+            height: 27,
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(8),
@@ -438,18 +436,18 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
             child: const Icon(
               Icons.add_rounded,
               color: ZoomPalette.blue,
-              size: 22,
+              size: 21,
             ),
           ),
           onTap: () => _openJoin(),
         ),
         _ZoomActionTile(
           label: l10n.homeSchedule,
-          color: ZoomPalette.blue,
+          color: const Color(0xFF2B7CE9),
           icon: const Icon(
             Icons.calendar_today_rounded,
             color: Colors.white,
-            size: 25,
+            size: 23,
           ),
           onTap: _onTapSchedule,
         ),
@@ -459,7 +457,7 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
           icon: const Icon(
             Icons.menu_book_rounded,
             color: Colors.white,
-            size: 27,
+            size: 25,
           ),
           onTap: widget.onOpenMushaf,
         ),
@@ -471,64 +469,91 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
     final l10n = context.l10n;
     final code = MeetingStore.instance.personalMeetingId;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.homePersonalId,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: UiType.body(c.sub, size: 12, height: 1.25),
-                ),
-                const SizedBox(height: 2),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    meetingCodeText(l10n, code),
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Container(
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 8, 10),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: c.hairline),
+          boxShadow: c.isDark
+              ? null
+              : [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.03),
+                    blurRadius: 10,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    l10n.homePersonalId,
                     maxLines: 1,
-                    textDirection: TextDirection.ltr,
-                    style: UiType.number(
-                      c.text,
-                      size: 19,
-                      letterSpacing: 0.9,
+                    overflow: TextOverflow.ellipsis,
+                    style: UiType.body(c.sub, size: 12, height: 1.25),
+                  ),
+                  const SizedBox(height: 2),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        meetingCodeText(l10n, code),
+                        maxLines: 1,
+                        textDirection: TextDirection.ltr,
+                        style: UiType.number(
+                          c.text,
+                          size: 19,
+                          letterSpacing: 0.9,
+                        ),
+                      ),
                     ),
                   ),
+                ],
+              ),
+            ),
+            _CircleActionButton(
+              icon: Icons.copy_rounded,
+              tooltip: l10n.homeCopyLink,
+              onTap: () => _copyLink(code),
+            ),
+            _CircleActionButton(
+              icon: Icons.share_rounded,
+              tooltip: l10n.homeSendInvite,
+              onTap: () => shareZoomInvite(
+                code: code,
+                title: _personalTitle(context),
+              ),
+            ),
+            const SizedBox(width: 4),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 100),
+              child: ZoomSolidButton(
+                backgroundColor: ZoomPalette.blue,
+                foregroundColor: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                minHeight: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                onPressed: _startPersonal,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    l10n.homeStart,
+                    maxLines: 1,
+                    style: UiType.button(Colors.white, size: 13.5),
+                  ),
                 ),
-              ],
+              ),
             ),
-          ),
-          IconButton(
-            tooltip: l10n.homeCopyLink,
-            onPressed: () => _copyLink(code),
-            icon: Icon(Icons.copy_rounded, size: 18, color: c.accent),
-          ),
-          IconButton(
-            tooltip: l10n.homeSendInvite,
-            onPressed: () => shareZoomInvite(
-              code: code,
-              title: _personalTitle(context),
-            ),
-            icon: Icon(Icons.share_rounded, size: 18, color: c.accent),
-          ),
-          const SizedBox(width: 4),
-          ZoomSolidButton(
-            backgroundColor: ZoomPalette.blue,
-            foregroundColor: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            minHeight: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            onPressed: _startPersonal,
-            child: Text(
-              l10n.homeStart,
-              maxLines: 1,
-              style: UiType.button(Colors.white, size: 13.5),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -544,7 +569,6 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
       return const [];
     }
     return [
-      Divider(height: 1, thickness: 0.7, color: c.divider),
       _SectionHeader(
         title: l10n.homeUpcoming,
         action: l10n.homeSchedule,
@@ -552,45 +576,55 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
       ),
       if (items.isEmpty)
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: c.card,
-                  borderRadius: BorderRadius.circular(12),
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: c.hairline),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: c.accent.withValues(alpha: c.isDark ? 0.16 : 0.09),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.event_available_rounded,
+                    size: 21,
+                    color: c.accent,
+                  ),
                 ),
-                child: Icon(
-                  Icons.event_available_rounded,
-                  size: 22,
-                  color: c.sub,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.homeNoSchedule,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: UiType.display(c.text, size: 14.5),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        l10n.homeNoScheduleBody,
+                        style: UiType.body(c.sub, size: 13, height: 1.35),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.homeNoSchedule,
-                      style: UiType.display(c.text, size: 14.5),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      l10n.homeNoScheduleBody,
-                      style: UiType.body(c.sub, size: 13, height: 1.35),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         )
       else
         for (final (i, (item, next)) in items.indexed) ...[
-          if (i > 0) Divider(height: 1, indent: 58, color: c.divider),
+          if (i == 0) const SizedBox(height: 2),
           _MeetingListRow(
             leading: _DateBadge(next),
             title: item.title,
@@ -617,8 +651,6 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
     final items = MeetingStore.instance.history.take(4).toList();
     if (items.isEmpty) return const [];
     return [
-      const SizedBox(height: 6),
-      Divider(height: 1, thickness: 0.7, color: c.divider),
       _SectionHeader(title: context.l10n.homeRecent),
       ..._buildHistoryRows(context, c, items),
     ];
@@ -632,12 +664,11 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
     final l10n = context.l10n;
     final material = MaterialLocalizations.of(context);
     return [
-      for (final (i, item) in items.indexed) ...[
-        if (i > 0) Divider(height: 1, indent: 58, color: c.divider),
+      for (final item in items)
         _MeetingListRow(
           leading: Container(
-            width: 44,
-            height: 44,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
               color: (item.isHost ? ZoomPalette.orange : ZoomPalette.blue)
                   .withValues(alpha: c.isDark ? 0.18 : 0.10),
@@ -645,7 +676,7 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
             ),
             child: Icon(
               item.isHost ? Icons.videocam_rounded : Icons.login_rounded,
-              size: 21,
+              size: 20,
               color: item.isHost ? ZoomPalette.orange : ZoomPalette.blue,
             ),
           ),
@@ -659,10 +690,8 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
               ? _startAgain(item)
               : _openJoin(initialCode: item.code),
           menu: {l10n.homeCopyLink: () => _copyLink(item.code)},
-          onDelete: () =>
-              unawaited(MeetingStore.instance.deleteHistory(item.code)),
+          onDelete: () => unawaited(MeetingStore.instance.deleteHistory(item.code)),
         ),
-      ],
     ];
   }
 
@@ -681,17 +710,15 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
                 height: 60,
                 decoration: BoxDecoration(
                   color: c.card,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: c.hairline),
                 ),
-                child: Icon(
-                  Icons.history_rounded,
-                  size: 28,
-                  color: c.sub,
-                ),
+                child: Icon(Icons.history_rounded, size: 28, color: c.sub),
               ),
               const SizedBox(height: 14),
               Text(
                 l10n.homeNoHistory,
+                textAlign: TextAlign.center,
                 style: UiType.display(c.text, size: 16),
               ),
               const SizedBox(height: 4),
@@ -723,7 +750,7 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [
                 if (allItems.length >= 5) ...[
                   TextField(
@@ -738,6 +765,10 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
                           ? null
                           : IconButton(
                               tooltip: l10n.clear,
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
                               icon: Icon(Icons.close_rounded, color: c.sub),
                               onPressed: _historyQuery.clear,
                             ),
@@ -748,8 +779,16 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
                         vertical: 10,
                       ),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(UiRadius.lg),
-                        borderSide: BorderSide.none,
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: c.hairline),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: c.hairline),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: c.accent, width: 1.4),
                       ),
                     ),
                   ),
@@ -760,24 +799,47 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
                     Expanded(
                       child: Text(
                         l10n.digits(items.length),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: UiType.body(c.sub, size: 12.5, height: 1.2),
                       ),
                     ),
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        foregroundColor: ZoomPalette.endRed,
-                        minimumSize: const Size(0, 40),
-                      ),
-                      onPressed: _confirmClearHistory,
-                      icon: const Icon(Icons.delete_sweep_rounded, size: 18),
-                      label: Text(
-                        l10n.homeClearHistory,
-                        style: UiType.display(ZoomPalette.endRed, size: 13),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 170),
+                      child: TextButton(
+                        style: TextButton.styleFrom(
+                          foregroundColor: ZoomPalette.endRed,
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                        ),
+                        onPressed: _confirmClearHistory,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.delete_sweep_rounded,
+                                size: 18,
+                                color: ZoomPalette.endRed,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                l10n.homeClearHistory,
+                                maxLines: 1,
+                                style: UiType.display(
+                                  ZoomPalette.endRed,
+                                  size: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ],
                 ),
-                Divider(height: 1, thickness: 0.7, color: c.divider),
+                const SizedBox(height: 4),
                 ..._buildHistoryRows(context, c, items),
               ],
             ),
@@ -835,12 +897,12 @@ class _ZoomHeader extends StatelessWidget {
     final l10n = context.l10n;
     final name = MeetingStore.instance.displayName;
     return SizedBox(
-      height: 58,
+      height: 56,
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 8, 0),
         child: Row(
           children: [
-            const MeetingLogoTile(size: 32),
+            const MeetingLogoTile(size: 30),
             const SizedBox(width: 11),
             Expanded(
               child: Text(
@@ -853,16 +915,31 @@ class _ZoomHeader extends StatelessWidget {
             IconButton(
               tooltip: l10n.homeYourName,
               onPressed: onProfile,
-              icon: CircleAvatar(
-                radius: 15.5,
-                backgroundColor: name.isEmpty
-                    ? c.card
-                    : ZoomPalette.avatarColorFor(name),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              padding: EdgeInsets.zero,
+              icon: Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: name.isEmpty
+                      ? (c.isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : c.card)
+                      : ZoomPalette.avatarColorFor(name),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: name.isEmpty
+                        ? c.hairline
+                        : ZoomPalette.avatarColorFor(name),
+                  ),
+                ),
                 child: name.isEmpty
-                    ? Icon(Icons.person_rounded, size: 18, color: c.sub)
+                    ? Icon(Icons.person_rounded, size: 20, color: c.sub)
                     : Text(
                         ZoomPalette.initialsOf(name),
-                        style: UiType.display(Colors.white, size: 12),
+                        textScaler: TextScaler.noScaling,
+                        style: UiType.display(Colors.white, size: 13),
                       ),
               ),
             ),
@@ -893,13 +970,17 @@ class _ZoomBottomNav extends StatelessWidget {
     final c = colors;
     final items = [
       (Icons.videocam_outlined, Icons.videocam_rounded, l10n.homeMeetings),
-      (Icons.access_time_rounded, Icons.access_time_filled_rounded, l10n.homeHistory),
+      (
+        Icons.access_time_rounded,
+        Icons.access_time_filled_rounded,
+        l10n.homeHistory,
+      ),
       (Icons.settings_outlined, Icons.settings_rounded, l10n.dockSettings),
     ];
     return DecoratedBox(
       decoration: BoxDecoration(
         color: c.surface,
-        border: Border(top: BorderSide(color: c.divider, width: 0.7)),
+        border: Border(top: BorderSide(color: c.hairline, width: 1)),
       ),
       child: SafeArea(
         top: false,
@@ -909,30 +990,54 @@ class _ZoomBottomNav extends StatelessWidget {
             children: [
               for (final (i, (icon, activeIcon, label)) in items.indexed)
                 Expanded(
-                  child: InkWell(
-                    onTap: () => onTap(i),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          selectedIndex == i ? activeIcon : icon,
-                          size: 24,
-                          color: selectedIndex == i ? c.accent : c.sub,
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: UiType.display(
-                            selectedIndex == i ? c.accent : c.sub,
-                            size: 11,
-                            weight: selectedIndex == i
-                                ? FontWeight.w600
-                                : FontWeight.w500,
+                  child: Semantics(
+                    button: true,
+                    selected: selectedIndex == i,
+                    child: InkWell(
+                      onTap: () => onTap(i),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          AnimatedContainer(
+                            duration: UiMotion.fast,
+                            width: 42,
+                            height: 24,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: selectedIndex == i
+                                  ? c.accent.withValues(alpha: 0.13)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Icon(
+                              selectedIndex == i ? activeIcon : icon,
+                              size: 20,
+                              color: selectedIndex == i ? c.accent : c.sub,
+                            ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 2),
+                          SizedBox(
+                            height: 14,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                label,
+                                maxLines: 1,
+                                textScaler: MediaQuery.textScalerOf(
+                                  context,
+                                ).clamp(maxScaleFactor: 1.2),
+                                style: UiType.display(
+                                  selectedIndex == i ? c.accent : c.sub,
+                                  size: 11,
+                                  weight: selectedIndex == i
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -966,10 +1071,10 @@ class _OngoingBar extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 60),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
                 children: [
-                  const Icon(Icons.videocam_rounded, color: _ink, size: 24),
+                  const Icon(Icons.videocam_rounded, color: _ink, size: 23),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -980,31 +1085,30 @@ class _OngoingBar extends StatelessWidget {
                           l10n.dockBackToMeeting,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: UiType.display(_ink, size: 16),
+                          style: UiType.display(_ink, size: 15.5),
                         ),
                         if (maglis.meetingTitle.isNotEmpty)
                           Text(
                             maglis.meetingTitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: UiType.body(_ink, size: 13, height: 1.3),
+                            style: UiType.body(_ink, size: 12.5, height: 1.3),
                           ),
                       ],
                     ),
                   ),
                   const SizedBox(width: 8),
-                  const Icon(Icons.people_alt_rounded, color: _ink, size: 18),
+                  const Icon(Icons.people_alt_rounded, color: _ink, size: 17),
                   const SizedBox(width: 4),
                   Text(
                     l10n.digits(maglis.participantCount),
+                    textScaler: MediaQuery.textScalerOf(
+                      context,
+                    ).clamp(maxScaleFactor: 1.2),
                     style: UiType.display(_ink, size: 14),
                   ),
-                  const SizedBox(width: 6),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    color: _ink,
-                    size: 24,
-                  ),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.chevron_right_rounded, color: _ink, size: 23),
                 ],
               ),
             ),
@@ -1027,29 +1131,99 @@ class _FirstMeeting extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = ZoomSurfaceColors.of(context);
     final l10n = context.l10n;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Divider(height: 1, thickness: 0.7, color: c.divider),
-        const SizedBox(height: 28),
-        Text(
-          l10n.homeLinkTitle,
-          textAlign: TextAlign.center,
-          style: UiType.title(c.text, size: 18),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: c.hairline),
+          boxShadow: c.isDark
+              ? null
+              : [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.03),
+                    blurRadius: 10,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
         ),
-        const SizedBox(height: 6),
-        Text(
-          l10n.homeLinkBody,
-          textAlign: TextAlign.center,
-          style: UiType.body(c.sub, size: 14.5, height: 1.45),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: ZoomPalette.blue.withValues(
+                      alpha: c.isDark ? 0.18 : 0.11,
+                    ),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: const Icon(
+                    Icons.videocam_rounded,
+                    color: ZoomPalette.blue,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.homeLinkTitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: UiType.title(c.text, size: 16.5),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        l10n.homeLinkBody,
+                        style: UiType.body(c.sub, size: 13.5, height: 1.4),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: ZoomSolidButton(
+                backgroundColor: ZoomPalette.blue,
+                foregroundColor: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                minHeight: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                onPressed: onStart,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.videocam_rounded,
+                        color: Colors.white,
+                        size: 19,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        l10n.prejoinStart,
+                        maxLines: 1,
+                        style: UiType.button(Colors.white, size: 14.5),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 20),
-        AppButton(
-          label: l10n.prejoinStart,
-          icon: Icons.videocam_rounded,
-          onPressed: onStart,
-        ),
-      ],
+      ),
     );
   }
 }
@@ -1072,43 +1246,97 @@ class _ZoomActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = ZoomSurfaceColors.of(context);
+    final darker = Color.lerp(color, Colors.black, 0.16) ?? color;
     return Expanded(
       child: Semantics(
         button: true,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
             child: Column(
               children: [
                 Container(
-                  width: 60,
-                  height: 60,
+                  width: 58,
+                  height: 58,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: color,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [color, darker],
+                    ),
                     borderRadius: BorderRadius.circular(18),
+                    boxShadow: [
+                      BoxShadow(
+                        color: color.withValues(alpha: c.isDark ? 0.30 : 0.24),
+                        blurRadius: 12,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
                   ),
                   child: icon,
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: UiType.display(
-                    c.text,
-                    size: 12,
-                    weight: FontWeight.w500,
-                    height: 1.2,
+                SizedBox(
+                  height: 18,
+                  width: double.infinity,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      textAlign: TextAlign.center,
+                      textScaler: MediaQuery.textScalerOf(
+                        context,
+                      ).clamp(maxScaleFactor: 1.2),
+                      style: UiType.display(
+                        c.text,
+                        size: 12,
+                        weight: FontWeight.w600,
+                        height: 1.2,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _CircleActionButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  const _CircleActionButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = ZoomSurfaceColors.of(context);
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onTap,
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      padding: EdgeInsets.zero,
+      icon: Container(
+        width: 38,
+        height: 38,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: c.accent.withValues(alpha: c.isDark ? 0.16 : 0.09),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, size: 19, color: c.accent),
       ),
     );
   }
@@ -1125,27 +1353,43 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = ZoomSurfaceColors.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: 14, bottom: 4),
+      padding: const EdgeInsets.only(top: 4, bottom: 4),
       child: Row(
         children: [
           Expanded(
             child: Text(
               title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: UiType.display(c.sub, size: 13, weight: FontWeight.w600),
             ),
           ),
           if (action case final action?)
-            TextButton.icon(
-              style: TextButton.styleFrom(
-                foregroundColor: c.accent,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                minimumSize: const Size(0, 32),
-              ),
-              onPressed: onAction,
-              icon: Icon(Icons.add_rounded, size: 17, color: c.accent),
-              label: Text(
-                action,
-                style: UiType.display(c.accent, size: 13),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 150),
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: c.accent,
+                  minimumSize: const Size(48, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                ),
+                onPressed: onAction,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.add_rounded, size: 17, color: c.accent),
+                      const SizedBox(width: 4),
+                      Text(
+                        action,
+                        maxLines: 1,
+                        style: UiType.display(c.accent, size: 13),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
         ],
@@ -1165,19 +1409,19 @@ class _DateBadge extends StatelessWidget {
     final day = this.day;
     if (day == null) {
       return Container(
-        width: 44,
-        height: 44,
+        width: 40,
+        height: 40,
         decoration: BoxDecoration(
-          color: c.card,
+          color: c.bg,
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Icon(Icons.event_busy_rounded, color: c.sub, size: 20),
+        child: Icon(Icons.event_busy_rounded, color: c.sub, size: 19),
       );
     }
     final isToday = DateUtils.isSameDay(day, DateTime.now());
     return Container(
-      width: 44,
-      height: 44,
+      width: 40,
+      height: 40,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: isToday
@@ -1190,7 +1434,7 @@ class _DateBadge extends StatelessWidget {
         textScaler: TextScaler.noScaling,
         style: UiType.number(
           isToday ? Colors.white : c.accent,
-          size: 18,
+          size: 17,
           letterSpacing: 0,
         ),
       ),
@@ -1223,90 +1467,112 @@ class _MeetingListRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = ZoomSurfaceColors.of(context);
     final l10n = context.l10n;
-    return Row(
-      children: [
-        Expanded(
-          // The whole row does what its button says, and is read out as one.
-          child: MergeSemantics(
-            child: InkWell(
-              onTap: onPressed,
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 11),
-                child: Row(
-                  children: [
-                    leading,
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: UiType.rowTitle(c.text),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: c.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: c.hairline),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Row(
+          children: [
+            Expanded(
+              // The whole row does what its button says, and is read out as one.
+              child: MergeSemantics(
+                child: InkWell(
+                  onTap: onPressed,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 6, 8),
+                    child: Row(
+                      children: [
+                        leading,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: UiType.rowTitle(c.text),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                subtitle,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: UiType.body(
+                                  c.sub,
+                                  size: 12.5,
+                                  height: 1.3,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: UiType.body(c.sub, size: 12.5, height: 1.3),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 96),
-                      child: Semantics(
-                        button: true,
-                        child: ZoomSolidButton(
-                          backgroundColor: isPrimary ? ZoomPalette.blue : c.card,
-                          foregroundColor: isPrimary ? Colors.white : c.accent,
-                          borderRadius: BorderRadius.circular(9),
-                          minHeight: 36,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          onPressed: onPressed,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              buttonLabel,
-                              maxLines: 1,
-                              style: UiType.button(
-                                isPrimary ? Colors.white : c.accent,
-                                size: 13,
+                        ),
+                        const SizedBox(width: 6),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 92),
+                          child: Semantics(
+                            button: true,
+                            child: ZoomSolidButton(
+                              backgroundColor: isPrimary ? c.accent : c.bg,
+                              foregroundColor: isPrimary
+                                  ? Colors.white
+                                  : c.accent,
+                              borderRadius: BorderRadius.circular(999),
+                              minHeight: 48,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              onPressed: onPressed,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  buttonLabel,
+                                  maxLines: 1,
+                                  style: UiType.button(
+                                    isPrimary ? Colors.white : c.accent,
+                                    size: 12.5,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
-        PopupMenuButton<VoidCallback>(
-          tooltip: l10n.homeMore,
-          padding: EdgeInsets.zero,
-          icon: Icon(Icons.more_vert_rounded, color: c.sub, size: 19),
-          onSelected: (action) => action(),
-          itemBuilder: (_) => [
-            for (final MapEntry(:key, :value) in menu.entries)
-              PopupMenuItem(value: value, child: Text(key)),
-            PopupMenuItem(
-              value: onDelete,
-              child: Text(
-                l10n.homeDelete,
-                style: const TextStyle(color: ZoomPalette.endRed),
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 4),
+              child: PopupMenuButton<VoidCallback>(
+                tooltip: l10n.homeMore,
+                padding: EdgeInsets.zero,
+                iconSize: 19,
+                icon: Icon(Icons.more_vert_rounded, color: c.sub),
+                onSelected: (action) => action(),
+                itemBuilder: (_) => [
+                  for (final MapEntry(:key, :value) in menu.entries)
+                    PopupMenuItem(value: value, child: Text(key)),
+                  PopupMenuItem(
+                    value: onDelete,
+                    child: Text(
+                      l10n.homeDelete,
+                      style: const TextStyle(color: ZoomPalette.endRed),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
         ),
-      ],
+      ),
     );
   }
 }

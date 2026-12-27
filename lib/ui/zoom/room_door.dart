@@ -39,9 +39,11 @@ class JoinRequestBar extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 440),
                 child: Material(
-                  color: ZoomPalette.sheetBg,
+                  color: ZoomPalette.barBg,
                   elevation: 10,
-                  borderRadius: BorderRadius.circular(14),
+                  shadowColor: Colors.black.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(18),
+                  clipBehavior: Clip.antiAlias,
                   child: Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 8, 8),
                     child: Row(
@@ -88,7 +90,7 @@ class JoinRequestBar extends StatelessWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: UiType.body(
-                                Colors.white,
+                                ZoomPalette.textPrimary,
                                 size: 14,
                                 height: 1.3,
                               ),
@@ -98,21 +100,35 @@ class JoinRequestBar extends StatelessWidget {
                         IconButton(
                           tooltip: l10n.roomDecline,
                           onPressed: () => answer(isWelcome: false),
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          padding: EdgeInsets.zero,
                           icon: const Icon(
                             Icons.close_rounded,
-                            color: ZoomPalette.textMuted,
+                            color: ZoomPalette.textSecondary,
+                            size: 22,
                           ),
                         ),
-                        SizedBox(
-                          height: 42,
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 104),
                           child: ZoomSolidButton(
                             backgroundColor: ZoomPalette.blue,
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            borderRadius: BorderRadius.circular(999),
+                            minHeight: 48,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
                             onPressed: () => answer(isWelcome: true),
-                            child: Text(
-                              l10n.roomLetIn,
-                              maxLines: 1,
-                              style: UiType.button(Colors.white, size: 13.5),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                l10n.roomLetIn,
+                                maxLines: 1,
+                                textScaler: MediaQuery.textScalerOf(
+                                  context,
+                                ).clamp(maxScaleFactor: 1.2),
+                                style: UiType.button(Colors.white, size: 13.5),
+                              ),
                             ),
                           ),
                         ),
@@ -175,30 +191,50 @@ class AskBeforeJoinTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.fromSTEB(18, 0, 10, 0),
-    child: MergeSemantics(
-      child: Row(
-        children: [
-          const Icon(
-            Icons.door_front_door_outlined,
-            size: 22,
-            color: ZoomPalette.textMuted,
+    padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 12, 8),
+    child: Material(
+      color: ZoomPalette.controlFill,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: MergeSemantics(
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 4, 4),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.door_front_door_outlined,
+                size: 22,
+                color: ZoomPalette.textSecondary,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  context.l10n.roomAskToJoin,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textScaler: MediaQuery.textScalerOf(
+                    context,
+                  ).clamp(maxScaleFactor: 1.4),
+                  style: UiType.body(
+                    ZoomPalette.textPrimary,
+                    size: 15,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+              Switch(
+                value: MaglisController.instance.asksBeforeJoin,
+                activeTrackColor: ZoomPalette.blue,
+                inactiveTrackColor: Colors.white.withValues(alpha: 0.14),
+                inactiveThumbColor: ZoomPalette.textSecondary,
+                onChanged: MaglisController.instance.setAskBeforeJoin,
+              ),
+            ],
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(
-              context.l10n.roomAskToJoin,
-              style: UiType.body(Colors.white, size: 15, height: 1.3),
-            ),
-          ),
-          Switch(
-            value: MaglisController.instance.asksBeforeJoin,
-            activeTrackColor: ZoomPalette.blue,
-            inactiveTrackColor: ZoomPalette.pillBg,
-            inactiveThumbColor: ZoomPalette.textMuted,
-            onChanged: MaglisController.instance.setAskBeforeJoin,
-          ),
-        ],
+        ),
       ),
     ),
   );

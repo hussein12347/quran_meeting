@@ -302,7 +302,7 @@ class _ZoomSessionScreenState extends State<ZoomSessionScreen> {
               child: Focus(
                 autofocus: true,
                 child: ColoredBox(
-                  color: ZoomPalette.chromeBar,
+                  color: ZoomPalette.stageBg,
                   child: SafeArea(
                     child: Column(
                       children: [
@@ -532,13 +532,17 @@ class _ZoomTopBar extends StatelessWidget {
     final bool showFlip = maglis.isVideoOn;
 
     return Container(
-      decoration: const BoxDecoration(
-        color: ZoomPalette.chromeBar,
-        border: Border(
-          bottom: BorderSide(color: ZoomPalette.chromeBorder, width: 0.6),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            ZoomPalette.barBg,
+            ZoomPalette.barBg.withValues(alpha: 0.86),
+          ],
         ),
       ),
-      padding: const EdgeInsetsDirectional.fromSTEB(0, 2, 8, 2),
+      padding: const EdgeInsetsDirectional.fromSTEB(0, 2, 6, 2),
       child: Row(
         children: [
           _BarIcon(
@@ -546,7 +550,7 @@ class _ZoomTopBar extends StatelessWidget {
             label: isMinimize
                 ? l10n.downloadMinimize
                 : l10n.meetingGuideHideTitle,
-            size: 28,
+            size: 24,
             onTap: onHide,
           ),
           _BarIcon(
@@ -561,48 +565,66 @@ class _ZoomTopBar extends StatelessWidget {
               onTap: () => unawaited(maglis.flipCamera()),
             ),
           Expanded(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: () => showZoomMeetingInfoSheet(context),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Row(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Material(
+                color: Colors.white.withValues(alpha: 0.07),
+                borderRadius: BorderRadius.circular(14),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => showZoomMeetingInfoSheet(context),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(
-                            maglis.asksBeforeJoin
-                                ? Icons.verified_user_rounded
-                                : Icons.shield_outlined,
-                            color: maglis.asksBeforeJoin
-                                ? ZoomPalette.shieldGreen
-                                : ZoomPalette.textMuted,
-                            size: 14.5,
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                maglis.asksBeforeJoin
+                                    ? Icons.verified_user_rounded
+                                    : Icons.shield_outlined,
+                                color: maglis.asksBeforeJoin
+                                    ? ZoomPalette.shieldGreen
+                                    : ZoomPalette.textMuted,
+                                size: 14.5,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  maglis.meetingTitle.isEmpty
+                                      ? l10n.appName
+                                      : maglis.meetingTitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textScaler: MediaQuery.textScalerOf(
+                                    context,
+                                  ).clamp(maxScaleFactor: 1.35),
+                                  style: UiType.display(
+                                    Colors.white,
+                                    size: 13.5,
+                                  ),
+                                ),
+                              ),
+                              const Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                color: ZoomPalette.textMuted,
+                                size: 16,
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              maglis.meetingTitle.isEmpty
-                                  ? l10n.appName
-                                  : maglis.meetingTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: UiType.display(Colors.white, size: 14.5),
-                            ),
-                          ),
-                          const Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            color: ZoomPalette.textMuted,
-                            size: 17,
-                          ),
+                          _Elapsed(maglis.meetingStartedAt),
                         ],
                       ),
-                      _Elapsed(maglis.meetingStartedAt),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -618,7 +640,11 @@ class _ZoomTopBar extends StatelessWidget {
                   : l10n.roomSpeakerView,
               onTap: onChangeView,
             ),
-          if (!isDesktopWide) const _EndButton(),
+          if (!isDesktopWide)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 78),
+              child: const _EndButton(),
+            ),
         ],
       ),
     );
@@ -647,7 +673,16 @@ class _BarIcon extends StatelessWidget {
     onPressed: onTap,
     constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
     padding: EdgeInsets.zero,
-    icon: Icon(icon, color: color, size: size),
+    icon: Container(
+      width: 36,
+      height: 36,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.07),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(icon, color: color, size: size),
+    ),
   );
 }
 
@@ -666,33 +701,32 @@ class _SmallButton extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => TextButton(
+  Widget build(BuildContext context) => ZoomSolidButton(
+    backgroundColor: color,
+    foregroundColor: Colors.white,
+    borderRadius: BorderRadius.circular(999),
+    minHeight: 48,
+    padding: const EdgeInsets.symmetric(horizontal: 12),
     onPressed: onTap,
-    style: TextButton.styleFrom(
-      backgroundColor: color,
-      foregroundColor: Colors.white,
-      minimumSize: const Size(48, 36),
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      tapTargetSize: MaterialTapTargetSize.padded,
-      visualDensity: VisualDensity.standard,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (icon case final icon?) ...[
-          Icon(icon, size: 16, color: Colors.white),
-          const SizedBox(width: 6),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon case final icon?) ...[
+            Icon(icon, size: 16, color: Colors.white),
+            const SizedBox(width: 6),
+          ],
+          Text(
+            label,
+            maxLines: 1,
+            textScaler: MediaQuery.textScalerOf(
+              context,
+            ).clamp(maxScaleFactor: 1.2),
+            style: UiType.button(Colors.white, size: 13.5),
+          ),
         ],
-        Text(
-          label,
-          maxLines: 1,
-          textScaler: MediaQuery.textScalerOf(
-            context,
-          ).clamp(maxScaleFactor: 1.2),
-          style: UiType.button(Colors.white, size: 13.5),
-        ),
-      ],
+      ),
     ),
   );
 }
@@ -769,6 +803,9 @@ class _ElapsedState extends State<_Elapsed> {
         '$code  ·  ${l10n.digits(clock)}',
         textDirection: TextDirection.ltr,
         maxLines: 1,
+        textScaler: MediaQuery.textScalerOf(
+          context,
+        ).clamp(maxScaleFactor: 1.2),
         style: UiType.body(
           ZoomPalette.textMuted,
           size: 11.5,
@@ -804,10 +841,13 @@ class _LocalSharingBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          _SmallButton(
-            l10n.roomStopShare,
-            color: ZoomPalette.endRed,
-            onTap: onStop,
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 140),
+            child: _SmallButton(
+              l10n.roomStopShare,
+              color: ZoomPalette.endRed,
+              onTap: onStop,
+            ),
           ),
         ],
       ),
@@ -864,34 +904,45 @@ class _MushafBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Container(
-      color: ZoomPalette.pillBg,
-      constraints: const BoxConstraints(minHeight: 48),
-      padding: const EdgeInsetsDirectional.only(start: 14),
+      height: 48,
+      color: ZoomPalette.barBg,
+      padding: const EdgeInsetsDirectional.only(start: 12),
       child: Row(
         children: [
           const Icon(
             Icons.menu_book_rounded,
             color: ZoomPalette.mushafTeal,
-            size: 20,
+            size: 19,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Expanded(
             child: Semantics(
               liveRegion: true,
               child: Text(
                 l10n.roomMushafOpened(reader.nameIn(l10n)),
-                maxLines: 2,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: UiType.body(Colors.white, size: 14, height: 1.25),
+                textScaler: MediaQuery.textScalerOf(
+                  context,
+                ).clamp(maxScaleFactor: 1.2),
+                style: UiType.body(Colors.white, size: 13.5, height: 1.25),
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          _SmallButton(l10n.roomOpen, color: ZoomPalette.blue, onTap: onOpen),
+          const SizedBox(width: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 92),
+            child: _SmallButton(
+              l10n.roomOpen,
+              color: ZoomPalette.blue,
+              onTap: onOpen,
+            ),
+          ),
           _BarIcon(
             Icons.close_rounded,
             label: l10n.close,
             color: ZoomPalette.textMuted,
+            size: 18,
             onTap: onClose,
           ),
         ],
@@ -1228,72 +1279,87 @@ class _CompactInvitePillState extends State<_CompactInvitePill> {
     final displayHost = url.split('//').last;
 
     return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 3, 0, 3),
+      padding: const EdgeInsetsDirectional.fromSTEB(10, 3, 0, 3),
       decoration: BoxDecoration(
-        color: ZoomPalette.chromeBar.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+        color: ZoomPalette.barGlass,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
       ),
       child: Row(
         children: [
           Expanded(
             child: InkWell(
               onTap: () => _copy(url),
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.roomAloneTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: UiType.display(Colors.white, size: 12.5),
-                    ),
-                    const SizedBox(height: 1),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            _copied ? l10n.meetingLinkCopied : displayHost,
-                            textDirection: _copied ? null : TextDirection.ltr,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: UiType.body(
-                              _copied
-                                  ? ZoomPalette.speakingGreen
-                                  : ZoomPalette.blueBright,
-                              size: 11.5,
-                              height: 1.2,
+              borderRadius: BorderRadius.circular(12),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 4, 4),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.roomAloneTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textScaler: MediaQuery.textScalerOf(
+                          context,
+                        ).clamp(maxScaleFactor: 1.3),
+                        style: UiType.display(Colors.white, size: 12.5),
+                      ),
+                      const SizedBox(height: 1),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              _copied ? l10n.meetingLinkCopied : displayHost,
+                              textDirection: _copied
+                                  ? null
+                                  : TextDirection.ltr,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textScaler: MediaQuery.textScalerOf(
+                                context,
+                              ).clamp(maxScaleFactor: 1.3),
+                              style: UiType.body(
+                                _copied
+                                    ? ZoomPalette.speakingGreen
+                                    : ZoomPalette.blueBright,
+                                size: 11.5,
+                                height: 1.2,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 5),
-                        Icon(
-                          _copied ? Icons.check_rounded : Icons.copy_rounded,
-                          size: 13,
-                          color: _copied
-                              ? ZoomPalette.speakingGreen
-                              : ZoomPalette.blueBright,
-                        ),
-                      ],
-                    ),
-                  ],
+                          const SizedBox(width: 5),
+                          Icon(
+                            _copied ? Icons.check_rounded : Icons.copy_rounded,
+                            size: 13,
+                            color: _copied
+                                ? ZoomPalette.speakingGreen
+                                : ZoomPalette.blueBright,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          _SmallButton(
-            l10n.meetingInvite,
-            icon: Icons.person_add_alt_1_rounded,
-            color: ZoomPalette.blue,
-            onTap: () => shareZoomInvite(
-              code: maglis.roomCode,
-              title: maglis.meetingTitle,
+          const SizedBox(width: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 132),
+            child: _SmallButton(
+              l10n.meetingInvite,
+              icon: Icons.person_add_alt_1_rounded,
+              color: ZoomPalette.blue,
+              onTap: () => shareZoomInvite(
+                code: maglis.roomCode,
+                title: maglis.meetingTitle,
+              ),
             ),
           ),
           _BarIcon(
@@ -1331,8 +1397,8 @@ class _Tag extends StatelessWidget {
       vertical: isSmall ? 2.5 : 4,
     ),
     decoration: BoxDecoration(
-      color: Colors.black.withValues(alpha: 0.68),
-      borderRadius: BorderRadius.circular(5),
+      color: const Color(0xB314161B),
+      borderRadius: BorderRadius.circular(isSmall ? 8 : 10),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -1346,6 +1412,9 @@ class _Tag extends StatelessWidget {
             text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+            textScaler: MediaQuery.textScalerOf(
+              context,
+            ).clamp(maxScaleFactor: 1.3),
             style: UiType.display(
               Colors.white,
               size: isSmall ? 10.5 : 12,
@@ -1420,7 +1489,7 @@ class _VideoTileState extends State<_VideoTile> {
     final isPinned = widget.isPinned;
     final l10n = context.l10n;
     final double inset = isSmall ? 5 : 8;
-    final double radius = isSmall ? 8 : 12;
+    final double radius = isSmall ? 12 : 16;
 
     void openMenu(Offset at) {
       // A screen reader presses without a place.
@@ -1440,7 +1509,13 @@ class _VideoTileState extends State<_VideoTile> {
           onSecondaryTapUp: (details) => openMenu(details.globalPosition),
           child: Container(
             decoration: BoxDecoration(
-              color: ZoomPalette.tileBg,
+              color: p.hasVideoFrame ? ZoomPalette.tileBg : null,
+              gradient: p.hasVideoFrame
+                  ? null
+                  : const RadialGradient(
+                      radius: 0.95,
+                      colors: [ZoomPalette.stageElevated, ZoomPalette.tileBg],
+                    ),
               borderRadius: BorderRadius.circular(radius),
             ),
             clipBehavior: Clip.antiAlias,
@@ -1473,15 +1548,18 @@ class _VideoTileState extends State<_VideoTile> {
                         _PinMark(isSmall: isSmall, onTap: widget.onUnpin),
                       if (p.handRaised)
                         Container(
-                          padding: EdgeInsets.all(isSmall ? 4 : 6),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: isSmall ? 5 : 7,
+                            vertical: isSmall ? 3 : 4,
+                          ),
                           margin: const EdgeInsetsDirectional.only(end: 6),
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             color: ZoomPalette.handAmber,
-                            shape: BoxShape.circle,
+                            borderRadius: BorderRadius.circular(999),
                           ),
                           child: Icon(
                             Icons.back_hand_rounded,
-                            size: isSmall ? 13 : 17,
+                            size: isSmall ? 12 : 15,
                             color: Colors.black87,
                           ),
                         ),
@@ -1710,8 +1788,11 @@ class _MessagePreviewState extends State<_MessagePreview> {
     }
     return Material(
       key: ValueKey(message.id),
-      color: ZoomPalette.pillBg.withValues(alpha: 0.96),
-      borderRadius: BorderRadius.circular(12),
+      color: ZoomPalette.barGlass,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
@@ -1785,6 +1866,9 @@ class _ZoomToolbar extends StatelessWidget {
       label: isMuted ? l10n.meetingUnmute : l10n.meetingMute,
       iconColor: isMuted ? ZoomPalette.mutedRed : Colors.white,
       labelColor: isMuted ? ZoomPalette.mutedRed : ZoomPalette.textMuted,
+      pillColor: isMuted
+          ? ZoomPalette.controlMutedFill
+          : ZoomPalette.controlFill,
       onTap: () => unawaited(maglis.toggleMic()),
     );
     final video = _ZoomToolItem(
@@ -1792,6 +1876,9 @@ class _ZoomToolbar extends StatelessWidget {
       label: hasVideo ? l10n.roomStopVideo : l10n.roomStartVideo,
       iconColor: hasVideo ? Colors.white : ZoomPalette.mutedRed,
       labelColor: hasVideo ? ZoomPalette.textMuted : ZoomPalette.mutedRed,
+      pillColor: hasVideo
+          ? ZoomPalette.controlFill
+          : ZoomPalette.controlMutedFill,
       onTap: () => unawaited(toggleVideoOrTell(context)),
     );
     final mushaf = _ZoomToolItem(
@@ -1799,7 +1886,8 @@ class _ZoomToolbar extends StatelessWidget {
       label: l10n.surahMushafView,
       iconColor: Colors.white,
       labelColor: Colors.white,
-      badgeFill: ZoomPalette.mushafTeal,
+      pillColor: ZoomPalette.mushafTeal,
+      isHero: true,
       onTap: onOpenMushaf,
     );
     final participantsItem = _ZoomToolItem(
@@ -1829,15 +1917,22 @@ class _ZoomToolbar extends StatelessWidget {
     );
 
     return Container(
-      decoration: const BoxDecoration(
-        color: ZoomPalette.chromeBar,
-        border: Border(
-          top: BorderSide(color: ZoomPalette.chromeBorder, width: 0.6),
+      decoration: BoxDecoration(
+        color: ZoomPalette.barBg,
+        border: const Border(
+          top: BorderSide(color: ZoomPalette.tileBorder, width: 0.8),
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.42),
+            blurRadius: 18,
+            offset: const Offset(0, -6),
+          ),
+        ],
       ),
       padding: isDesktopWide
-          ? const EdgeInsets.symmetric(horizontal: 14, vertical: 7)
-          : const EdgeInsets.fromLTRB(2, 7, 2, 7),
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 6)
+          : const EdgeInsets.fromLTRB(4, 5, 4, 5),
       child: isDesktopWide
           ? Row(
               children: [
@@ -1862,6 +1957,9 @@ class _ZoomToolbar extends StatelessWidget {
                             labelColor: maglis.handRaised
                                 ? ZoomPalette.handAmber
                                 : ZoomPalette.textMuted,
+                            pillColor: maglis.handRaised
+                                ? ZoomPalette.handAmber.withValues(alpha: 0.16)
+                                : ZoomPalette.controlFill,
                             onTap: maglis.toggleHandRaise,
                           ),
                           more,
@@ -1880,7 +1978,7 @@ class _ZoomToolbar extends StatelessWidget {
               ],
             )
           : Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [mute, video, mushaf, participantsItem, chat, more],
             ),
     );
@@ -1892,7 +1990,8 @@ class _ZoomToolItem extends StatelessWidget {
   final String label;
   final Color iconColor;
   final Color labelColor;
-  final Color? badgeFill;
+  final Color pillColor;
+  final bool isHero;
   final String? countText;
   final bool isCountRed;
   final bool alertDot;
@@ -1903,7 +2002,8 @@ class _ZoomToolItem extends StatelessWidget {
     required this.label,
     this.iconColor = Colors.white,
     this.labelColor = ZoomPalette.textMuted,
-    this.badgeFill,
+    this.pillColor = ZoomPalette.controlFill,
+    this.isHero = false,
     this.countText,
     this.isCountRed = false,
     this.alertDot = false,
@@ -1912,18 +2012,18 @@ class _ZoomToolItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final double pillWidth = isHero ? 44 : 40;
+    const double pillHeight = 32;
     final Widget iconBox = AnimatedContainer(
       duration: UiMotion.fast,
-      width: badgeFill != null ? 40 : 34,
-      height: 30,
+      width: pillWidth,
+      height: pillHeight,
       alignment: Alignment.center,
-      decoration: badgeFill == null
-          ? null
-          : BoxDecoration(
-              color: badgeFill,
-              borderRadius: BorderRadius.circular(9),
-            ),
-      child: Icon(icon, color: iconColor, size: badgeFill != null ? 20 : 23),
+      decoration: BoxDecoration(
+        color: pillColor,
+        borderRadius: BorderRadius.circular(isHero ? 13 : 12),
+      ),
+      child: Icon(icon, color: iconColor, size: isHero ? 19 : 21),
     );
 
     return Expanded(
@@ -1931,82 +2031,98 @@ class _ZoomToolItem extends StatelessWidget {
         button: true,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 1),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    iconBox,
-                    if (alertDot)
-                      PositionedDirectional(
-                        start: -2,
-                        top: -1,
-                        child: Container(
-                          width: 9,
-                          height: 9,
-                          decoration: BoxDecoration(
-                            color: ZoomPalette.handAmber,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: ZoomPalette.chromeBar,
-                              width: 1.5,
+          borderRadius: BorderRadius.circular(12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 54),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 1),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      iconBox,
+                      if (alertDot)
+                        PositionedDirectional(
+                          start: -2,
+                          top: -2,
+                          child: Container(
+                            width: 9,
+                            height: 9,
+                            decoration: BoxDecoration(
+                              color: ZoomPalette.handAmber,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: ZoomPalette.barBg,
+                                width: 1.5,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    if (countText case final count?)
-                      PositionedDirectional(
-                        end: -7,
-                        top: -3,
-                        child: Container(
-                          constraints: const BoxConstraints(minWidth: 16),
-                          height: 16,
-                          alignment: Alignment.center,
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          decoration: isCountRed
-                              ? BoxDecoration(
-                                  color: ZoomPalette.endRed,
-                                  borderRadius: BorderRadius.circular(8),
-                                )
-                              : BoxDecoration(
-                                  color: ZoomPalette.chromeBar,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                          child: Text(
-                            count,
-                            textScaler: TextScaler.noScaling,
-                            style: UiType.display(
-                              isCountRed ? Colors.white : ZoomPalette.textMuted,
-                              size: 10.5,
-                              height: 1.0,
-                              weight: FontWeight.w700,
+                      if (countText case final count?)
+                        PositionedDirectional(
+                          end: -5,
+                          top: -4,
+                          child: Container(
+                            constraints: const BoxConstraints(minWidth: 16),
+                            height: 16,
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            decoration: isCountRed
+                                ? BoxDecoration(
+                                    color: ZoomPalette.endRed,
+                                    borderRadius: BorderRadius.circular(8),
+                                  )
+                                : BoxDecoration(
+                                    color: ZoomPalette.barBg,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: ZoomPalette.tileBorder,
+                                      width: 0.8,
+                                    ),
+                                  ),
+                            child: Text(
+                              count,
+                              textScaler: TextScaler.noScaling,
+                              style: UiType.display(
+                                isCountRed
+                                    ? Colors.white
+                                    : ZoomPalette.textMuted,
+                                size: 10.5,
+                                height: 1.0,
+                                weight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  textScaler: MediaQuery.textScalerOf(
-                    context,
-                  ).clamp(maxScaleFactor: 1.1),
-                  style: UiType.body(
-                    labelColor,
-                    size: 10.5,
-                    height: 1.15,
-                    weight: FontWeight.w500,
+                    ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 3),
+                  SizedBox(
+                    height: 15,
+                    width: double.infinity,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        textAlign: TextAlign.center,
+                        textScaler: MediaQuery.textScalerOf(
+                          context,
+                        ).clamp(maxScaleFactor: 1.1),
+                        style: UiType.body(
+                          labelColor,
+                          size: 10.5,
+                          height: 1.15,
+                          weight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

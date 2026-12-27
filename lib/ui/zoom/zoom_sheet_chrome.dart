@@ -32,7 +32,7 @@ class ZoomSheetFrame extends StatelessWidget {
       constraints: constraints,
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: padding,
       child: SafeArea(
@@ -77,7 +77,7 @@ class MeetingSheetHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 10, 8),
+    padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 8, 8),
     child: Row(
       children: [
         Expanded(
@@ -85,16 +85,27 @@ class MeetingSheetHeader extends StatelessWidget {
             title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: UiType.title(Colors.white, size: 20),
+            style: UiType.title(ZoomPalette.textPrimary, size: 20),
           ),
         ),
         IconButton(
           tooltip: context.l10n.close,
           onPressed: () => Navigator.pop(context),
-          icon: const Icon(
-            Icons.close_rounded,
-            color: ZoomPalette.textMuted,
-            size: 22,
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          padding: EdgeInsets.zero,
+          icon: Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.08),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.close_rounded,
+              color: ZoomPalette.textSecondary,
+              size: 21,
+            ),
           ),
         ),
       ],
@@ -140,7 +151,8 @@ class MeetingAvatar extends StatelessWidget {
 }
 
 /// A round switch for the microphone or the camera. Dark Zoom style: crisp red
-/// icon on a subtle dark circle when off, white icon when on.
+/// icon on a soft red-tinted control when off, white icon on neutral fill when
+/// on.
 class MeetingRoundButton extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -159,15 +171,16 @@ class MeetingRoundButton extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
     tooltip: label,
     onPressed: onTap,
+    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
     style: IconButton.styleFrom(
       backgroundColor: isOff
-          ? ZoomPalette.endRed.withValues(alpha: 0.20)
-          : ZoomPalette.pillBg,
+          ? ZoomPalette.controlMutedFill
+          : ZoomPalette.controlFill,
       foregroundColor: isOff ? ZoomPalette.mutedRed : Colors.white,
       side: BorderSide(
         color: isOff
-            ? ZoomPalette.mutedRed.withValues(alpha: 0.45)
-            : Colors.white.withValues(alpha: 0.14),
+            ? ZoomPalette.mutedRed.withValues(alpha: 0.35)
+            : Colors.white.withValues(alpha: 0.10),
       ),
       fixedSize: const Size.square(50),
     ),

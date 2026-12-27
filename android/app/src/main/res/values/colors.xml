@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="splash_background">#113E9E</color>
+    <color name="splash_background">#111827</color>
     <!-- The page color of the Light theme. -->
     <color name="app_background">#F4F6FA</color>
 </resources>

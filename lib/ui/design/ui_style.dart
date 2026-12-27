@@ -182,8 +182,9 @@ abstract final class UiType {
 // THE LOGO
 // ══════════════════════════════════════════════════════════════════════════════
 
-/// The logo mark: a meeting camera with an open Mushaf cut out of it. Drawn, so
-/// it stays crisp from 16px buttons up to the splash, in any colour.
+/// The logo mark: a wide meeting camera with القران cut out in negative space.
+/// Drawn as vector paths so it stays crisp from 16px buttons up to the splash,
+/// in any colour.
 class MeetingLogoIcon extends StatelessWidget {
   final double size;
   final Color color;
@@ -211,95 +212,110 @@ class MeetingLogoIcon extends StatelessWidget {
 class _MeetingLogoPainter extends CustomPainter {
   final Color color;
 
-  /// Null for a mark of one colour, which has no light on it either.
+  /// Optional lens colour; null uses [color].
   final Color? lensColor;
 
   const _MeetingLogoPainter({required this.color, required this.lensColor});
 
-  // In a square of side 1, the same numbers as tool/brand/make_images.py.
-  static const double _spine = 0.3694;
-  static const double _coverDrop = 0.0794;
-  static const double _coverGap = 0.0194;
-  static const double _tip = 0.0090;
-  static const double _creaseWidth = 0.135;
-  static const Color _crease = Color(0xFF06508C);
+  // Normalized to a 1024x1024 square — matches assets/icon/quran_meeting_logo.svg.
+  static const double _unit = 1024.0;
+  static const RRect _body = RRect.fromLTRBXY(
+    136 / _unit,
+    316 / _unit,
+    688 / _unit,
+    708 / _unit,
+    96 / _unit,
+    96 / _unit,
+  );
 
-  /// Both halves of the book; each begins and ends at [x], [tip] further on than
-  /// the corners of its page.
-  static Path _open({required double x, required double tip}) {
-    final half = Path()
-      ..moveTo(x, 0.2505 + tip)
-      ..lineTo(0.3608, 0.2505)
-      ..cubicTo(0.3149, 0.2097, 0.2589, 0.2056, 0.2080, 0.2056)
-      ..lineTo(0.1837, 0.2056)
-      ..cubicTo(0.1188, 0.2056, 0.0652, 0.2564, 0.0616, 0.3212)
-      ..lineTo(0.0502, 0.5314)
-      ..cubicTo(0.0465, 0.5979, 0.0995, 0.6538, 0.1661, 0.6538)
-      ..lineTo(0.2080, 0.6538)
-      ..cubicTo(0.2589, 0.6538, 0.3149, 0.6599, 0.3608, 0.7149)
-      ..lineTo(x, 0.7149 + tip)
-      ..close();
-    final mirror = Matrix4.diagonal3Values(-1, 1, 1)
-      ..setTranslationRaw(2 * _spine, 0, 0);
-    return Path()
-      ..addPath(half, Offset.zero)
-      ..addPath(half, Offset.zero, matrix4: mirror.storage);
+  static final Path _lens = _buildLens();
+
+  static Path _buildLens() {
+    const pts = <Offset>[
+      Offset(714, 431),
+      Offset(886, 364),
+      Offset(886, 660),
+      Offset(714, 593),
+    ];
+    const radii = <double>[22, 36, 36, 22];
+    final path = Path();
+    for (var i = 0; i < pts.length; i++) {
+      final prev = pts[(i + pts.length - 1) % pts.length];
+      final curr = pts[i];
+      final next = pts[(i + 1) % pts.length];
+      final v1 = prev - curr;
+      final v2 = next - curr;
+      final l1 = v1.distance;
+      final l2 = v2.distance;
+      final d = radii[i].clamp(0.0, (l1 < l2 ? l1 : l2) * 0.48);
+      final p1 = (curr + v1 / l1 * d) / _unit;
+      final p2 = (curr + v2 / l2 * d) / _unit;
+      final c = curr / _unit;
+      if (i == 0) {
+        path.moveTo(p1.dx, p1.dy);
+      } else {
+        path.lineTo(p1.dx, p1.dy);
+      }
+      path.quadraticBezierTo(c.dx, c.dy, p2.dx, p2.dy);
+    }
+    return path..close();
   }
 
-  static final Path _pages = _open(x: 0.3608, tip: 0);
+  static final Path _wordStroke = Path()
+    // ن (Nun)
+    ..moveTo(54, 148)
+    ..cubicTo(54, 228, 76, 250, 118, 250)
+    ..cubicTo(160, 250, 182, 228, 182, 148)
+    // ا (Second Alif)
+    ..moveTo(250, 62)
+    ..lineTo(250, 216)
+    // ر (Ra)
+    ..moveTo(358, 216)
+    ..cubicTo(334, 216, 326, 244, 304, 252)
+    // لـقـ baseline
+    ..moveTo(504, 62)
+    ..lineTo(504, 184)
+    ..quadraticBezierTo(504, 216, 472, 216)
+    ..lineTo(358, 216)
+    // ق loop
+    ..addRRect(const RRect.fromLTRBXY(378, 138, 446, 210, 30, 30))
+    // ا (Initial Alif)
+    ..moveTo(566, 62)
+    ..lineTo(566, 216);
 
-  /// The book without the line in its middle; its cover has the same shape.
-  static final Path _book = _open(x: _spine, tip: _tip);
-
-  static final Path _lens = Path()
-    ..moveTo(0.7341, 0.3629)
-    ..cubicTo(0.7341, 0.3525, 0.7394, 0.3428, 0.7481, 0.3372)
-    ..lineTo(0.8559, 0.2681)
-    ..cubicTo(0.8966, 0.2420, 0.9500, 0.2712, 0.9500, 0.3195)
-    ..lineTo(0.9500, 0.5400)
-    ..cubicTo(0.9500, 0.5883, 0.8966, 0.6175, 0.8559, 0.5914)
-    ..lineTo(0.7481, 0.5223)
-    ..cubicTo(0.7394, 0.5166, 0.7341, 0.5069, 0.7341, 0.4965)
-    ..close();
-
-  /// The pages sink towards the spine.
-  static final Shader _shade = LinearGradient(
-    colors: [
-      for (final double away in const [1, 0.75, 0.5, 0.25, 0, 0.25, 0.5, 0.75, 1])
-        _crease.withValues(alpha: 0.34 * (1 - away) * (1 - away)),
-    ],
-  ).createShader(
-    const Rect.fromLTRB(_spine - _creaseWidth, 0, _spine + _creaseWidth, 1),
-  );
+  static final Path _wordDots = Path()
+    ..addOval(Rect.fromCircle(center: const Offset(118, 126), radius: 17))
+    ..addOval(Rect.fromCircle(center: const Offset(386, 80), radius: 17))
+    ..addOval(Rect.fromCircle(center: const Offset(436, 80), radius: 17));
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width, size.height);
-    final lens = lensColor;
-    final clear = Paint()..blendMode = BlendMode.clear;
     canvas
+      ..scale(size.width, size.height)
       ..saveLayer(const Rect.fromLTRB(0, 0, 1, 1), Paint())
+      ..drawRRect(_body, Paint()..color = color);
+
+    const double wordScale = 0.84;
+    const double ox = (412 - 308 * wordScale) / _unit;
+    const double oy = (514 - 160 * wordScale) / _unit;
+    canvas
+      ..save()
+      ..translate(ox, oy)
+      ..scale(wordScale / _unit)
       ..drawPath(
-        _book.shift(const Offset(0, _coverDrop)),
-        Paint()
-          ..color = lens == null
-              ? color
-              : color.withValues(alpha: color.a * 0.56),
-      )
-      // A clear line between the cover and the pages.
-      ..drawPath(_book, clear)
-      ..drawPath(
-        _book,
+        _wordStroke,
         Paint()
           ..blendMode = BlendMode.clear
           ..style = PaintingStyle.stroke
-          ..strokeJoin = StrokeJoin.round
-          ..strokeWidth = _coverGap * 2,
+          ..strokeWidth = 33
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
       )
+      ..drawPath(_wordDots, Paint()..blendMode = BlendMode.clear)
       ..restore()
-      ..drawPath(_pages, Paint()..color = color);
-    if (lens != null) canvas.drawPath(_pages, Paint()..shader = _shade);
-    canvas.drawPath(_lens, Paint()..color = lens ?? color);
+      ..restore();
+
+    canvas.drawPath(_lens, Paint()..color = lensColor ?? color);
   }
 
   @override
@@ -307,15 +323,12 @@ class _MeetingLogoPainter extends CustomPainter {
       old.color != color || old.lensColor != lensColor;
 }
 
-/// The logo as on the home screen of the phone: the mark where the green of a
-/// Mushaf runs into the blue of a meeting.
+/// The logo as on the home screen of the phone: flat dark charcoal tile with
+/// the crisp white القران meeting camera mark.
 class MeetingLogoTile extends StatelessWidget {
-  static const Color lens = Color(0xFFFFBE3A);
-  static const List<Color> sky = [
-    Color(0xFF12BE70),
-    Color(0xFF048EC4),
-    Color(0xFF0B4AF0),
-  ];
+  static const Color background = Color(0xFF111827);
+  static const Color lens = Colors.white;
+  static const List<Color> sky = [background, background];
 
   final double size;
 
@@ -327,18 +340,10 @@ class MeetingLogoTile extends StatelessWidget {
     height: size,
     alignment: Alignment.center,
     decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: sky,
-      ),
-      borderRadius: BorderRadius.circular(size * 0.26),
+      color: background,
+      borderRadius: BorderRadius.circular(size * 0.24),
     ),
-    child: MeetingLogoIcon(
-      size: size * 0.86,
-      color: Colors.white,
-      lensColor: lens,
-    ),
+    child: MeetingLogoIcon(size: size * 0.92, color: Colors.white),
   );
 }
 

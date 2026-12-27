@@ -117,10 +117,16 @@ class _Preview extends StatelessWidget {
       250,
     );
     return ClipRRect(
-      borderRadius: BorderRadius.circular(UiRadius.card),
+      borderRadius: BorderRadius.circular(20),
       child: Container(
         height: height,
-        color: ZoomPalette.stageBg,
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(0, -0.3),
+            radius: 1.2,
+            colors: [ZoomPalette.stageElevated, ZoomPalette.stageBg],
+          ),
+        ),
         child: ListenableBuilder(
           listenable: Listenable.merge([devices, name]),
           builder: (context, _) {
@@ -153,7 +159,7 @@ class _Preview extends StatelessWidget {
                           CircleAvatar(
                             radius: 34,
                             backgroundColor: person.isEmpty
-                                ? ZoomPalette.pillBg
+                                ? ZoomPalette.controlFill
                                 : ZoomPalette.avatarColorFor(person),
                             child: person.isEmpty
                                 ? const Icon(
@@ -184,6 +190,24 @@ class _Preview extends StatelessWidget {
                       ),
                     ),
                   ),
+                IgnorePointer(
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Container(
+                      height: 78,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: 0.46),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
                 Align(
                   alignment: Alignment.bottomCenter,
                   child: Padding(
@@ -246,13 +270,13 @@ class _DeviceButton extends StatelessWidget {
     onPressed: onTap,
     style: IconButton.styleFrom(
       backgroundColor: isOff
-          ? ZoomPalette.endRed.withValues(alpha: 0.20)
-          : ZoomPalette.pillBg,
+          ? ZoomPalette.controlMutedFill
+          : ZoomPalette.controlFill,
       foregroundColor: isOff ? ZoomPalette.mutedRed : Colors.white,
       side: BorderSide(
         color: isOff
             ? ZoomPalette.mutedRed.withValues(alpha: 0.45)
-            : Colors.white.withValues(alpha: 0.14),
+            : Colors.white.withValues(alpha: 0.12),
       ),
       fixedSize: const Size.square(58),
     ),
@@ -325,9 +349,18 @@ InputDecoration _fieldStyle(
   counterText: '',
   filled: true,
   fillColor: c.card,
+  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
   border: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(UiRadius.lg),
-    borderSide: BorderSide.none,
+    borderRadius: BorderRadius.circular(14),
+    borderSide: BorderSide(color: c.hairline),
+  ),
+  enabledBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(14),
+    borderSide: BorderSide(color: c.hairline),
+  ),
+  focusedBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(14),
+    borderSide: BorderSide(color: c.accent, width: 1.5),
   ),
 );
 
@@ -339,7 +372,7 @@ InputDecoration _withError(
 ) {
   final Color red = context.colors.red;
   final line = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(UiRadius.lg),
+    borderRadius: BorderRadius.circular(14),
     borderSide: BorderSide(color: red, width: 1.5),
   );
   return style.copyWith(
@@ -449,7 +482,10 @@ class _Group extends StatelessWidget {
     return Material(
       color: c.card,
       clipBehavior: Clip.antiAlias,
-      borderRadius: BorderRadius.circular(UiRadius.card),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: c.hairline),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: children,
@@ -968,6 +1004,10 @@ class _ZoomJoinSheetState extends State<ZoomJoinSheet> {
               hint: l10n.homeEnterCode,
               suffix: IconButton(
                 tooltip: l10n.meetingPaste,
+                constraints: const BoxConstraints(
+                  minWidth: 48,
+                  minHeight: 48,
+                ),
                 icon: Icon(Icons.content_paste_rounded, color: c.accent),
                 onPressed: _isJoining ? null : _paste,
               ),
@@ -1140,23 +1180,30 @@ class _ZoomScheduleSheetState extends State<ZoomScheduleSheet> {
     selected: isOn,
     label: name,
     excludeSemantics: name != null,
-    child: InkResponse(
-      onTap: onTap,
-      radius: 24,
-      child: Container(
-        width: 38,
-        height: 38,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: isOn ? c.accent : c.surface,
-          shape: BoxShape.circle,
-        ),
-        child: Text(
-          label,
-          textScaler: TextScaler.noScaling,
-          style: UiType.display(
-            isOn ? context.colors.onPrimary : c.text,
-            size: 13.5,
+    child: SizedBox(
+      width: 48,
+      height: 48,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 24,
+        child: Center(
+          child: Container(
+            width: 38,
+            height: 38,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: isOn ? c.accent : c.surface,
+              shape: BoxShape.circle,
+              border: isOn ? null : Border.all(color: c.hairline),
+            ),
+            child: Text(
+              label,
+              textScaler: TextScaler.noScaling,
+              style: UiType.display(
+                isOn ? context.colors.onPrimary : c.text,
+                size: 13.5,
+              ),
+            ),
           ),
         ),
       ),
@@ -1172,9 +1219,17 @@ class _ZoomScheduleSheetState extends State<ZoomScheduleSheet> {
   }) => ListTile(
     leading: Icon(icon, color: c.accent, size: 22),
     title: Text(title, style: UiType.rowTitle(c.text)),
-    trailing: Text(
-      value,
-      style: UiType.display(onTap == null ? c.text : c.accent, size: 15),
+    trailing: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 150),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerEnd,
+        child: Text(
+          value,
+          maxLines: 1,
+          style: UiType.display(onTap == null ? c.text : c.accent, size: 15),
+        ),
+      ),
     ),
     onTap: onTap,
   );
@@ -1223,36 +1278,33 @@ class _ZoomScheduleSheetState extends State<ZoomScheduleSheet> {
           children: [
             if (_recurrence == MeetingRecurrenceType.weekly)
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    children: [
-                      for (final i in week)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 3),
-                          child: _day(
-                            c,
-                            label: material.narrowWeekdays[i],
-                            name: material
-                                .formatFullDate(DateTime(2023, 1, 1 + i))
-                                .split(RegExp('[,،]'))
-                                .first,
-                            isOn: _weekdays.contains(i == 0 ? 7 : i),
-                            onTap: () => _toggle(_weekdays, i == 0 ? 7 : i),
-                          ),
-                        ),
-                    ],
-                  ),
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 2,
+                  runSpacing: 2,
+                  children: [
+                    for (final i in week)
+                      _day(
+                        c,
+                        label: material.narrowWeekdays[i],
+                        name: material
+                            .formatFullDate(DateTime(2023, 1, 1 + i))
+                            .split(RegExp('[,،]'))
+                            .first,
+                        isOn: _weekdays.contains(i == 0 ? 7 : i),
+                        onTap: () => _toggle(_weekdays, i == 0 ? 7 : i),
+                      ),
+                  ],
                 ),
               ),
             if (_recurrence == MeetingRecurrenceType.monthly)
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
                 child: Wrap(
                   alignment: WrapAlignment.center,
-                  spacing: 5,
-                  runSpacing: 5,
+                  spacing: 4,
+                  runSpacing: 4,
                   children: [
                     for (int day = 1; day <= 31; day++)
                       _day(
