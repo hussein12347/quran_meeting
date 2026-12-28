@@ -25,10 +25,11 @@ Future<bool> showMeetingNameDialog(BuildContext context) async {
   final store = MeetingStore.instance;
   await store.load();
   if (!context.mounted) return false;
-  final saved = await showDialog<String>(
-    context: context,
-    barrierColor: DialogTokens.barrierColor,
-    builder: (_) => _NameDialog(store.displayName),
+  final saved = await showNameDialog(
+    context,
+    title: context.l10n.homeYourName,
+    name: store.displayName,
+    help: context.l10n.homeNameHint,
   );
   if (saved == null) return false;
   await store.setDisplayName(saved);
@@ -36,10 +37,38 @@ Future<bool> showMeetingNameDialog(BuildContext context) async {
   return true;
 }
 
-class _NameDialog extends StatefulWidget {
-  final String name;
+/// Returns null if they changed their mind. Empty only if it [isOptional].
+Future<String?> showNameDialog(
+  BuildContext context, {
+  required String title,
+  required String name,
+  required String help,
+  String? hint,
+  bool isOptional = false,
+}) => showDialog<String>(
+  context: context,
+  barrierColor: DialogTokens.barrierColor,
+  builder: (_) => _NameDialog(
+    title: title,
+    name: name,
+    help: help,
+    hint: hint,
+    isOptional: isOptional,
+  ),
+);
 
-  const _NameDialog(this.name);
+class _NameDialog extends StatefulWidget {
+  final String title, name, help;
+  final String? hint;
+  final bool isOptional;
+
+  const _NameDialog({
+    required this.title,
+    required this.name,
+    required this.help,
+    required this.hint,
+    required this.isOptional,
+  });
 
   @override
   State<_NameDialog> createState() => _NameDialogState();
@@ -54,16 +83,17 @@ class _NameDialogState extends State<_NameDialog> {
     super.dispose();
   }
 
+  bool get _canSave => widget.isOptional || _name.text.trim().isNotEmpty;
+
   void _save() {
-    final name = _name.text.trim();
-    if (name.isNotEmpty) Navigator.pop(context, name);
+    if (_canSave) Navigator.pop(context, _name.text.trim());
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return AlertDialog(
-      title: Text(l10n.homeYourName),
+      title: Text(widget.title),
       content: TextField(
         controller: _name,
         autofocus: true,
@@ -73,7 +103,8 @@ class _NameDialogState extends State<_NameDialog> {
         onEditingComplete: _save,
         decoration: InputDecoration(
           counterText: '',
-          helperText: l10n.homeNameHint,
+          hintText: widget.hint,
+          helperText: widget.help,
           helperMaxLines: 2,
         ),
       ),
@@ -84,11 +115,11 @@ class _NameDialogState extends State<_NameDialog> {
         ),
         ValueListenableBuilder(
           valueListenable: _name,
-          builder: (context, value, _) => ZoomSolidButton(
+          builder: (context, _, _) => ZoomSolidButton(
             backgroundColor: ZoomPalette.blue,
             borderRadius: BorderRadius.circular(10),
             minHeight: 40,
-            onPressed: value.text.trim().isEmpty ? null : _save,
+            onPressed: _canSave ? _save : null,
             child: Text(
               l10n.save,
               style: UiType.button(Colors.white, size: 14),

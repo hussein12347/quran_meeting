@@ -9,10 +9,40 @@ import '../core/platform_utils.dart';
 import '../ui/design/ui_style.dart' show UiRadius;
 import '../ui/feature_hints.dart';
 import '../ui/hint_pointer.dart';
+import '../ui/widgets/slow_steps.dart';
 import 'mushaf_overlays.dart';
 import 'mushaf_picture.dart';
 import 'mushaf_provider.dart';
 import 'tap_zones.dart';
+
+/// Stands where a page will be while it is read. One that comes at once needs
+/// no sign of it.
+class MushafLoading extends StatelessWidget {
+  const MushafLoading({super.key});
+
+  static const int _hiddenSteps = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppState.instance.colors;
+    return ColoredBox(
+      color: colors.bg,
+      child: SlowSteps(
+        builder: (_, step) => step < _hiddenSteps
+            ? const SizedBox.expand()
+            : Center(
+                child: SizedBox.square(
+                  dimension: 34,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 3,
+                    color: colors.primary,
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+}
 
 /// One page in the pager: its text, the thin layers around it, and its taps.
 class MushafPage extends StatefulWidget {
@@ -122,8 +152,10 @@ class _MushafPageState extends State<MushafPage>
     _isLoading = true;
     provider.getPage(widget.number).then((page) {
       _isLoading = false;
-      if (!mounted || page == null || page.isDisposed) return;
-      setState(() => _show(page));
+      if (!mounted) return;
+      setState(() {
+        if (page != null && !page.isDisposed) _show(page);
+      });
     });
   }
 
@@ -244,7 +276,11 @@ class _MushafPageState extends State<MushafPage>
     super.build(context);
     final colors = AppState.instance.colors;
     final page = _page;
-    if (page == null || page.isDisposed) return ColoredBox(color: colors.bg);
+    if (page == null || page.isDisposed) {
+      return _isLoading && _distance == 0
+          ? const MushafLoading()
+          : ColoredBox(color: colors.bg);
+    }
 
     final live = widget.live;
     final layers = Stack(

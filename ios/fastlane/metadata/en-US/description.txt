@@ -1,36 +1,38 @@
-Recite, and the Mushaf follows you. The app listens as you read, marks each word on the page, and shows you what to correct.
+Meet face to face and recite the Quran together, with one Mushaf open for everyone.
 
-A WORD-BY-WORD LISTENER
+VIDEO MEETINGS FOR UP TO 4 PEOPLE
+• Start a meeting and send its link or its 5-digit code. No account is needed.
+• Turn your camera and microphone on and off whenever you like.
+• Write in the chat, raise your hand, and see a screen that someone shares from a computer.
+• The sound is set up for recitation, so that quiet letters and long madds are not cut off.
+
+ONE MUSHAF FOR EVERYONE
+Tap Mushaf and the meeting goes on in a small window. When one person taps Recite, the others hear them and their Mushaf follows the same place.
+
+IT FOLLOWS EVERY WORD
 • Green: the word is correct.
-• Yellow: a tajweed note. Tap the word to see it.
+• Yellow: a tajweed note. Tap the word to see the rule and how to correct it.
 • Red: a word you skipped or misread.
+You choose the rules to check: madd, ghunnah, shaddah, letters, vowel marks and qalqalah.
 
-TAJWEED NOTES YOU CAN UNDERSTAND
-Tap a yellow word to see the rule, how long you held it, how long it should be, and how to correct it. Then listen to the word from Sheikh Mahmoud Khalil Al-Husary. You choose which rules to check: madd, ghunnah, shaddah and letters, and with the downloadable model also vowel marks and qalqalah.
-
-TEACHER MODE
-At a mistake you hear the right word at once. Repeat it and carry on. Prefer not to stop? Choose "Go on" and review your mistakes at the end.
-
-TEST YOUR HIFZ
-Hide the verses and recite from memory. Each word appears only when you recite it.
-
-RECITE TOGETHER
-Open a voice meeting for up to 4 people and share its 5-digit code. One recites, and everyone's Mushaf follows. There is no camera.
+PRACTISE ON YOUR OWN TOO
+Open a meeting by yourself, hide the verses and recite from memory. Each word appears once you recite it. The words you missed are listed in their ayah, ready to be recited again.
 
 SEARCH WITH YOUR VOICE
 Recite any verse and go straight to it.
 
-REVIEW YOUR MISTAKES
-Every word you missed is listed in its ayah, ready to be recited again.
+YOUR WEEKLY CIRCLE
+• Schedule a meeting once, weekly or monthly, and send one link for all of them.
+• Your personal meeting code never changes.
+• Add the people you recite with as friends, see who is online and invite them with one tap while both of you have the app open.
 
-MADE FOR DAILY READING
-• Mushaf pages or a verse list
-• Listen to an ayah or a single word, and download surahs for listening offline
-• Auto-scroll, light, sepia and dark themes, and adjustable text size
-• 14 languages
+THE HOST DECIDES
+Ask before anyone joins, mute everyone, remove someone, or end the meeting for all.
 
-WORKS OFFLINE, RESPECTS YOUR PRIVACY
-Your recitation is checked on your own device, without internet. A more accurate model of about 50 MB can be downloaded once. Your voice leaves the device only if you join a meeting, or if you agree to share recordings to improve the model. No account and no ads.
+RESPECTS YOUR PRIVACY
+Voice, video and messages are encrypted and go directly between the people in the meeting, or through a relay that cannot read them when there is no direct way. Meetings are not recorded. Your recitation is checked on your own device, with a speech model of about 50 MB that is downloaded once and then works offline. Your voice leaves the device only in a meeting, or if you agree to share recordings to improve the model. No account and no ads.
+
+Light, sepia and dark themes, and 14 languages.
 
 The app is an aid for practice and revision. It does not replace reciting to a qualified teacher.
 

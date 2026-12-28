@@ -1,47 +1,41 @@
 WHAT THE APP DOES
 
-Recite Quran is a practice tool for people memorising and reciting the Quran. It listens through the microphone while the user recites aloud and highlights each word on screen as it is recognised: green when pronounced correctly, red when a word is skipped or misread, and yellow when Tajweed timing (Madd, Ghunnah, Shaddah) is outside the accepted range. Tapping a word shows expected vs. recited duration in milliseconds.
+Quran Meeting is a video call for up to 4 people who recite the Quran to each other. Inside the meeting everyone can open the same Mushaf (Quran book). When one person recites, the app listens on that person's device, marks each word (green: correct, red: skipped or misread, yellow: a tajweed note), and the pages of the others follow.
 
-Target audience: students of Quranic memorisation (hifz) and anyone revising recitation. It is a private practice aid, not a religious authority, reporting measured timing without ruling on recitation validity.
+Target audience: students of Quranic memorisation (hifz), teachers and families. It is a practice aid, not a religious authority.
 
 HOW TO TEST IT
 
-No account, login, or credentials needed. No paid content, subscriptions, in-app purchases or ads.
+No account, login or credentials needed. No paid content, subscriptions, in-app purchases or ads.
 
-1. Launch app and allow microphone access.
-2. Select any surah from the list.
-3. Tap the microphone button and recite verses aloud.
-4. Words highlight in real time: green (correct), red (skipped/misread), yellow (Tajweed timing). Tap yellow words for details.
-5. Tajweed button: choose the rules to check, and what happens at a mistake. "Repeat" plays the right word, then waits for the user to repeat it. "Go on" only marks the word.
-6. Meeting button (needs two devices): on the first tap New meeting, then Invite. On the second enter the 5-digit code. When one person taps Recite, the others hear the recitation and their page follows it.
+With one device:
+1. Tap New meeting, enter any name and allow the microphone (and the camera, if you turn it on).
+2. In the meeting tap Mushaf. The first time, the app offers to download its speech model (about 50 MB).
+3. Tap Recite and recite the verses on the page aloud. The words are marked as you go. Tap a yellow word for its tajweed note.
+4. Tap Leave to end the meeting.
 
-MEETINGS
+With a second device: enter the 5-digit code of the meeting, or open its link. Both see and hear each other. When one taps Mushaf and Recite, the page of the other follows.
 
-A meeting is a private voice call for up to 4 people who were given its 5-digit code. There is no camera or video, no text chat, no profiles, no public list of meetings and no way to find or contact strangers. Meetings are not recorded or stored. Anyone can mute or leave at any time.
+NOTE FOR REVIEWER: The app responds only to recited Quranic Arabic. If you do not recite Arabic, play a recording of the verses aloud from another device held near the iPhone.
 
-NOTE FOR REVIEWER: The app only responds to recited Quranic Arabic (the on-device model is trained exclusively on it). If you do not recite Arabic, you can test it completely by playing a recording of the chosen verses aloud from a second device held near the iPhone.
+MEETINGS, CHAT AND FRIENDS
+
+A meeting is private: only people who were given its 5-digit code or link can enter, and the host can turn on "Ask before anyone joins". There is no public list of meetings and no way to search for or contact strangers. Inside a meeting there are voice, optional camera video and a text chat. Meetings and messages are not recorded or stored on a server. The host can mute everyone, remove a person or end the meeting; everyone can leave at any time. A person met in a meeting can be added as a friend if both agree, and can be removed again. Friends see each other online and can invite each other while the app is open.
 
 EXTERNAL SERVICES USED
 
-- Recitation Audio: Public domain verse recordings (Mahmoud Khalil Al-Husary) streamed/cached on-demand from everyayah.com for playback.
-- Speech recognition (on-device): a bundled Zipformer CTC acoustic model, and a more accurate Quran Lab model of about 50 MB that the user can choose to download once. Recitation is checked on the device; audio is not sent anywhere to be checked.
-- Meetings: encrypted WebRTC voice, directly between the participants or through a TURN relay when a direct connection is not possible. Public signaling relays only introduce the devices to each other.
-- Quran Lab: its software sends usage counts and technical information without audio. It may ask whether the user wants to share recordings to improve its models; nothing is shared unless the user agrees.
-- Privacy: No tracking, no user accounts, no ads. Microphone audio leaves the device only in a meeting the user joined, or if the user agreed to share recordings with Quran Lab.
+- Meetings: encrypted WebRTC voice, video and data, directly between the participants or through a TURN relay when a direct connection is not possible. Public signaling relays only introduce the devices to each other, with encrypted messages.
+- Quran Lab: provides the speech model, which runs on the device. Its software sends usage counts and technical information without audio. It may ask whether the user wants to share recordings to improve its models; nothing is shared unless the user agrees.
+- Privacy: no tracking, no user accounts, no ads. Microphone audio leaves the device only in a meeting the user joined, or if the user agreed to share recordings with Quran Lab.
 
 REGIONAL DIFFERENCES
 
-None. Identical globally. The interface is available in 14 languages.
+None. The interface is available in 14 languages.
 
-THIRD-PARTY MATERIAL AND LICENSING
+THIRD-PARTY MATERIAL
 
-All bundled third-party assets permit free distribution:
-
-1. Quranic typeface: KFGQPC Hafs Smart (King Fahd Glorious Quran Printing Complex). Embedded unmodified under its free-use license.
-2. Acoustic model: Quran-Lab zipformer_p-arabic-v3 (Quran-Lab No-Profit License 1.2), permitted for free, non-monetised software.
-3. Text & phonetics: Derived from open-source quran-transcript and Quranic Universal Aligner projects.
-Open source repository: github.com/Recite-Quran/Natlu
+Quranic typeface: KFGQPC Hafs Smart (King Fahd Glorious Quran Printing Complex), embedded unmodified under its free-use license.
 
 PERMISSIONS
 
-Microphone only: requested upon starting recitation, voice search or a meeting. The camera is never opened: its usage description is present only because the WebRTC library refers to the camera API.
+Microphone: requested for a meeting, recitation or voice search. Camera: requested only when the user turns it on in a meeting.

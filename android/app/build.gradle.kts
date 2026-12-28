@@ -26,10 +26,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     defaultConfig {
         applicationId = "com.recitequran.app"
         minSdk = 24
@@ -76,14 +72,13 @@ android {
 
     packaging {
         jniLibs {
-            pickFirsts.add("**/libonnxruntime.so")
             pickFirsts.add("**/libc++_shared.so")
             useLegacyPackaging = true
         }
     }
 
     androidResources {
-        noCompress += listOf("onnx", "txt", "json", "npy")
+        noCompress += "json"
     }
 }
 
@@ -91,13 +86,19 @@ if (findProperty("backgroundCalls") == "true") androidComponents.onVariants {
     it.sources.manifests.addStaticManifestFile("src/backgroundCalls/AndroidManifest.xml")
 }
 
-// Without the key a store release would use the offline engine on every phone.
+// Without the key a store release could not follow anyone's recitation.
 // A clone has no key.properties and builds without a key.
 if (rootProject.file("key.properties").exists()) gradle.taskGraph.whenReady {
     val defines = (findProperty("dart-defines") as String? ?: "").split(",")
         .map { String(Base64.getDecoder().decode(it)) }
     check(!hasTask(":app:compileFlutterBuildRelease") || defines.any { it.startsWith("QURANLAB_KEY=qlk_") }) {
         "No QURANLAB_KEY: build with --dart-define-from-file=quranlab.json"
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 

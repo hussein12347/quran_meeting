@@ -1,17 +1,17 @@
 {
     "id": "recite-quran-app",
-    "name": "Recite Quran - اتلو القران",
-    "short_name": "اتلو القران",
+    "name": "Quran Meeting - اجتماع القرآن",
+    "short_name": "اجتماع القرآن",
     "lang": "ar",
     "dir": "rtl",
     "start_url": "./?source=pwa",
     "scope": "./",
     "display": "standalone",
     "display_override": ["standalone", "window-controls-overlay"],
-    "background_color": "#123640",
-    "theme_color": "#335c86",
-    "description": "استمع وتتبع تلاوة القرآن الكريم بالذكاء الاصطناعي على جهازك بدون إنترنت.",
-    "orientation": "portrait-primary",
+    "background_color": "#113e9e",
+    "theme_color": "#0a1e52",
+    "description": "اجتماعات فيديو لتلاوة القرآن معاً حتى ٤ أشخاص، بمصحف واحد يتابع من يتلو.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

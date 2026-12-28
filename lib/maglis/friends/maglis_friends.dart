@@ -11,9 +11,10 @@ import 'friend_store.dart';
 enum FriendCallState { ringingThere, ringingHere, joining }
 
 /// Why a call came to nothing.
-enum FriendCallEnd { noAnswer, declined, busy, failed }
+enum FriendCallEnd { noAnswer, declined, busy, full, failed }
 
-/// A friend is asked into the meeting [code].
+/// One of two friends asks the other one into the meeting [code]. Without a
+/// code they ask to be let into the meeting the other one is in.
 class FriendCall {
   final String id;
   final MaglisFriend friend;
@@ -21,6 +22,8 @@ class FriendCall {
   final FriendCallState state;
 
   const FriendCall(this.id, this.friend, this.code, this.state);
+
+  bool get asksToJoin => code.isEmpty;
 }
 
 /// Somebody in the meeting wants to be friends.
@@ -94,14 +97,31 @@ class MaglisFriends extends ChangeNotifier {
   Timer? _callTimer;
 
   /// What we said to calls, as they ring until they have heard it.
-  final Map<String, String> _answers = {};
+  final Map<String, (String type, Map<String, dynamic> more)> _answers = {};
 
-  /// Friends who are here come first.
-  List<MaglisFriend> get friends => List.of(_store.friends)
-    ..sort((a, b) => isOnline(a) != isOnline(b)
-        ? (isOnline(a) ? -1 : 1)
-        : a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  /// First those we called lately, then who is here, then the newest friends.
+  List<MaglisFriend> get friends {
+    final lately = _now - const Duration(days: 7).inMilliseconds;
+    (int, int) placeOf(MaglisFriend friend) => friend.calledAt > lately
+        ? (2, friend.calledAt)
+        : isOnline(friend)
+            ? (1, friend.calledAt)
+            : (0, friend.addedAt);
+    return List.of(_store.friends)
+      ..sort((a, b) {
+        final (groupA, timeA) = placeOf(a);
+        final (groupB, timeB) = placeOf(b);
+        if (groupA != groupB) return groupB - groupA;
+        if (timeA != timeB) return timeB.compareTo(timeA);
+        return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+      });
+  }
+
+  static int get _now => DateTime.now().millisecondsSinceEpoch;
+
   bool isOnline(MaglisFriend friend) => _heard.containsKey(friend.id);
+  bool isInMeeting(MaglisFriend friend) =>
+      isOnline(friend) && _marks.containsKey(friend.id);
   List<FriendRequest> get requests => List.unmodifiable(_requests);
   FriendCall? get call => _call;
 
@@ -109,6 +129,7 @@ class MaglisFriends extends ChangeNotifier {
   void showForTesting({
     List<MaglisFriend> friends = const [],
     Set<String> online = const {},
+    Set<String> inMeeting = const {},
     List<FriendRequest> requests = const [],
     FriendCall? call,
   }) {
@@ -116,6 +137,9 @@ class MaglisFriends extends ChangeNotifier {
     _heard
       ..clear()
       ..addAll({for (final id in online) id: _beats});
+    _marks
+      ..clear()
+      ..addAll({for (final id in inMeeting) id: ''});
     _requests
       ..clear()
       ..addAll(requests);
@@ -147,15 +171,21 @@ class MaglisFriends extends ChangeNotifier {
   set isAppVisible(bool value) {
     if (_isAppVisible == value) return;
     _isAppVisible = value;
-    if (!value && _call?.state == FriendCallState.ringingHere) _finishCall();
+    if (!value && !_maglis.inSession) {
+      if (_call?.state == FriendCallState.ringingHere) _finishCall();
+      // Nobody gets into a meeting without seeing it.
+      if (_call case FriendCall(state: FriendCallState.ringingThere)) hangUp();
+    }
     _follow();
   }
 
-  /// Whoever has no friends needs no connection. Whoever calls keeps it, to
-  /// look something up in another app meanwhile.
+  /// Whoever has no friends needs no connection. Whoever calls or is in a
+  /// meeting keeps it, to look something up in another app meanwhile.
   void _follow() {
     final isWanted = _isReady &&
-        (_isAppVisible || _call?.state == FriendCallState.ringingThere) &&
+        (_isAppVisible ||
+            _maglis.inSession ||
+            _call?.state == FriendCallState.ringingThere) &&
         (_store.friends.isNotEmpty || _store.asks.isNotEmpty);
     if (isWanted == (_line != null)) return;
     if (isWanted) {
@@ -238,14 +268,12 @@ class MaglisFriends extends ChangeNotifier {
     var friend = _friend(from);
     if (friend == null) {
       if (!isAnswer) return;
-      friend = _keep(MaglisFriend(id: from, name: name));
+      friend = _add(MaglisFriend(id: from, name: name));
       _tell('here', [friend]);
       onAdded?.call(friend);
-    } else if (isAnswer ||
-        friend.token != null ||
-        name.isNotEmpty && name != friend.name) {
-      friend = _keep(
-          MaglisFriend(id: from, name: name.isEmpty ? friend.name : name));
+    } else if (friend.rename(name) || isAnswer || friend.token != null) {
+      friend.token = null;
+      _save();
     }
 
     final type = message['t'];
@@ -264,8 +292,8 @@ class MaglisFriends extends ChangeNotifier {
           if (message['r'] case final String code) _onRing(friend, id, code);
         case 'stop':
           _onStop(friend, id);
-        case 'yes' || 'no' || 'busy':
-          _onAnswer(friend, id, type as String);
+        case 'yes' || 'no' || 'busy' || 'full' || 'gone':
+          _onAnswer(friend, id, type as String, message['r']);
       }
     }
     notifyListeners();
@@ -308,7 +336,13 @@ class MaglisFriends extends ChangeNotifier {
     final friend = MaglisFriend(
         id: id, name: MaglisFriend.cleanName(data['n']), token: token);
     // They may have removed us, or lost their list.
-    if (_friend(id) != null) return _tell('hi', [_keep(friend)]);
+    if (_friend(id) case final known?) {
+      known
+        ..rename(friend.name)
+        ..token = token;
+      _save();
+      return _tell('hi', [known]);
+    }
     // One request from each person.
     _requests.removeWhere(
         (request) => request.friend.id == id || request.peerId == peerId);
@@ -322,7 +356,7 @@ class MaglisFriends extends ChangeNotifier {
   void answerRequest(FriendRequest request, {required bool isWelcome}) {
     if (!_requests.remove(request)) return;
     if (isWelcome) {
-      final friend = _keep(request.friend);
+      final friend = _add(request.friend);
       _follow();
       _tell('hi', [friend]);
       onAdded?.call(friend);
@@ -344,11 +378,15 @@ class MaglisFriends extends ChangeNotifier {
     notifyListeners();
   }
 
-  MaglisFriend _keep(MaglisFriend friend) {
-    final place = _store.friends.indexWhere((other) => other.id == friend.id);
-    place < 0
-        ? _store.friends.add(friend)
-        : _store.friends[place] = friend;
+  /// Only for us. With an empty name they are called what they call themselves.
+  void setAlias(MaglisFriend friend, String alias) {
+    friend.alias = MaglisFriend.cleanName(alias);
+    _save();
+    notifyListeners();
+  }
+
+  MaglisFriend _add(MaglisFriend friend) {
+    _store.friends.add(friend..addedAt = _now);
     _save();
     return friend;
   }
@@ -365,11 +403,18 @@ class MaglisFriends extends ChangeNotifier {
       _maglis.inSession ? _markOf(_maglis.localPeerId) : null;
 
   void _onMeetingChanged() {
-    if (_call case final call?
-        when call.state == FriendCallState.ringingThere &&
-            _maglis.roomCode != call.code) {
-      _tell('stop', [call.friend], {'c': call.id});
-      _finishCall(); // We left.
+    switch (_call) {
+      // We left, or went into another meeting than theirs.
+      case FriendCall(state: FriendCallState.ringingThere) && final call
+          when _maglis.roomCode != call.code:
+        _tell('stop', [call.friend], {'c': call.id});
+        _finishCall();
+      case FriendCall(state: FriendCallState.ringingHere, asksToJoin: true) &&
+              final call
+          when !_maglis.inSession:
+        _answer(call.friend, call.id, 'gone');
+        _finishCall();
+      default:
     }
     final mark = _ownMark;
     if (mark == _toldMark) return;
@@ -378,6 +423,7 @@ class MaglisFriends extends ChangeNotifier {
     _asked.clear();
     _declined.clear();
     _tell('here', _online);
+    _follow();
   }
 
   // ── Calling ───────────────────────────────────────────────────────────────
@@ -385,9 +431,18 @@ class MaglisFriends extends ChangeNotifier {
   /// Rings [friend] until they answer. We are in the meeting already, so that
   /// they find it as soon as they accept.
   void ring(MaglisFriend friend) {
-    if (!_isReady || _call != null || !_maglis.inSession) return;
-    final call = _call = FriendCall(_newWord(), friend, _maglis.roomCode,
-        FriendCallState.ringingThere);
+    if (_maglis.inSession) _ring(friend, _maglis.roomCode);
+  }
+
+  /// Asks [friend] until they let us into the meeting they are in.
+  void askToJoin(MaglisFriend friend) {
+    if (!_maglis.inSession && !_maglis.isStarting) _ring(friend, '');
+  }
+
+  void _ring(MaglisFriend friend, String code) {
+    if (!_isReady || _call != null) return;
+    final call = _begin(
+        FriendCall(_newWord(), friend, code, FriendCallState.ringingThere));
     int rings = 0;
     void ringOnce() {
       if (rings++ >= _mostRings) {
@@ -402,29 +457,46 @@ class MaglisFriends extends ChangeNotifier {
     notifyListeners();
   }
 
+  FriendCall _begin(FriendCall call) {
+    call.friend.calledAt = _now;
+    _save();
+    return _call = call;
+  }
+
   void _onRing(MaglisFriend friend, String id, String code) {
-    if (_answers[id] case final answer?) {
-      return _tell(answer, [friend], {'c': id}); // They have not heard it yet.
+    if (_answers[id] case (final type, final more)?) {
+      return _tell(type, [friend], more); // They have not heard it yet.
     }
     final call = _call;
     if (call?.id == id) {
       if (call!.state == FriendCallState.ringingHere) _expectNextRing();
       return;
     }
+    if (code.isEmpty) return _onAskToJoin(friend, id);
     final isBoth = call?.state == FriendCallState.ringingThere &&
         call?.friend.id == friend.id;
     // We called each other in the same moment: the lower ID stays where it is,
-    // and the other one comes.
-    if (isBoth && _id.compareTo(friend.id) < 0) return;
+    // and the other one comes. Whoever wants to join comes anyway.
+    if (isBoth && !call!.asksToJoin && _id.compareTo(friend.id) < 0) return;
     if (_maglis.inSession && _maglis.roomCode == code) {
       return _answer(friend, id, 'yes');
     }
     if (!isBoth && (call != null || _maglis.inSession || _maglis.isStarting)) {
       return _answer(friend, id, 'busy');
     }
-    _call = FriendCall(id, friend, code, FriendCallState.ringingHere);
+    _begin(FriendCall(id, friend, code, FriendCallState.ringingHere));
     _expectNextRing();
     isBoth ? unawaited(accept()) : FriendRing.start();
+  }
+
+  /// Makes no sound: we are in the middle of a meeting.
+  void _onAskToJoin(MaglisFriend friend, String id) {
+    if (!_maglis.inSession) return _answer(friend, id, 'gone');
+    if (_maglis.participantCount >= 4) return _answer(friend, id, 'full');
+    if (_call != null) return; // They ask again in a moment.
+    _begin(FriendCall(id, friend, '', FriendCallState.ringingHere));
+    _expectNextRing();
+    _maglis.onJoinRequest?.call();
   }
 
   void _expectNextRing() {
@@ -432,28 +504,36 @@ class MaglisFriends extends ChangeNotifier {
     _callTimer = Timer(_ringSilence, _finishCall);
   }
 
-  void _answer(MaglisFriend friend, String id, String answer) {
-    _remember(id, answer);
-    _tell(answer, [friend], {'c': id});
+  void _answer(MaglisFriend friend, String id, String type, {String? code}) {
+    final more = {'c': id, 'r': ?code};
+    _remember(id, type, more);
+    _tell(type, [friend], more);
   }
 
-  void _remember(String id, String answer) {
-    _answers[id] = answer;
+  void _remember(String id, String type, Map<String, dynamic> more) {
+    _answers[id] = (type, more);
     if (_answers.length > _mostAnswers) _answers.remove(_answers.keys.first);
   }
 
   Future<void> accept() async {
     final call = _call;
-    if (call?.state != FriendCallState.ringingHere) return;
+    if (call == null || call.state != FriendCallState.ringingHere) return;
+    if (call.asksToJoin) {
+      _answer(call.friend, call.id, 'yes', code: _maglis.roomCode);
+      return _finishCall();
+    }
+    _answer(call.friend, call.id, 'yes');
+    await _join(call, call.code);
+  }
+
+  Future<void> _join(FriendCall call, String code) async {
     _callTimer?.cancel();
     FriendRing.stop();
-    _call = FriendCall(
-        call!.id, call.friend, call.code, FriendCallState.joining);
-    _answer(call.friend, call.id, 'yes');
+    _call = FriendCall(call.id, call.friend, code, FriendCallState.joining);
     notifyListeners();
     var isIn = false;
     try {
-      isIn = await onJoin?.call(call.code) ?? false;
+      isIn = await onJoin?.call(code) ?? false;
     } catch (_) {}
     if (_call?.id != call.id) return; // Ended meanwhile.
     _finishCall();
@@ -480,7 +560,8 @@ class MaglisFriends extends ChangeNotifier {
   }
 
   void _onStop(MaglisFriend friend, String id) {
-    _remember(id, 'no'); // A ring that comes late does not start it again.
+    // A ring that comes late does not start it again.
+    _remember(id, 'no', {'c': id});
     final call = _call;
     if (call?.id != id || call?.friend.id != friend.id) return;
     if (call!.state == FriendCallState.ringingThere) return;
@@ -491,13 +572,23 @@ class MaglisFriends extends ChangeNotifier {
     }
   }
 
-  void _onAnswer(MaglisFriend friend, String id, String answer) {
+  void _onAnswer(MaglisFriend friend, String id, String answer, Object? code) {
     final call = _call;
     if (call?.id != id || call?.friend.id != friend.id) return;
     if (call!.state != FriendCallState.ringingThere) return;
-    if (answer == 'yes') return _finishCall();
-    _giveUp(call,
-        answer == 'busy' ? FriendCallEnd.busy : FriendCallEnd.declined);
+    if (answer == 'yes') {
+      if (!call.asksToJoin) return _finishCall();
+      if (code is String) return unawaited(_join(call, code));
+    }
+    _giveUp(
+      call,
+      switch (answer) {
+        'no' => FriendCallEnd.declined,
+        'busy' => FriendCallEnd.busy,
+        'full' => FriendCallEnd.full,
+        _ => FriendCallEnd.failed,
+      },
+    );
   }
 
   void _giveUp(FriendCall call, FriendCallEnd reason) {
@@ -508,7 +599,9 @@ class MaglisFriends extends ChangeNotifier {
 
   /// The meeting was only opened for them, unless somebody else came.
   void _leaveRoomOf(FriendCall call) {
-    if (_maglis.roomCode == call.code && _maglis.participantCount <= 1) {
+    if (!call.asksToJoin &&
+        _maglis.roomCode == call.code &&
+        _maglis.participantCount <= 1) {
       unawaited(_maglis.leaveSession());
     }
   }

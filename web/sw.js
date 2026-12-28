@@ -1,13 +1,11 @@
-// Service worker of Recite Quran (اتلو القران). It keeps one whole release, so
+// Service worker of Quran Meeting (اجتماع القرآن). It keeps one whole release, so
 // the site opens at once, works offline and never mixes files of two releases.
 // The next release is fetched while the site is open and used from the start
 // after that. It must not add a Cross-Origin-Embedder-Policy: that blocks Quran
 // Lab's engine frame.
 
 const RELEASE = 'dev'; // Put in by web/scripts/package_release.js.
-const CACHE_NAME = `recite-quran-pwa-${RELEASE}`;
-// Recitations, which the app keeps itself (lib/audio/web) for every release.
-const AUDIO_CACHE_NAME = 'recite-quran-audio';
+const CACHE_NAME = `quran-meeting-${RELEASE}`;
 
 // Quran Lab's hosted web SDK loader. The Flutter page loads it as a
 // cross-origin <script> on every start, even when the model is already
@@ -97,7 +95,7 @@ async function install() {
 
 async function activate() {
   const names = await caches.keys();
-  await Promise.all(names.filter((name) => name !== CACHE_NAME && name !== AUDIO_CACHE_NAME).map((name) => caches.delete(name)));
+  await Promise.all(names.filter((name) => name !== CACHE_NAME).map((name) => caches.delete(name)));
   await self.clients.claim();
 }
 
@@ -119,11 +117,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Left to the browser: other sites, room links, audio (read in ranges), and
-  // models and Mushaf pages, which the app keeps itself.
+  // Left to the browser: other sites, room links, and Mushaf pages, which the app
+  // keeps itself.
   if (url.origin !== self.location.origin ||
       (request.mode === 'navigate' && url.pathname !== '/') ||
-      /^\/(api\/|download-model)|\.mp3$/.test(url.pathname)) {
+      url.pathname.startsWith('/api/')) {
     return;
   }
 

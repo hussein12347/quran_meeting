@@ -20,6 +20,7 @@ import 'package:the_great_quran/ui/onboarding_screen.dart';
 import 'package:the_great_quran/ui/tracking_screen.dart';
 import 'package:the_great_quran/ui/widgets/dialogs/voice_search_dialog.dart';
 import 'package:the_great_quran/ui/widgets/mic_bar.dart';
+import 'package:the_great_quran/ui/zoom/zoom_home_screen.dart';
 
 import 'fakes.dart';
 
@@ -100,36 +101,37 @@ void main() {
         });
         mic = RecordPlatform.instance = FakeMicrophone();
         await tester.runAsync(app.load);
+        int engines = 0;
         await tester.pumpWidget(MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           home: RecitationOrchestrator(
-            engineFactory: (_, _) => engine = FakeEngine(
-              initError: engineInitError,
-            )..repository = repository,
+            engineFactory: (_, _) {
+              engines++;
+              return engine = FakeEngine(initError: engineInitError)
+                ..repository = repository;
+            },
           ),
         ));
-        // The app is ready once the splash screen is gone and the Quran text is
-        // read, which takes real time; only then does the engine start.
+        await wait(tester);
+        // The app opens at its start page, and the Mushaf button starts the
+        // engine, once the pages and the Quran text are read. That takes real
+        // time.
+        expect(engines, 0);
+        tester
+            .widget<ZoomHomeScreen>(find.byType(ZoomHomeScreen))
+            .onOpenMushaf();
         for (int i = 0;
             i < 100 &&
-                (find
-                        .byType(TrackingScreen, skipOffstage: false)
-                        .evaluate()
-                        .isEmpty ||
-                    engine.initCalls == 0);
+                (engines == 0 ||
+                    engine.initCalls == 0 ||
+                    !MushafProvider.instance.isReady);
             i++) {
           await tester.runAsync(
               () => Future<void>.delayed(const Duration(milliseconds: 50)));
           await tester.pump(const Duration(milliseconds: 50));
         }
         await wait(tester, 800);
-        // The meeting-first app opens onto Zoom Home; enter Mushaf for reader tests.
-        final mushafBtn = find.text('Mushaf');
-        if (mushafBtn.evaluate().isNotEmpty) {
-          await tester.tap(mushafBtn.first);
-          await tester.pump();
-        }
-        await wait(tester);
+        expect(engines, 1);
         try {
           await body(tester);
         } finally {

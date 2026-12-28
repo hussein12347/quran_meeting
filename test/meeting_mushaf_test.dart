@@ -130,7 +130,9 @@ class _Stream implements MediaStream {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final repository = QuranRepository();
-  late FakeEngine engine;
+
+  /// Every engine the app has made, the newest last.
+  final engines = <FakeEngine>[];
   late _Net net;
   late MaglisActiveSession session;
 
@@ -172,6 +174,17 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pump(const Duration(milliseconds: 50));
     }
+  }
+
+  /// Waits for what takes real time, such as reading a file.
+  Future<void> until(WidgetTester tester, bool Function() isDone) async {
+    for (int i = 0; i < 100 && !isDone(); i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(isDone(), isTrue);
   }
 
   void put(String id, MaglisPeerMeta meta) {
@@ -235,6 +248,28 @@ void main() {
     ),
   );
 
+  /// Presses the Mushaf button, in the meeting or on the start page, and waits
+  /// for the pages and the engine.
+  Future<void> openMushaf(WidgetTester tester, {bool hasEngine = true}) async {
+    final room = find.byType(ZoomSessionScreen);
+    room.evaluate().isEmpty
+        ? tester
+              .widget<ZoomHomeScreen>(find.byType(ZoomHomeScreen))
+              .onOpenMushaf()
+        : tester.widget<ZoomSessionScreen>(room).onOpenMushaf();
+    await tester.pump();
+    // Also waits for the Quran text: a load that this test leaves unfinished
+    // would never finish for the next one.
+    await until(
+      tester,
+      () =>
+          MushafProvider.instance.isReady &&
+          screen(tester).repository.isLoaded &&
+          (!hasEngine || engines.isNotEmpty && engines.last.cacheChecks > 0),
+    );
+    await wait(tester, 800);
+  }
+
   Finder inStrip(Finder what) =>
       find.descendant(of: find.byType(MeetingStrip), matching: what);
 
@@ -244,6 +279,7 @@ void main() {
     Future<void> Function(WidgetTester tester) body, {
     bool isConfigured = true,
     Object? engineError,
+    FakeEngine Function()? makeEngine,
     Size size = phone,
     bool atMushaf = true,
     AppLanguage language = AppLanguage.en,
@@ -263,7 +299,13 @@ void main() {
       ..setTheme(theme);
     app.currentMushafPage.value = 1;
     await hints.reset();
-    engine = FakeEngine(initError: engineError)..repository = repository;
+    engines.clear();
+    FakeEngine newEngine() {
+      final engine = makeEngine?.call() ?? FakeEngine(initError: engineError);
+      engines.add(engine..repository = repository);
+      return engine;
+    }
+
     await tester.pumpWidget(
       RepaintBoundary(
         key: shotKey,
@@ -280,33 +322,14 @@ void main() {
               app.isDarkMode,
             ),
             home: RecitationOrchestrator(
-              engineFactory: isConfigured ? (_, _) => engine : null,
+              engineFactory: isConfigured ? (_, _) => newEngine() : null,
             ),
           ),
         ),
       ),
     );
-    // Also waits for the Quran text: a load that this test leaves unfinished
-    // would never finish for the next one.
-    bool isReady() =>
-        find
-            .byType(TrackingScreen, skipOffstage: false)
-            .evaluate()
-            .isNotEmpty &&
-        screen(tester).repository.isLoaded &&
-        (!isConfigured || engine.initCalls > 0);
-    for (int i = 0; i < 100 && !isReady(); i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(isReady(), isTrue);
     await wait(tester, 800);
-    if (atMushaf) {
-      tester.widget<ZoomHomeScreen>(find.byType(ZoomHomeScreen)).onOpenMushaf();
-      await wait(tester);
-    }
+    if (atMushaf) await openMushaf(tester, hasEngine: isConfigured);
     try {
       await body(tester);
     } finally {
@@ -323,11 +346,12 @@ void main() {
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   Future<void> openRoom(WidgetTester tester) async {
-    tester
-        .widget<MeetingOverMushaf>(
-          find.byType(MeetingOverMushaf, skipOffstage: false),
-        )
-        .onReturn();
+    final home = find.byType(ZoomHomeScreen);
+    home.evaluate().isEmpty
+        ? tester
+              .widget<MeetingOverMushaf>(find.byType(MeetingOverMushaf))
+              .onReturn()
+        : tester.widget<ZoomHomeScreen>(home).onOpenActiveSession();
     await wait(tester, 600);
     expect(find.byType(ZoomSessionScreen), findsOneWidget);
   }
@@ -512,19 +536,7 @@ void main() {
   });
 
   group('without recognition', () {
-    void nothingAboutReciting(WidgetTester tester) {
-      expect(bar(tester).reciteKey, ReciteKey.none);
-      final dock = find.byType(BottomActionBar);
-      for (final what in [
-        find.byIcon(Icons.mic_rounded),
-        find.byType(ReciteIcon),
-        find.byIcon(Icons.record_voice_over_rounded),
-        find.byIcon(Icons.record_voice_over_outlined),
-        find.text(en.dockRecite),
-        find.text(en.dockTajweed),
-      ]) {
-        expect(find.descendant(of: dock, matching: what), findsNothing);
-      }
+    void noHintsAboutReciting() {
       for (final hint in [
         FeatureHint.recite,
         FeatureHint.voiceSearch,
@@ -539,16 +551,26 @@ void main() {
       ('not supported', true, unsupported),
     ]) {
       inApp(
-        '$name: there is only the Mushaf',
+        '$name: the record button is there, and says why it cannot',
         isConfigured: isConfigured,
         engineError: error,
         (tester) async {
-          nothingAboutReciting(tester);
+          final dock = find.byType(BottomActionBar);
+          Finder inDock(Finder what) =>
+              find.descendant(of: dock, matching: what);
+          noHintsAboutReciting();
           expect(app.bannerNotifier.value, isNull);
+          expect(inDock(find.byIcon(Icons.mic_rounded)), findsOneWidget);
           await shoot(tester, 'alone_without_${name.replaceAll(' ', '_')}');
           meet();
           await wait(tester);
-          nothingAboutReciting(tester);
+          noHintsAboutReciting();
+          expect(app.bannerNotifier.value, isNull);
+          await tester.tap(inDock(find.byType(ReciteIcon)));
+          await wait(tester);
+          expect(screen(tester).isRecording, isFalse);
+          expect(screen(tester).isLoadingEngine, isFalse);
+          expect(find.byType(AppBannerCard), findsOneWidget);
           await shoot(tester, 'meeting_without_${name.replaceAll(' ', '_')}');
         },
       );
@@ -689,8 +711,9 @@ void main() {
       expect(maglis.inSession, isFalse);
       expect(find.byType(ZoomEndLeaveSheet), findsNothing);
       expect(find.text(en.meetingYouLeft), findsOneWidget);
-      // The Mushaf stays open.
+      // The Mushaf stays open, with nothing that listens any more.
       expect(find.byType(TrackingScreen), findsOneWidget);
+      expect(engines.single.destroyed, isTrue);
     });
 
     inApp('the host can end it for everyone', (tester) async {
@@ -740,10 +763,7 @@ void main() {
       expect(find.text(en.leave).hitTestable(), findsOneWidget);
       await shoot(tester, 'banner_room');
 
-      tester
-          .widget<ZoomSessionScreen>(find.byType(ZoomSessionScreen))
-          .onOpenMushaf();
-      await wait(tester);
+      await openMushaf(tester);
       maglis.onPersonJoined!('');
       await isShownOnce(en.meetingPeerJoined);
       expect(
@@ -847,6 +867,222 @@ void main() {
     });
   });
 
+  group('the engines', () {
+    final pages = MushafProvider.instance;
+    final mushaf = find.byType(TrackingScreen, skipOffstage: false);
+    final loading = find.text(en.enginePreparing);
+
+    void expectNothingRuns() {
+      expect(mushaf, findsNothing);
+      expect(pages.isReady, isFalse);
+      expect(pages.cachedPages, isEmpty);
+      expect(engines.where((e) => !e.destroyed), isEmpty);
+    }
+
+    Future<void> leave(WidgetTester tester) async {
+      unawaited(maglis.leaveSession());
+      await wait(tester, 800);
+      expect(maglis.inSession, isFalse);
+    }
+
+    inApp('start with the Mushaf button, not with the app or a meeting', (
+      tester,
+    ) async {
+      pages.close();
+      await wait(tester, 3000);
+      expectNothingRuns();
+      meet();
+      await openRoom(tester);
+      await wait(tester, 3000);
+      expectNothingRuns();
+      expect(engines, isEmpty);
+
+      await openMushaf(tester);
+      expect(engines.single.initCalls, 1);
+      expect(engines.single.isInitialized, isTrue);
+      expect(bar(tester).reciteKey, ReciteKey.besideMute);
+      expect(find.byType(ReciteIcon).hitTestable(), findsOneWidget);
+      await tester.tap(find.byType(ReciteIcon));
+      await wait(tester);
+      expect(screen(tester).isRecording, isTrue);
+      screen(tester).onToggleRecord();
+      await wait(tester);
+    }, atMushaf: false);
+
+    inApp('stay for the whole meeting, and end with it', (tester) async {
+      meet();
+      await openRoom(tester);
+      await openMushaf(tester);
+      final view = tester.state(find.byType(MushafView));
+      await openRoom(tester);
+      expect(engines.single.destroyed, isFalse);
+      await openMushaf(tester);
+      expect(tester.state(find.byType(MushafView)), same(view));
+      expect(engines.single.initCalls, 1);
+
+      await openRoom(tester);
+      await leave(tester);
+      expect(find.byType(ZoomHomeScreen), findsOneWidget);
+      expect(engines, hasLength(1));
+      expectNothingRuns();
+
+      // The next meeting starts them again.
+      meet();
+      await openRoom(tester);
+      expectNothingRuns();
+      await openMushaf(tester);
+      expect(engines, hasLength(2));
+      expect(engines.last.isInitialized, isTrue);
+      await tester.tap(find.byType(ReciteIcon));
+      await wait(tester);
+      expect(screen(tester).isRecording, isTrue);
+
+      // Also when it is left from the start page, during a recitation.
+      await tester.binding.handlePopRoute();
+      await wait(tester, 600);
+      await tester.binding.handlePopRoute();
+      await wait(tester, 600);
+      expect(find.byType(ZoomHomeScreen), findsOneWidget);
+      expect(engines.last.destroyed, isFalse);
+      await leave(tester);
+      expectNothingRuns();
+    }, atMushaf: false);
+
+    inApp('a page still being read goes when the Mushaf is closed', (
+      tester,
+    ) async {
+      meet();
+      await wait(tester);
+      await leave(tester);
+      expect(engines.single.destroyed, isTrue);
+      expect(find.byType(MushafView), findsOneWidget);
+      expect(pages.isReady, isTrue);
+      // It can still follow a recitation, with an engine of its own.
+      await tester.tap(find.byIcon(Icons.mic_rounded));
+      await wait(tester);
+      expect(engines, hasLength(2));
+      expect(screen(tester).isRecording, isTrue);
+
+      await tester.binding.handlePopRoute();
+      await wait(tester, 600);
+      expect(find.byType(ZoomHomeScreen), findsOneWidget);
+      expectNothingRuns();
+    });
+
+    for (final isPressed in [false, true]) {
+      final gate = Completer<void>();
+      inApp(
+        'left while they start${isPressed ? ' for a recitation' : ''}',
+        atMushaf: false,
+        makeEngine: () => FakeEngine(initGate: engines.isEmpty ? gate : null),
+        (tester) async {
+          meet();
+          await openRoom(tester);
+          await openMushaf(tester);
+          expect(engines.single.initCalls, 1);
+          expect(engines.single.isInitialized, isFalse);
+          if (isPressed) {
+            await tester.tap(find.byType(ReciteIcon));
+            await wait(tester);
+            expect(screen(tester).isLoadingEngine, isTrue);
+          }
+          await openRoom(tester);
+          await leave(tester);
+          gate.complete();
+          await wait(tester);
+          expectNothingRuns();
+          expect(app.bannerNotifier.value, isNull);
+
+          meet();
+          await openRoom(tester);
+          await openMushaf(tester);
+          expect(engines, hasLength(2));
+          expect(engines.last.isInitialized, isTrue);
+          expect(loading, findsNothing);
+          await tester.tap(find.byType(ReciteIcon));
+          await wait(tester);
+          expect(screen(tester).isRecording, isTrue);
+          screen(tester).onToggleRecord();
+          await wait(tester);
+        },
+      );
+    }
+
+    final gate = Completer<void>();
+    inApp(
+      'say that they get ready, and a press meanwhile records after it',
+      makeEngine: () => FakeEngine(initGate: gate),
+      (tester) async {
+        meet();
+        await wait(tester);
+        expect(loading, findsOneWidget);
+        final recite = find.byType(ReciteIcon);
+        expect(recite.hitTestable(), findsOneWidget);
+        await shoot(tester, 'preparing');
+        await tester.tap(recite);
+        await wait(tester);
+        expect(loading, findsOneWidget);
+        expect(screen(tester).isRecording, isFalse);
+        gate.complete();
+        await wait(tester);
+        expect(loading, findsNothing);
+        expect(screen(tester).isRecording, isTrue);
+        expect(engines.single.initCalls, 1);
+        screen(tester).onToggleRecord();
+        await wait(tester);
+      },
+    );
+
+    inApp(
+      'never download a model without a question',
+      makeEngine: () => FakeEngine(cached: false),
+      (tester) async {
+        expect(engines.single.initCalls, 0);
+        expect(loading, findsNothing);
+        expect(
+          find.byIcon(Icons.mic_rounded).hitTestable(),
+          findsOneWidget,
+        );
+      },
+    );
+
+    inApp('the Mushaf opens where the meeting is by now', (tester) async {
+      pages.close();
+      meet();
+      await openRoom(tester);
+      receive(
+        const MaglisHostAction(
+          kind: MaglisHostActionKind.syncPage,
+          page: 50,
+          surah: 3,
+          ayah: 1,
+        ),
+      );
+      await wait(tester);
+      await openMushaf(tester);
+      expect(app.currentMushafPage.value, 50);
+      expect(page(tester).left, 0);
+      await openRoom(tester);
+      await leave(tester);
+
+      meet();
+      await openRoom(tester);
+      maglis.handlePacketForTesting(
+        const MaglisPacket(
+          type: MaglisPacketType.floorClaim,
+          senderId: 'yusuf',
+          cursor: (surah: 2, ayah: 6, word: null),
+          ts: 1000,
+        ),
+      );
+      await wait(tester);
+      await openMushaf(tester);
+      expect(app.currentMushafPage.value, 3);
+      expect(page(tester).left, 0);
+      expect(screen(tester).controller.recitationCoordinate, (2, 6));
+    }, atMushaf: false);
+  });
+
   inApp('Back goes from the Mushaf to the meeting to the start', (
     tester,
   ) async {
@@ -874,8 +1110,7 @@ void main() {
 
     // Without a meeting it leads from the Mushaf to the start.
     maglis.showSessionForTesting(null);
-    tester.widget<ZoomHomeScreen>(find.byType(ZoomHomeScreen)).onOpenMushaf();
-    await wait(tester, 600);
+    await openMushaf(tester);
     await tester.binding.handlePopRoute();
     await wait(tester, 600);
     expect(find.byType(ZoomHomeScreen), findsOneWidget);

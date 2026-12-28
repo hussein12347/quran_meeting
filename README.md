@@ -49,6 +49,7 @@ Inside a meeting—or solo—the app renders an offline **vector Mushaf** (`qvp_
 - **Offline vector Mushaf (`lib/mushaf/`)**: Renders bundled vector pages (`assets/pages.tar.xz`) via `qvp_flutter`. Thin `CustomPainter` layers driven by `MushafLive` notifiers update cursors, audio progress, and highlights without rebuilding widgets or re-rasterizing page ink.
 - **Single source of truth (`HighlightStore` / `HighlightingController`)**: Flat `O(1)` bit-packed `QuranCoordinate.packWordKey` store unifying local ASR verdicts, remote Maglis highlights, and audio playback tracking.
 - **AI recitation engine (`TarteelRecitationEngine`)**: Wraps `quran_tarteel` with real-time scoring, Tajweed warnings, voice search, and **Hands-Free Mode** (`HandsFreeMode`) that arms page-anchor detection when recording without a selected ayah.
+- **On demand**: Neither the page engine nor the recitation engine runs at app start. The Mushaf button starts both, they stay for the rest of the meeting, and leaving it ends them (`RecitationOrchestrator`).
 - **Hifz & Mistake Log**: Hide Verse mode masks unrecited words using native vector invisible ink while highlighting the selected ayah and awaited word cursor box. `MistakeLog` tracks the current solo take in Mushaf order (`SplayTreeMap`) and removes a word as soon as it is recited correctly.
 - **Meeting UX (`lib/ui/zoom/`)**: Zoom-inspired dark meeting stage (`ZoomSessionScreen`), speaker/gallery layout with hold-to-pin, floating `MeetingStrip` over the Mushaf, waiting room bar, in-meeting chat, participants & host controls, recurring schedule support (`once`, `weekly`, `monthly`, `yearlyDates`), Personal Meeting ID, and searchable history (`MeetingStore`).
 
@@ -128,6 +129,14 @@ The `quran_tarteel` engine reads its Quran Lab SDK key from `--dart-define` (key
 | `QURANLAB_KEY_DEV` | Mobile debug / profile builds |
 | `QURANLAB_KEY_DESKTOP` | Desktop builds (Windows) |
 | `QURANLAB_KEY_WEB` | Web builds |
+
+With all of them in a gitignored `quranlab.json`, one flag fits every platform (`.vscode/launch.json` passes it too). Without a key the record button can only say that reciting cannot start:
+
+```bash
+flutter run --dart-define-from-file=quranlab.json
+```
+
+Or one at a time:
 
 ```bash
 # Mobile (debug)

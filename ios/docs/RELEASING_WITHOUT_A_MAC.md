@@ -16,25 +16,30 @@ A release is started by pushing a tag. That is the whole interface.
 Install [Git for Windows](https://git-scm.com/download/win). Then:
 
 ```bash
-git clone https://github.com/Recite-Quran/Natlu.git
-cd Natlu
+git clone https://github.com/hussein12347/quran_meeting.git
+cd quran_meeting
 ```
 
 Nothing else. Don't run `flutter pub get`, don't install CocoaPods — the runner
 does all of that.
 
-Two Windows notes:
-
-- The default branch has an Arabic name, `Natlu-الحمدلله`. You will never
-  need to type it: `git clone` checks it out for you, and `git push origin
-  <tag>` pushes a tag without naming the branch. If your terminal renders it
-  strangely, that's a display quirk, not a problem.
-- If you ever commit code (as opposed to just tagging), set
-  `git config core.autocrlf input` first, so Windows line endings don't end up
-  in the Dart and YAML files.
+On Windows, if you ever commit code (as opposed to just tagging), set
+`git config core.autocrlf input` first, so Windows line endings don't end up in the
+Dart and YAML files.
 
 Optionally install the [GitHub CLI](https://cli.github.com/) — it lets you watch
 a run from the terminal instead of the website. `gh auth login` once.
+
+---
+
+## Before the first release
+
+**The app has the bundle ID of Recite Quran (Natlu).** A release from here is an update
+of that app for everyone who has it. Read "App identity" in
+[IOS_DEPLOYMENT.md](IOS_DEPLOYMENT.md#app-identity) first.
+
+The listing texts are files in `ios/fastlane/metadata/`. Write new release notes there
+before `ios-appstore-*`.
 
 ---
 
@@ -93,13 +98,13 @@ git push origin ios-testflight-1.0.4
 With the GitHub CLI:
 
 ```bash
-gh run watch --repo Recite-Quran/Natlu
+gh run watch --repo hussein12347/quran_meeting
 ```
 
 Or list recent runs:
 
 ```bash
-gh run list --repo Recite-Quran/Natlu --workflow 06_deploy_ios.yml
+gh run list --repo hussein12347/quran_meeting --workflow 06_deploy_ios.yml
 ```
 
 Without it, the Actions tab of the repository shows the same thing, under
@@ -135,7 +140,7 @@ automatically; `ios-external-*` is only needed for testers outside the team.
 The run goes red and nothing reaches Apple — a failed run cannot half-publish.
 
 ```bash
-gh run view --repo Recite-Quran/Natlu --log-failed
+gh run view --repo hussein12347/quran_meeting --log-failed
 ```
 
 That prints the failing step. On a build failure the detailed Xcode and fastlane
@@ -156,8 +161,9 @@ Things that need someone with the Mac:
 - **A signing or certificate error.** The CI certificate and the provisioning
   profile both expire on **2027-08-29**. Renewing them means running
   `fastlane make_ci_cert` on the Mac and updating the repository secrets.
-- **"metadata file(s) still contain placeholder text"** on `ios-appstore-*` —
-  the App Store listing has not been filled in yet. See
+- **"QURANLAB_KEY is not set"** — the repository secret with that name is missing.
+- **"metadata file(s) still contain placeholder text"** on `ios-appstore-*` — a text
+  of the App Store listing starts with `TODO`. See
   [IOS_DEPLOYMENT.md](IOS_DEPLOYMENT.md#app-store-metadata).
 
 ---
@@ -166,9 +172,6 @@ Things that need someone with the Mac:
 
 - **Add screenshots.** Apple requires them for App Store submission, and they
   are managed in App Store Connect, not in this repo.
-- **Fill in the listing text.** Same place. `ios-appstore-*` refuses to run
-  until it is complete, which is deliberate — placeholder text on a live App
-  Store page is worse than a failed run.
 - **Change the signing setup.** That is a one-time Mac job and it is already
   done.
 

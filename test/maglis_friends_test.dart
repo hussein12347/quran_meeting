@@ -146,6 +146,9 @@ class Person {
     friends.ring(friend(other));
   }
 
+  /// Is in a meeting with nobody else.
+  void goInto(String code) => maglis.showSessionForTesting(meeting(code));
+
   String? get state => friends.call?.state.name;
 }
 
@@ -400,6 +403,71 @@ void main() {
         world.settle(46000);
         expect(a.friend(b).name, 'Abu Bakr');
         expect(a.store.saves, 1, reason: 'only when it changes');
+        final title = a.friend(b).title.replaceAll(RegExp('[\u2068\u2069]'), '');
+        expect(title, 'Abu Bakr (Bilal)', reason: 'still recognised');
+        a.friends.setAlias(a.friend(b), '  Uncle ');
+        expect(a.friend(b).title, 'Uncle');
+        b.maglis.setLocalDisplayName('Bilal');
+        world.settle(46000);
+        expect(a.friend(b).title, 'Uncle', reason: 'our name for them stays');
+        a.friends.setAlias(a.friend(b), '');
+        expect(a.friend(b).title, 'Bilal', reason: 'as in the beginning');
+        expect(b.friend(a).title, 'Ali');
+      });
+    });
+
+    test('whoever had no name is not shown with brackets', () {
+      final friend = MaglisFriend(id: 'a', name: '')..rename('Ali');
+      expect(friend.title, 'Ali');
+    });
+
+    test('and who is in a meeting', () {
+      world((world) {
+        final (a, b) = pair(world);
+        expect(a.friends.isInMeeting(a.friend(b)), isFalse);
+        b.goInto('11111');
+        world.settle();
+        expect(a.friends.isInMeeting(a.friend(b)), isTrue);
+        b.friends.isAppVisible = false;
+        world.settle();
+        expect(a.friends.isInMeeting(a.friend(b)), isTrue, reason: 'still in it');
+        b.maglis.showSessionForTesting(null);
+        world.settle();
+        expect([a.sees(b), a.friends.isInMeeting(a.friend(b))], [false, false]);
+      });
+    });
+
+    test('called lately, here, and new come in this order', () {
+      world((world) {
+        final a = Person(world, 'Ali');
+        final now = DateTime.now().millisecondsSinceEpoch;
+        const day = 86400000;
+        MaglisFriend friend(String id, {int added = 90, int? called}) =>
+            MaglisFriend(
+              id: id,
+              name: id,
+              addedAt: now - added * day,
+              calledAt: called == null ? 0 : now - called * day,
+            );
+        final all = [
+          friend('old, called long ago', called: 50),
+          friend('new', added: 2),
+          friend('newer', added: 1),
+          friend('here'),
+          friend('here, called once', called: 30),
+          friend('called', called: 3),
+          friend('just called', called: 0),
+        ];
+        for (final order in [all, all.reversed.toList()]) {
+          a.friends.showForTesting(
+            friends: order,
+            online: {'here', 'here, called once'},
+          );
+          expect(
+            [for (final f in a.friends.friends) f.id],
+            [for (final f in all.reversed) f.id],
+          );
+        }
       });
     });
 
@@ -678,14 +746,188 @@ void main() {
     });
   });
 
+  group('asking to join', () {
+    test('brings us into their meeting once they agree', () {
+      world((world) {
+        final (a, b) = pair(world);
+        b.goInto('11111');
+        a.friends.askToJoin(a.friend(b));
+        world.settle();
+        expect([a.state, b.state], ['ringingThere', 'ringingHere']);
+        expect(b.friends.call!.asksToJoin, isTrue);
+        expect(a.maglis.inSession, isFalse, reason: 'not without their yes');
+        unawaited(b.friends.accept());
+        world.settle(500);
+        expect([a.state, b.state], ['joining', null]);
+        world.settle();
+        expect(a.joined, ['11111']);
+        expect(b.joined, isEmpty);
+        expect([a.state, a.ended, b.ended], [null, isEmpty, isEmpty]);
+      });
+    });
+
+    test('and hearing no leaves everything as it was', () {
+      world((world) {
+        final (a, b) = pair(world);
+        b.goInto('11111');
+        a.friends.askToJoin(a.friend(b));
+        world.settle();
+        b.friends.hangUp();
+        world.settle(60000);
+        expect(a.ended, ['Bilal declined']);
+        expect([a.state, b.state], [null, null]);
+        expect([a.maglis.inSession, b.maglis.roomCode], [false, '11111']);
+      });
+    });
+
+    test('gets no code from anybody who did not say yes', () {
+      world((world) {
+        final (a, b) = pair(world);
+        final heard = <String>[];
+        b.goInto('11111');
+        final line = world.open[a.id]!;
+        world.open[a.id] = FakeLine(world, a.id, line.knows, (from, message) {
+          heard.add(jsonEncode(message));
+          line.onMessage(from, message);
+        }, () {});
+        a.friends.askToJoin(a.friend(b));
+        world.settle(60000);
+        expect(heard, isNotEmpty);
+        expect(heard.join(), isNot(contains('11111')));
+      });
+    });
+
+    test('a yes counts only for the meeting it was said in', () {
+      world((world) {
+        final (a, b) = pair(world);
+        b.goInto('11111');
+        world.loses = (type) => type == 'yes';
+        a.friends.askToJoin(a.friend(b));
+        world.settle();
+        unawaited(b.friends.accept());
+        b.goInto('22222');
+        world.loses = null;
+        world.settle(6000);
+        expect(a.joined, ['11111']);
+      });
+    });
+
+    test('every answer gets through although messages are lost', () {
+      for (final answer in ['yes', 'no']) {
+        world((world) {
+          final (a, b) = pair(world);
+          b.goInto('11111');
+          int n = 0;
+          world.loses = (type) =>
+              type == 'ring' && n++ == 0 || type == answer && n++ < 5;
+          a.friends.askToJoin(a.friend(b));
+          world.settle(5000);
+          answer == 'yes' ? unawaited(b.friends.accept()) : b.friends.hangUp();
+          world.settle(20000);
+          expect([a.state, b.state], [null, null]);
+          expect(a.joined, answer == 'yes' ? ['11111'] : isEmpty);
+        });
+      }
+    });
+
+    test('is not possible in a meeting that is full or over', () {
+      world((world) {
+        final (a, b) = pair(world);
+        a.friends.askToJoin(a.friend(b));
+        world.settle();
+        expect(a.ended, ['Bilal failed']);
+        final session = Person.meeting('11111');
+        (session.net as FakeNetwork).participantCount = 4;
+        b.maglis.showSessionForTesting(session);
+        a.friends.askToJoin(a.friend(b));
+        world.settle();
+        expect(a.ended.last, 'Bilal full');
+        expect(b.state, isNull);
+      });
+    });
+
+    test('ends when they leave, when we give up, and when nobody answers', () {
+      for (final end in ['leave', 'give up', 'wait', 'other meeting', 'away']) {
+        world((world) {
+          final (a, b) = pair(world);
+          b.goInto('11111');
+          a.friends.askToJoin(a.friend(b));
+          world.settle();
+          switch (end) {
+            case 'leave':
+              b.maglis.showSessionForTesting(null);
+            case 'give up':
+              a.friends.hangUp();
+            case 'other meeting':
+              a.goInto('33333');
+            case 'away':
+              a.friends.isAppVisible = false;
+          }
+          world.settle(end == 'wait' ? 60000 : 500);
+          expect([a.state, b.state], [null, null], reason: end);
+          expect(a.ended, switch (end) {
+            'leave' => ['Bilal failed'],
+            'wait' => ['Bilal noAnswer'],
+            _ => isEmpty,
+          });
+          expect(a.joined, isEmpty);
+          if (end == 'other meeting') expect(a.maglis.roomCode, '33333');
+        });
+      }
+    });
+
+    test('while they call us brings us together at once', () {
+      for (final apart in [0, 20, 49, 51, 300]) {
+        world((world) {
+          final (a, b) = pair(world);
+          b.goInto('11111');
+          a.friends.askToJoin(a.friend(b));
+          world.settle(apart);
+          b.friends.ring(b.friend(a));
+          if (b.state == 'ringingHere') unawaited(b.friends.accept());
+          world.settle(20000);
+          expect([a.state, b.state], [null, null], reason: '$apart');
+          expect(a.joined, ['11111'], reason: '$apart');
+          expect([a.ended, b.ended], [isEmpty, isEmpty], reason: '$apart');
+        });
+      }
+    });
+
+    test('waits until they have answered somebody else', () {
+      world((world) {
+        final (a, b) = pair(world);
+        final c = Person(world, 'Umar');
+        befriend(c, b);
+        b.goInto('11111');
+        world.settle();
+        a.friends.askToJoin(a.friend(b));
+        world.settle();
+        c.friends.askToJoin(c.friend(b));
+        world.settle();
+        expect(b.friends.call!.friend.name, 'Ali');
+        b.friends.hangUp();
+        world.settle(5000);
+        expect(b.friends.call!.friend.name, 'Umar');
+      });
+    });
+  });
+
   group('what is kept', () {
     test('the key stays the same, and so do the friends', () async {
       SharedPreferences.setMockInitialValues({});
       final first = FriendStore();
       await first.load();
-      first.friends.addAll(const [
+      first.friends.addAll([
         MaglisFriend(id: 'a', name: 'Ali'),
-        MaglisFriend(id: 'b', name: 'بلال 🌙', token: 'k'),
+        MaglisFriend(
+          id: 'b',
+          name: 'بلال 🌙',
+          firstName: 'Bilal',
+          alias: 'Uncle',
+          token: 'k',
+          addedAt: 1,
+          calledAt: 2,
+        ),
       ]);
       first.asks.add('word');
       await first.save();
@@ -697,6 +939,19 @@ void main() {
         [for (final f in again.friends) (f.id, f.name, f.token)],
         [('a', 'Ali', null), ('b', 'بلال 🌙', 'k')],
       );
+      final b = again.friends.last;
+      expect((b.firstName, b.alias), ('Bilal', 'Uncle'));
+      expect((b.addedAt, b.calledAt), (1, 2));
+    });
+
+    test('friends from before there were other names are read, too', () async {
+      SharedPreferences.setMockInitialValues({
+        'maglis_friend_key': 'ab' * 32,
+        'maglis_friends': '[{"id": "a", "n": "Ali"}]',
+      });
+      final store = FriendStore();
+      await store.load();
+      expect(store.friends.single.title, 'Ali');
     });
 
     test('damage does not cost the key', () async {

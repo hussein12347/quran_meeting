@@ -277,19 +277,40 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
   }
 
   /// Rings a friend, and asks them into the meeting we are in or a new one.
-  Future<void> _callFriend(MaglisFriend friend) async {
+  Future<void> _meetFriend(MaglisFriend friend) async {
     final friends = MaglisFriends.instance;
     final maglis = MaglisController.instance;
     if (friends.call != null) return;
-    if (!friends.isOnline(friend)) {
-      friends.lookAround();
-      return _toast(context.l10n.friendAway(friend.name));
-    }
     if (maglis.participantCount >= 4) {
       return _toast(context.l10n.meetingFullMax);
     }
     if (!maglis.inSession) await _startNewMeeting();
     friends.ring(friend);
+  }
+
+  /// Asks a friend to let us into the meeting they are in.
+  Future<void> _joinFriend(MaglisFriend friend) async {
+    final friends = MaglisFriends.instance;
+    final maglis = MaglisController.instance;
+    if (maglis.inSession) {
+      return maglis.participants.any((p) => friends.friendBehind(p.id) == friend)
+          ? widget.onOpenActiveSession()
+          : _toast(context.l10n.meetingAlreadyInOther);
+    }
+    if (await ensureMeetingName(context)) friends.askToJoin(friend);
+  }
+
+  /// Sends a link to the meeting we are in. Otherwise our personal one starts,
+  /// as its link works again whenever we are there.
+  Future<void> _sendInvite() async {
+    final maglis = MaglisController.instance;
+    if (!maglis.inSession) {
+      await _startNewMeeting(
+        customCode: MeetingStore.instance.personalMeetingId,
+      );
+    }
+    if (!maglis.inSession) return;
+    shareZoomInvite(code: maglis.roomCode, title: maglis.meetingTitle);
   }
 
   // ── Build ──────────────────────────────────────────────────────────────────
@@ -331,7 +352,11 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
                     ),
                     Expanded(
                       child: _tab == 1
-                          ? FriendsTab(onCall: _callFriend)
+                          ? FriendsTab(
+                              onMeet: _meetFriend,
+                              onJoin: _joinFriend,
+                              onInvite: _sendInvite,
+                            )
                           : _showsHistory
                           ? _historyPage(context, c)
                           : _meetingsTab(context, c),

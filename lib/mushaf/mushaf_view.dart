@@ -102,7 +102,6 @@ class _MushafViewState extends State<MushafView>
     AppModalRouteObserver.instance.activeModalsNotifier.addListener(
       _onProgress,
     );
-    MaglisController.instance.onSyncMushafUI = _onMaglisPage;
     if (_provider.isReady) {
       _open();
     } else {
@@ -141,9 +140,6 @@ class _MushafViewState extends State<MushafView>
     AppModalRouteObserver.instance.activeModalsNotifier.removeListener(
       _onProgress,
     );
-    if (MaglisController.instance.onSyncMushafUI == _onMaglisPage) {
-      MaglisController.instance.onSyncMushafUI = null;
-    }
     _saveTimer?.cancel();
     _pager?.dispose();
     _lying.dispose();
@@ -363,12 +359,13 @@ class _MushafViewState extends State<MushafView>
     _pager = PageController(initialPage: page - 1);
     _live.page.value = page;
     _live.window.value = (first: page, last: page, atRest: true);
+    _followed = widget.controller.recitationCoordinate;
     _sync();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _app.currentMushafPage.value = _page;
-      // The surah opened last may not be the one this page shows.
-      if (widget.controller.activeAyah.value == null) _dropAyahLeftBehind();
+      // The surah or the ayah opened last may not be on this page.
+      _dropAyahLeftBehind();
       _provider.preloadAdjacentPages(_page, settled: true);
     });
   }
@@ -376,10 +373,6 @@ class _MushafViewState extends State<MushafView>
   void _onPageRequested() {
     final page = _app.currentMushafPage.value;
     if (QuranMetadata.isValidPage(page)) _goToPage(page);
-  }
-
-  void _onMaglisPage(int page, int surah, int ayah) {
-    if (mounted && QuranMetadata.isValidPage(page)) _goToPage(page);
   }
 
   void _goToPage(int target) {
@@ -467,9 +460,7 @@ class _MushafViewState extends State<MushafView>
   @override
   Widget build(BuildContext context) {
     final pager = _pager;
-    if (pager == null) {
-      return ColoredBox(color: _app.colors.bg, child: const SizedBox.expand());
-    }
+    if (pager == null) return const MushafLoading();
     final padding = MediaQuery.paddingOf(context);
     final viewPadding = MediaQuery.viewPaddingOf(context);
     final double safeTop = math.max(padding.top, viewPadding.top);

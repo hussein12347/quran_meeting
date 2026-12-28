@@ -7,35 +7,35 @@
   <meta name="viewport"
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="استمع وتتبع تلاوة القرآن الكريم بالذكاء الاصطناعي على جهازك بدون إنترنت.">
-  <meta name="theme-color" content="#335c86">
+  <meta name="description" content="اجتماعات فيديو لتلاوة القرآن معاً حتى ٤ أشخاص، بمصحف واحد يتابع من يتلو.">
+  <meta name="theme-color" content="#0a1e52">
 
   <!-- Mobile / iOS meta & icons -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="اتلو القران">
+  <meta name="apple-mobile-web-app-title" content="اجتماع القرآن">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
   <!-- Open Graph / Facebook / WhatsApp -->
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://natlu.pages.dev/">
-  <meta property="og:site_name" content="Natlu — Recite Quran">
-  <meta property="og:title" content="اتلو القران — Recite Quran">
+  <meta property="og:site_name" content="اجتماع القرآن — Quran Meeting">
+  <meta property="og:title" content="اجتماع القرآن — Quran Meeting">
   <meta property="og:description"
-    content="اتلُ والمصحف يتابعك كلمة بكلمة، وحدك أو مع غيرك. Recite, and the Mushaf follows you word by word, alone or together.">
+    content="اجتماعات فيديو لتلاوة القرآن معاً حتى ٤ أشخاص، بمصحف واحد يتابع من يتلو. Video meetings to recite the Quran together, with one Mushaf that follows whoever recites.">
   <meta property="og:image" content="https://natlu.pages.dev/meeting-preview.png">
   <meta property="og:image:secure_url" content="https://natlu.pages.dev/meeting-preview.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="نتلو القرآن معاً — Join us to recite the Quran together">
+  <meta property="og:image:alt" content="انضم إلى الاجتماع — Join the Quran meeting">
 
   <!-- Twitter / X -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="اتلو القران — Recite Quran">
+  <meta name="twitter:title" content="اجتماع القرآن — Quran Meeting">
   <meta name="twitter:description"
-    content="اتلُ والمصحف يتابعك كلمة بكلمة، وحدك أو مع غيرك. Recite, and the Mushaf follows you word by word, alone or together.">
+    content="اجتماعات فيديو لتلاوة القرآن معاً حتى ٤ أشخاص، بمصحف واحد يتابع من يتلو. Video meetings to recite the Quran together, with one Mushaf that follows whoever recites.">
   <meta name="twitter:image" content="https://natlu.pages.dev/meeting-preview.png">
   <link rel="image_src" href="https://natlu.pages.dev/meeting-preview.png">
 
@@ -44,7 +44,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/Icon-192.png?v=quran" />
   <link rel="icon" type="image/png" sizes="512x512" href="icons/Icon-512.png?v=quran" />
 
-  <title>Recite Quran - اتلو القران</title>
+  <title>Quran Meeting - اجتماع القرآن</title>
   <link rel="manifest" href="manifest.json">
 
   <!-- Preload critical Web bootstrap & font resources -->
@@ -74,7 +74,7 @@
       padding: 0;
       width: 100%;
       height: 100%;
-      background: #f5f4f0;
+      background: #f4f6fa;
       overflow: hidden;
     }
 
@@ -82,40 +82,41 @@
     #splash {
       position: fixed;
       inset: 0;
-      max-width: 480px;
-      margin: 0 auto;
-      background: linear-gradient(#0d2129, #123640, #2c6470);
-      color: #f6f0e3;
-      font: 800 54px/1.18 'Vazirmatn', sans-serif;
+      background: linear-gradient(#0a1e52, #113e9e, #1e68e8);
+      color: #fff;
       text-align: center;
+    }
+
+    #splash svg {
+      position: absolute;
+      left: calc(50% - 68px);
+      top: min(50%, 100% - 230px);
+      width: 136px;
+      height: 136px;
+      transform: translateY(-50%);
     }
 
     #splash p {
       position: absolute;
-      inset: min(50%, 100% - 240px) 0 auto;
+      inset: auto 0 70px;
       margin: 0;
-      transform: translateY(-50%);
-    }
-
-    #splash span {
-      color: #8cc3d1;
+      font: 700 23px/1.5 'Vazirmatn', sans-serif;
     }
 
     #splash small {
-      position: absolute;
-      inset: auto 0 68px;
-      color: #cfe0e3;
-      font: 400 17px/1.9 'Vazirmatn', sans-serif;
+      display: block;
+      color: #bfd6ff;
+      font: 500 16px/1.6 'Onest', sans-serif;
     }
 
     #splash i {
       position: absolute;
       left: calc(50% - 22px);
-      bottom: 154px;
+      bottom: 156px;
       width: 44px;
       height: 3px;
       border-radius: 3px;
-      background: linear-gradient(90deg, #f6f0e3 50%, #f6f0e324 0) 0 0 / 200% 100%;
+      background: linear-gradient(90deg, #fff 50%, #fff3 0) 0 0 / 200% 100%;
       animation: splash 1.4s linear infinite;
     }
 
@@ -133,7 +134,7 @@
       width: 92%;
       max-width: 420px;
       background: rgba(255, 255, 255, 0.97);
-      border: 1px solid #dce5df;
+      border: 1px solid #e5e5ea;
       box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.22), 0 2px 8px rgba(15, 23, 42, 0.05);
       border-radius: 20px;
       padding: 0.8rem 0.9rem;
@@ -172,14 +173,14 @@
       font-family: 'Onest', 'Vazirmatn', sans-serif;
       font-size: 0.88rem;
       font-weight: 800;
-      color: #1a2b27;
+      color: #111;
       line-height: 1.3;
     }
 
     .pwa-subtitle {
       font-size: 0.73rem;
       font-weight: 500;
-      color: #5e706a;
+      color: #6e6e73;
       margin-top: 0.15rem;
       line-height: 1.4;
     }
@@ -187,7 +188,7 @@
     .pwa-subtitle-en {
       font-size: 0.66rem;
       font-weight: 500;
-      color: #84958e;
+      color: #8e8e93;
       direction: ltr;
       text-align: right;
       margin-top: 0.1rem;
@@ -200,7 +201,7 @@
     }
 
     .pwa-btn {
-      background: #335c86;
+      background: #0b5cff;
       color: #ffffff;
       border: none;
       padding: 0.5rem 0.9rem;
@@ -209,13 +210,13 @@
       font-weight: 700;
       font-size: 0.76rem;
       cursor: pointer;
-      box-shadow: 0 4px 10px -2px rgba(51, 92, 134, 0.35);
+      box-shadow: 0 4px 10px -2px rgba(11, 92, 255, 0.35);
       transition: transform 0.12s ease, box-shadow 0.12s ease;
     }
 
     .pwa-btn:hover {
       transform: translateY(-1px);
-      box-shadow: 0 6px 14px -2px rgba(51, 92, 134, 0.42);
+      box-shadow: 0 6px 14px -2px rgba(11, 92, 255, 0.42);
     }
 
     .pwa-btn:active {
@@ -225,7 +226,7 @@
     .pwa-close-btn {
       background: transparent;
       border: none;
-      color: #84958e;
+      color: #8e8e93;
       font-size: 1rem;
       cursor: pointer;
       padding: 0.3rem;
@@ -234,37 +235,29 @@
     }
 
     .pwa-close-btn:hover {
-      background: #ecf2ee;
-      color: #485b55;
+      background: #f5f5f7;
+      color: #111;
     }
 
-    /* Dark devices (Black theme family) */
+    /* Dark devices */
     @media (prefers-color-scheme: dark) {
       .pwa-banner {
-        background: rgba(24, 34, 31, 0.97);
-        border-color: #26342f;
+        background: rgba(22, 22, 24, 0.97);
+        border-color: #2c2c2e;
         box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.3);
       }
 
       .pwa-title-ar {
-        color: #ecf2ee;
+        color: #fff;
       }
 
       .pwa-subtitle {
-        color: #84958e;
-      }
-
-      .pwa-subtitle-en {
-        color: #5e706a;
-      }
-
-      .pwa-close-btn {
-        color: #5e706a;
+        color: #aeaeb2;
       }
 
       .pwa-close-btn:hover {
-        background: #22302b;
-        color: #dde6e1;
+        background: #2c2c2e;
+        color: #fff;
       }
     }
   </style>
@@ -280,18 +273,7 @@
       const PAGES_DB_NAME = 'MushafPagesDB';
       const PAGES_STORE_NAME = 'pages';
 
-      // 1. Guard against third-party wakelock_plus web concurrency bug in no_sleep.js
-      if (typeof navigator !== 'undefined' && navigator.wakeLock && navigator.wakeLock.request) {
-        const _origWakeLock = navigator.wakeLock.request.bind(navigator.wakeLock);
-        let _pendingLock = null;
-        navigator.wakeLock.request = function (type) {
-          if (_pendingLock) return _pendingLock;
-          _pendingLock = _origWakeLock(type).catch(function () { return null; }).finally(function () { _pendingLock = null; });
-          return _pendingLock;
-        };
-      }
-
-      // 2. Flutter Web Bootstrapper
+      // 1. Flutter Web Bootstrapper
       window.bootFlutterApp = function () {
         if (window._flutterBootStarted) return;
         window._flutterBootStarted = true;
@@ -301,7 +283,7 @@
         (document.head || document.documentElement).appendChild(s);
       };
 
-      // 3. IndexedDB Helpers for Decoded Mushaf Vector Pages (Singleton Connection)
+      // 2. IndexedDB Helpers for Decoded Mushaf Vector Pages (Singleton Connection)
       let _pagesDbPromise = null;
       function openPagesDB() {
         if (_pagesDbPromise) return _pagesDbPromise;
@@ -324,20 +306,6 @@
         });
         return _pagesDbPromise;
       }
-
-      window.hasCachedPages = async function () {
-        try {
-          const db = await openPagesDB();
-          return new Promise((resolve) => {
-            const tx = db.transaction(PAGES_STORE_NAME, 'readonly');
-            const req = tx.objectStore(PAGES_STORE_NAME).count();
-            req.onsuccess = () => resolve(req.result >= 605);
-            req.onerror = () => resolve(false);
-          });
-        } catch (_) {
-          return false;
-        }
-      };
 
       window.getPageFromDB = async function (key) {
         try {
@@ -366,24 +334,7 @@
         } catch (_) { }
       };
 
-      window.saveMushafPagesBatchToDB = async function (batch) {
-        try {
-          const db = await openPagesDB();
-          return new Promise((resolve) => {
-            const tx = db.transaction(PAGES_STORE_NAME, 'readwrite');
-            const store = tx.objectStore(PAGES_STORE_NAME);
-            for (const key of Object.keys(batch)) {
-              store.put(batch[key], String(key));
-            }
-            tx.oncomplete = () => resolve(true);
-            tx.onerror = () => resolve(false);
-          });
-        } catch (_) {
-          return false;
-        }
-      };
-
-      // 5. High-Performance On-Demand Asset Fetcher (with multi-tier fallback for Firefox/AdBlock/ISP blocks)
+      // 3. High-Performance On-Demand Asset Fetcher (with multi-tier fallback for Firefox/AdBlock/ISP blocks)
       window.fetchPageAsset = async function (url) {
         const file = url.includes('/') ? url.split('/').pop() : url;
         const targets = [url, '/api/qvp?file=' + encodeURIComponent(file)];
@@ -441,9 +392,31 @@
 
 <body>
   <div id="splash" lang="ar" dir="rtl">
-    <p>القرآن<br><span>العظيم</span></p>
+    <!-- MeetingLogoIcon (lib/ui/design/ui_style.dart), with the same numbers. -->
+    <svg viewBox="0 0 1 1" aria-hidden="true">
+      <defs>
+        <path id="half" d="M.3608 .2505C.3149 .2097 .2589 .2056 .208 .2056H.1837C.1188 .2056 .0652 .2564 .0616 .3212L.0502 .5314C.0465 .5979 .0995 .6538 .1661 .6538H.208C.2589 .6538 .3149 .6599 .3608 .7149Z"/>
+        <g id="pages"><use href="#half"/><use href="#half" transform="matrix(-1 0 0 1 .7388 0)"/></g>
+        <path id="spine" d="M.355 .3H.3838V.709L.3694 .7239L.355 .709Z"/>
+        <mask id="cover" maskUnits="userSpaceOnUse" x="0" y="0" width="1" height="1">
+          <g fill="#fff" transform="translate(0 .0794)"><use href="#pages"/><use href="#spine"/></g>
+          <g stroke="#000" stroke-width=".0388" stroke-linejoin="round"><use href="#pages"/><use href="#spine"/></g>
+        </mask>
+        <linearGradient id="shade" gradientUnits="userSpaceOnUse" x1=".2344" x2=".5044" y1="0" y2="0">
+          <stop offset="0" stop-color="#06508c" stop-opacity="0"/>
+          <stop offset=".25" stop-color="#06508c" stop-opacity=".085"/>
+          <stop offset=".5" stop-color="#06508c" stop-opacity=".34"/>
+          <stop offset=".75" stop-color="#06508c" stop-opacity=".085"/>
+          <stop offset="1" stop-color="#06508c" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <rect width="1" height="1" fill="#fff" fill-opacity=".56" mask="url(#cover)"/>
+      <use href="#pages" fill="#fff"/>
+      <use href="#pages" fill="url(#shade)"/>
+      <path fill="#ffbe3a" d="M.7341 .3629C.7341 .3525 .7394 .3428 .7481 .3372L.8559 .2681C.8966 .242 .95 .2712 .95 .3195V.54C.95 .5883 .8966 .6175 .8559 .5914L.7481 .5223C.7394 .5166 .7341 .5069 .7341 .4965Z"/>
+    </svg>
     <i></i>
-    <small>وما أسألكم عليه من أجر<br>إن أجري إلا على رب العالمين</small>
+    <p>اجتماع القرآن<small lang="en" dir="ltr">Quran Meeting</small></p>
   </div>
 
   <!-- Chromium / Android PWA Install Banner -->
@@ -452,8 +425,8 @@
       <img src="icons/Icon-192.png" alt="App Icon" class="pwa-icon" />
       <div class="pwa-text">
         <div class="pwa-title-ar">أضف التطبيق للشاشة الرئيسية</div>
-        <div class="pwa-subtitle">للاستخدام السريع وبدون إنترنت في أي وقت</div>
-        <div class="pwa-subtitle-en">Add to Home Screen for quick offline access</div>
+        <div class="pwa-subtitle">لتفتح اجتماعاتك بضغطة واحدة</div>
+        <div class="pwa-subtitle-en">Add to Home Screen to open your meetings in one tap</div>
       </div>
       <div class="pwa-actions">
         <button id="pwa-install-btn" class="pwa-btn">إضافة • Add</button>

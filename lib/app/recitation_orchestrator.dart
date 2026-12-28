@@ -100,18 +100,29 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
   );
 
   final QuranRepository _repo = BackgroundQuranRepository();
-  late final RecitationEngine _engine;
+
+  /// Follows the recitation. There is none before the Mushaf is opened, and none
+  /// after the meeting: [_startMushaf] and [_ensureEngineReady] make it, and
+  /// [_killEngine] ends it for good.
+  RecitationEngine? _engine;
+  final List<StreamSubscription<Object?>> _engineSubs = [];
   Future<bool>? _engineInitAttempt;
+
+  /// The start of the engine that is running, if one is.
+  Object? _warmUp;
+
+  /// The Mushaf was opened, and the meeting it was opened in goes on. Without
+  /// that there is no page in memory, and no engine.
+  bool _isMushafOn = false;
+
+  /// Somebody recited while there was no Mushaf to follow them, so it opens
+  /// where they are.
+  bool _opensAtReciter = false;
   bool _isDownloadingModel = false;
   bool _purgeModel = false;
   final ValueNotifier<bool> _voiceSearchLoadingNotifier = ValueNotifier(false);
   final ValueNotifier<VoiceSearchResult?> _voiceSearchResultNotifier =
       ValueNotifier(null);
-  StreamSubscription<bool>? _voiceSearchLoadingSub;
-  StreamSubscription<VoiceSearchResult?>? _voiceSearchResultSub;
-  StreamSubscription<EngineEvent>? _recitationEventSub;
-  StreamSubscription<PageAnchorEvent>? _pageAnchorSub;
-  StreamSubscription<Object>? _engineErrorSub;
 
   HighlightingController? _ctrl;
   MaglisBroadcaster? _maglisBroadcaster;
@@ -142,7 +153,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
   bool _isVoiceSearchPaused = false;
   bool _voiceSearchCancelRequested = false;
   String _voiceSearchAsrText = '';
-  StreamSubscription? _transcriptionSub;
   final MaglisLifecycle _maglisLifecycle = MaglisLifecycle();
 
   /// Nobody sees the app: a phone gives it no microphone, and a take that got
@@ -172,7 +182,8 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
   /// The engine found that it cannot run on this device.
   bool _isEngineUnsupported = false;
 
-  /// Without this there is only the Mushaf, and nothing about reciting.
+  /// Without this no hint speaks of reciting, and the record button says why it
+  /// cannot record.
   bool get _canRecite => _isEngineConfigured && !_isEngineUnsupported;
 
   static bool _isLifecycleError(Object err) =>
@@ -223,38 +234,8 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
       }),
     );
     WidgetsBinding.instance.addObserver(this);
-    _engine =
-        widget.engineFactory?.call(
-          AppState.instance.trackerConfig,
-          AppState.instance.currentMode == AppMode.tajweed,
-        ) ??
-        TarteelRecitationEngine(
-          repository: _repo,
-          apiKey: _quranLabKey,
-          clientOptions: TajweedClientOptions(
-            appId: PlatformCapabilities.isWindows
-                ? 'com.recitequran.app'
-                : null,
-          ),
-          initialConfig: AppState.instance.trackerConfig,
-          initialTajweed: AppState.instance.currentMode == AppMode.tajweed,
-          ignoreSearchPrefixes: const ['ءaعuuذuبiلaaهiمiنaشaيطaaنiرaجiiم'],
-        );
-    AppState.instance.canCheckQalqalah = () => _engine.canCheckQalqalah;
-    _engineErrorSub = _engine.onEngineError.listen((err) {
-      if (!mounted || _isLifecycleError(err)) return;
-      _learnFrom(err);
-      _resetActiveCaptureOnEngineError();
-      _showPrimaryError(err);
-    });
-    _voiceSearchLoadingSub = _engine.onSearchLoadingChanged.listen((loading) {
-      _voiceSearchLoadingNotifier.value = loading;
-    });
-    _voiceSearchResultSub = _engine.onSearchResult.listen((res) {
-      _voiceSearchResultNotifier.value = res;
-    });
-    _recitationEventSub = _engine.onRecitationEvent.listen(_onRecitationEvent);
-    _pageAnchorSub = _engine.onPageAnchored.listen(_onPageAnchored);
+    AppState.instance.canCheckQalqalah = () =>
+        _engine?.canCheckQalqalah ?? true;
     AppState.instance.tajweedConfigNotifier.addListener(
       _onTajweedConfigChanged,
     );
@@ -308,6 +289,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
           FriendCallEnd.noAnswer => l.friendNoAnswer(name),
           FriendCallEnd.declined => l.friendDeclined(name),
           FriendCallEnd.busy => l.friendBusy(name),
+          FriendCallEnd.full => l.meetingFullMax,
           FriendCallEnd.failed => l.meetingJoinFailed,
         },
       );
@@ -324,7 +306,16 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
         _ctrl?.judgedWords() ?? const [];
 
     MaglisController.instance.onRemoteRecitationProgress = (packet) {
-      if (mounted) _ctrl?.applyPacket(packet);
+      if (!mounted) return;
+      if (packet.isActive == true && !MushafProvider.instance.isReady) {
+        _opensAtReciter = true;
+      }
+      _ctrl?.applyPacket(packet);
+    };
+    // The Mushaf turns to it, now or once it is opened.
+    MaglisController.instance.onSyncMushafUI = (page, _, _) {
+      _opensAtReciter = false;
+      unawaited(AppState.instance.saveMushafPage(page));
     };
 
     MaglisController.instance.onRemoteFloorClaimed = (surah, ayah) {
@@ -351,9 +342,15 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     MaglisController.instance.onSessionEnded = () {
       _maglisLifecycle.reset();
       if (_isRecording) unawaited(_abortTake());
-      if (!mounted || _surface != _AppSurface.session) return;
-      _closeRoomSheets();
-      _open(_AppSurface.home);
+      _killEngine();
+      if (!mounted) return;
+      // The page somebody still reads goes with the Mushaf, once it is closed.
+      if (_surface == _AppSurface.mushaf) return setState(() {});
+      if (_surface == _AppSurface.session) {
+        _closeRoomSheets();
+        _open(_AppSurface.home);
+      }
+      _stopMushaf();
     };
     MaglisLinkService.instance.onJoinCodeRequested = (code) {
       if (!mounted) return;
@@ -371,33 +368,8 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
       );
     };
 
-    // Global subscription for Voice Search text and Endpoint auto-stopping
-    _transcriptionSub = _engine.onTranscript.listen((res) {
-      if (_isVoiceSearching && !_isVoiceSearchPaused && mounted) {
-        _voiceSearchAsrText = res.text;
-
-        // REAL-TIME SEARCH EVALUATION
-        unawaited(
-          _engine.processRealtimeSearch(res.text).then((target) {
-            if (target != null) {
-              unawaited(_stopVoiceSearch(precalculatedTarget: target));
-            } else if (res.isFinal && _isVoiceSearching) {
-              final current = _engine.currentSearchResult;
-              if (current == null || current.candidates.isEmpty) {
-                _log(
-                  'VoiceSearch',
-                  'Auto-stopping on VAD endpoint (no matches found)',
-                );
-                unawaited(_stopVoiceSearch());
-              }
-            }
-          }),
-        );
-      }
-    });
-
-    unawaited(_init());
-    // Defer update check so startup UI and SDK warm-up settle cleanly.
+    _init();
+    // Defer update check so startup UI settles cleanly.
     Future.delayed(const Duration(seconds: 15), _checkForUpdates);
 
     if (PlatformCapabilities.supportsHighRefreshRate) {
@@ -409,6 +381,129 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
         }
       });
     }
+  }
+
+  // ── The engines ──────────────────────────────────────────────────────────
+
+  RecitationEngine _createEngine() {
+    final app = AppState.instance;
+    final bool isTajweed = app.currentMode == AppMode.tajweed;
+    final engine =
+        widget.engineFactory?.call(app.trackerConfig, isTajweed) ??
+        TarteelRecitationEngine(
+          repository: _repo,
+          apiKey: _quranLabKey,
+          clientOptions: TajweedClientOptions(
+            appId: PlatformCapabilities.isWindows
+                ? 'com.recitequran.app'
+                : null,
+          ),
+          initialConfig: app.trackerConfig,
+          initialTajweed: isTajweed,
+          ignoreSearchPrefixes: const ['ءaعuuذuبiلaaهiمiنaشaيطaaنiرaجiiم'],
+        );
+    _engineSubs.addAll([
+      engine.onEngineError.listen((err) {
+        if (!mounted || _isLifecycleError(err)) return;
+        _learnFrom(err);
+        _resetActiveCaptureOnEngineError();
+        _showPrimaryError(err);
+      }),
+      engine.onSearchLoadingChanged.listen(
+        (loading) => _voiceSearchLoadingNotifier.value = loading,
+      ),
+      engine.onSearchResult.listen(
+        (result) => _voiceSearchResultNotifier.value = result,
+      ),
+      engine.onRecitationEvent.listen(_onRecitationEvent),
+      engine.onPageAnchored.listen(_onPageAnchored),
+      engine.onTranscript.listen((heard) => _searchFor(engine, heard)),
+    ]);
+    return engine;
+  }
+
+  /// Looks up what a voice search has heard so far, and ends it at a match or
+  /// when the voice falls silent without one.
+  void _searchFor(RecitationEngine engine, Transcript heard) {
+    if (!_isVoiceSearching || _isVoiceSearchPaused || !mounted) return;
+    _voiceSearchAsrText = heard.text;
+    unawaited(
+      engine.processRealtimeSearch(heard.text).then((target) {
+        if (!identical(engine, _engine)) return;
+        if (target != null) {
+          unawaited(_stopVoiceSearch(precalculatedTarget: target));
+        } else if (heard.isFinal && _isVoiceSearching) {
+          final current = engine.currentSearchResult;
+          if (current == null || current.candidates.isEmpty) {
+            _log(
+              'VoiceSearch',
+              'Auto-stopping on VAD endpoint (no matches found)',
+            );
+            unawaited(_stopVoiceSearch());
+          }
+        }
+      }),
+    );
+  }
+
+  /// Ends the engine and frees its model. What was starting with it notices by
+  /// itself, and the next start makes a new one.
+  void _killEngine() {
+    _recordCancelRequested = true;
+    _voiceSearchCancelRequested = true;
+    _warmUp = null;
+    final engine = _engine;
+    if (engine == null) return;
+    _engine = null;
+    _engineInitAttempt = null;
+    _isDownloadingModel = false;
+    _isFinishingTake = false;
+    _clearOnFirstPageAnchor = false;
+    for (final sub in _engineSubs) {
+      unawaited(sub.cancel());
+    }
+    _engineSubs.clear();
+    _voiceSearchLoadingNotifier.value = false;
+    _voiceSearchResultNotifier.value = null;
+    engine.destroy();
+  }
+
+  /// The Mushaf button was pressed: reads the pages, and then starts the engine
+  /// that follows a recitation. During a meeting both stay for the next time.
+  Future<void> _startMushaf() async {
+    _isMushafOn = true;
+    final maglis = MaglisController.instance;
+    final bool inSession = maglis.inSession;
+    final pages = MushafProvider.instance;
+    await pages.loadData();
+    if (!mounted || !_isMushafOn) return;
+    if (_opensAtReciter) {
+      _opensAtReciter = false;
+      final (int surah, int? ayah) = _ctrl!.recitationCoordinate;
+      final page = ayah == null ? null : pages.getPageForAyah(surah, ayah);
+      if (page != null) unawaited(AppState.instance.saveMushafPage(page));
+    }
+    // Only once the page is on the screen: the engine keeps a slow phone busy
+    // for seconds, and the page would come that much later.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || _surface != _AppSurface.mushaf) return;
+    if (inSession && !maglis.inSession) return; // It ended meanwhile.
+    await _startEngine();
+  }
+
+  /// Nobody reads the Mushaf any more, and no meeting needs it: ends the engine
+  /// and frees the pages.
+  void _stopMushaf() {
+    if (_isVoiceSearching) unawaited(_stopVoiceSearch(isCancelled: true));
+    if (_isRecording) unawaited(_abortTake());
+    _killEngine();
+    _opensAtReciter = false;
+    if (!_isMushafOn) return;
+    setState(() => _isMushafOn = false);
+    // The pages are drawn until this frame has taken them off the screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_isMushafOn) MushafProvider.instance.close();
+    });
   }
 
   Future<void> _checkForUpdates() async {
@@ -461,6 +556,9 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     }
 
     if (state == AppLifecycleState.resumed) {
+      if (PlatformCapabilities.isMobile) {
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      }
       _maglisLifecycle.onResumed();
     } else if (state == AppLifecycleState.paused &&
         !PlatformCapabilities.isWeb &&
@@ -470,20 +568,23 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
   }
 
   void _onTajweedConfigChanged() {
-    _engine.updateTajweedConfig(AppState.instance.tajweedConfig);
-    _engine.updateConfig(AppState.instance.trackerConfig);
+    _engine?.updateTajweedConfig(AppState.instance.tajweedConfig);
+    _engine?.updateConfig(AppState.instance.trackerConfig);
   }
 
   void _onMatchingStrictnessChanged() =>
-      _engine.updateConfig(AppState.instance.trackerConfig);
+      _engine?.updateConfig(AppState.instance.trackerConfig);
 
   void _onAppModeChanged() {
     final bool isTajweed = AppState.instance.currentMode == AppMode.tajweed;
-    _engine.setTajweedMode(isTajweed);
-    _engine.updateConfig(AppState.instance.trackerConfig);
+    _engine?.setTajweedMode(isTajweed);
+    _engine?.updateConfig(AppState.instance.trackerConfig);
   }
 
-  Future<void> _syncEngineWithController({int? surah, bool syncTarget = true}) {
+  Future<void> _syncEngineWithController({
+    int? surah,
+    bool syncTarget = true,
+  }) async {
     final int? targetSurah = syncTarget
         ? QuranMetadata.clampSurah(
             surah ??
@@ -497,7 +598,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
         ? (_ctrl!.activeAyah.value ??
               AppState.instance.resumeAyahOf(targetSurah!))
         : null;
-    return _engine.prepareTracker(
+    await _engine?.prepareTracker(
       surah: targetSurah,
       ayah: targetAyah,
       config: AppState.instance.trackerConfig,
@@ -626,7 +727,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     required int page,
   }) {
     _clearOnFirstPageAnchor = false;
-    _engine.cancelPageAnchor();
+    _engine?.cancelPageAnchor();
     _ctrl!.startRecordingAt(surah, ayah);
     MushafProvider.instance.syncPositionAndPage(
       surah,
@@ -634,7 +735,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
       preferredPage: page,
     );
     _lastAdvancedSurah = null;
-    _engine.setTarget(surah: surah, ayah: ayah);
+    _engine?.setTarget(surah: surah, ayah: ayah);
     if (MaglisController.instance.inSession) {
       unawaited(MaglisController.instance.claimFloor(surah: surah, ayah: ayah));
     }
@@ -655,7 +756,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
       notifyCoordinator: false,
     );
     MushafProvider.instance.syncPositionAndPage(surah, ayah);
-    _engine.setTarget(surah: surah, ayah: ayah, wordInAyah: word);
+    _engine?.setTarget(surah: surah, ayah: ayah, wordInAyah: word);
   }
 
   @override
@@ -675,6 +776,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     unawaited(MaglisController.instance.leaveSession());
     MaglisController.instance.onRemoteFloorClaimed = null;
     MaglisController.instance.onRemoteRecitationProgress = null;
+    MaglisController.instance.onSyncMushafUI = null;
     MaglisController.instance.onGetJudgedWords = null;
     MaglisController.instance.onPrepareSession = null;
     MaglisController.instance.onBeforeSessionDisposed = null;
@@ -698,27 +800,19 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     MaglisController.instance.onFindPage = null;
     _maglisBroadcaster?.reset();
     WidgetsBinding.instance.removeObserver(this);
-    _voiceSearchLoadingSub?.cancel();
-    _voiceSearchResultSub?.cancel();
-    _recitationEventSub?.cancel();
-    _pageAnchorSub?.cancel();
-    _engineErrorSub?.cancel();
+    _isMushafOn = false;
+    _killEngine();
     _voiceSearchLoadingNotifier.dispose();
     _voiceSearchResultNotifier.dispose();
-    _transcriptionSub?.cancel();
     unawaited(_audio.dispose());
     _ctrl?.dispose();
-    _engine.destroy();
     super.dispose();
   }
 
-  /// Sequential initialization pipeline in the background.
-  /// Does not block the splash screen for the heavy model extraction.
-  Future<void> _init() async {
+  /// Opens the start page at once: the pages and the engine wait for the Mushaf
+  /// button. The splash screen stays only to say what went wrong.
+  void _init() {
     try {
-      // ASR engine initialization is deferred until cached pre-warm or user action
-      // so silent Mushaf reading stays instant without forcing a first-run download.
-      unawaited(MushafProvider.instance.loadData());
       final initialSurah = AppState.instance.lastSurah;
 
       _ctrl = HighlightingController(initialSurah: initialSurah);
@@ -732,12 +826,12 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
             _clearOnFirstPageAnchor = false;
             _isFinishingTake = false;
             if (ayah == null) return;
-            _engine.setTarget(surah: surah, ayah: ayah);
+            _engine?.setTarget(surah: surah, ayah: ayah);
             unawaited(AppState.instance.saveLastPosition(surah, ayah));
           };
       _handsFree = HandsFreeMode(
         controller: _ctrl!,
-        engine: _engine,
+        engine: () => _engine,
         page: AppState.instance.currentMushafPage,
         isRecording: () => _isRecording,
         ayahsOn: MushafProvider.instance.ayahsOnPage,
@@ -754,20 +848,11 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
         MaglisController.instance,
       );
 
-      // The splash stays until there is something to read. When main() has
-      // loaded the page already, there is no splash: nothing may be awaited.
-      if (!MushafProvider.instance.isReady) {
-        try {
-          await MushafProvider.instance.loadData();
-        } catch (_) {}
-        if (!mounted) return;
-      }
-      setState(() => _isInit = false);
+      _isInit = false;
       MaglisLinkService.instance.isAppReady = true;
 
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
-        _startEngine();
         if (MaglisLinkService.instance.hasPendingRoomCode) {
           MaglisLinkService.instance.consumePendingIfAny(context);
           return;
@@ -777,40 +862,32 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
       });
     } catch (e) {
       _log('INIT', '❌ Error: $e');
-      if (mounted) setState(() => _initError = e);
+      _initError = e;
     }
   }
 
-  /// Only once the page is on the screen: the engine keeps a slow phone busy
-  /// for seconds, and the splash would last that much longer.
-  void _startEngine() {
-    final syncFuture = _syncEngineWithController();
-    if (kDebugMode && _quranLabSample) {
-      unawaited(
-        syncFuture.whenComplete(() async {
-          if (!mounted) return;
-          await _runDebugSampleClip();
-        }),
-      );
-    } else {
-      unawaited(syncFuture.catchError((_) {}));
-      unawaited(_warmUpPrimary());
-    }
-  }
-
-  /// Silently preloads the primary engine if its model is already on device.
-  /// Any failure is swallowed so meetings and Mushaf reading stay unaffected.
-  Future<void> _warmUpPrimary() async {
-    if (!_isEngineConfigured || _engine.isInitialized) return;
+  /// Starts the engine that follows a recitation, if its model is already on the
+  /// device: only the record button asks for a download. Any failure is swallowed
+  /// so meetings and Mushaf reading stay unaffected.
+  Future<void> _startEngine() async {
+    if (_warmUp != null || (_engine?.isInitialized ?? false)) return;
+    final warmUp = Object();
+    setState(() => _warmUp = warmUp);
+    bool isOver() => !mounted || !identical(_warmUp, warmUp);
     try {
       await ensureQuranRepositoryLoaded(_repo);
-      if (!mounted) return;
-      final ok = await _openPrimary(download: false);
-      if (ok && mounted) {
+      if (isOver() || !_isMushafOn || !_isEngineConfigured) return;
+      _engine ??= _createEngine();
+      await _syncEngineWithController();
+      if (isOver()) return;
+      if (kDebugMode && _quranLabSample) return await _runDebugSampleClip();
+      if (await _openPrimary(download: false) && !isOver()) {
         await _syncEngineWithController(syncTarget: false);
       }
     } catch (e) {
       _log('SDK', 'Warm-up skipped (meetings & Mushaf unaffected): $e');
+    } finally {
+      if (!isOver()) setState(() => _warmUp = null);
     }
   }
 
@@ -819,14 +896,15 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     void Function(int done, int total)? onDownloadProgress,
     bool rethrowErrors = false,
   }) {
-    if (!_isEngineConfigured) return Future<bool>.value(false);
-    if (_engine.isInitialized) return Future<bool>.value(true);
+    final engine = _engine;
+    if (engine == null) return Future<bool>.value(false);
+    if (engine.isInitialized) return Future<bool>.value(true);
     final running = _engineInitAttempt;
     if (running != null) {
       if (!download) return running;
       return running.then(
-        (ok) => ok
-            ? true
+        (ok) => ok || !identical(engine, _engine)
+            ? ok
             : _openPrimary(
                 download: true,
                 onDownloadProgress: onDownloadProgress,
@@ -837,23 +915,27 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     return _engineInitAttempt = () async {
       try {
         if (download) {
-          if (_purgeModel) await _engine.removeCachedModels();
+          if (_purgeModel) await engine.removeCachedModels();
           _purgeModel = false;
           _isDownloadingModel = true;
-        } else if (!await _engine.isModelCached()) {
+        } else if (!await engine.isModelCached()) {
           return false;
         }
-        await _engine.initialize(onDownloadProgress: onDownloadProgress);
+        await engine.initialize(onDownloadProgress: onDownloadProgress);
         _purgeModel = false;
-        return _engine.isInitialized;
+        if (!engine.isInitialized || !identical(engine, _engine)) return false;
+        _isEngineUnsupported = false;
+        return true;
       } catch (e) {
-        _learnFrom(e);
+        if (identical(engine, _engine)) _learnFrom(e);
         if (rethrowErrors) rethrow;
         _log('SDK', 'Primary engine unavailable: $e');
         return false;
       } finally {
-        _isDownloadingModel = false;
-        _engineInitAttempt = null;
+        if (identical(engine, _engine)) {
+          _isDownloadingModel = false;
+          _engineInitAttempt = null;
+        }
       }
     }();
   }
@@ -870,7 +952,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     if (!kDebugMode || !mounted) return;
     try {
       debugPrint('[QURANLAB_SAMPLE] Running model.sampleClips.first...');
-      final result = await _engine.runDebugSampleClipAndDiagnose();
+      final result = await _engine?.runDebugSampleClipAndDiagnose();
       if (result == null) {
         debugPrint('[QURANLAB_SAMPLE] Skipped (engine returned null).');
         return;
@@ -886,12 +968,22 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
   /// or fails, returns `false` with a non-blocking banner so meetings and
   /// Mushaf reading continue normally without live checking.
   Future<bool> _ensureEngineReady() async {
-    if (!_engine.isInitialized && mounted) {
+    if (!mounted || !_isMushafOn) return false;
+    final engine = _isEngineConfigured ? _engine ??= _createEngine() : null;
+    // The Mushaf was closed or the meeting left meanwhile, and nobody waits.
+    bool isOver() => !mounted || !identical(engine, _engine);
+    if (!(engine?.isInitialized ?? false)) {
       setState(() => _isEngineLoading = true);
     }
     try {
       await ensureQuranRepositoryLoaded(_repo);
-      if (!_isEngineConfigured) {
+      if (isOver()) return false;
+      if (engine == null) {
+        _log(
+          'SDK',
+          'No Quran Lab key in this build. Run and build the app with '
+              '--dart-define-from-file=quranlab.json',
+        );
         if (!PlatformCapabilities.hasMainEngine) {
           AppState.instance.showSdkErrorBanner(
             const TajweedError(
@@ -904,12 +996,14 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
         }
         return false;
       }
-      if (!_engine.isInitialized) {
+      if (!engine.isInitialized) {
         final running = _engineInitAttempt;
         if (running != null) await running;
+        if (isOver()) return false;
       }
-      if (!_engine.isInitialized) {
-        final cached = await _engine.isModelCached();
+      if (!engine.isInitialized) {
+        final cached = await engine.isModelCached();
+        if (isOver()) return false;
         if (!cached) {
           if (!await _checkHasInternet()) {
             AppState.instance.showSdkErrorBanner(
@@ -921,7 +1015,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
             return false;
           }
           final accepted = await _confirmPrimaryModelDownload();
-          if (!accepted || !mounted) return false;
+          if (!accepted || isOver()) return false;
           await _openPrimary(
             download: true,
             onDownloadProgress: ModelDownloadProgressTracker().onProgress,
@@ -931,11 +1025,12 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
           await _openPrimary(download: false, rethrowErrors: true);
         }
       }
-      if (!_engine.isInitialized) return false;
+      if (isOver() || !engine.isInitialized) return false;
       await _syncEngineWithController(syncTarget: false);
-      return _engine.isInitialized;
+      return !isOver() && engine.isInitialized;
     } catch (e, stack) {
-      if (e is TajweedError && e.code == TajweedErrorCode.cancelled) {
+      if (isOver() ||
+          (e is TajweedError && e.code == TajweedErrorCode.cancelled)) {
         return false;
       }
       _log('SDK', '❌ Primary recitation engine could not start: $e\n$stack');
@@ -977,7 +1072,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     if (_isVoiceSearching) {
       _isVoiceSearching = _isVoiceSearchPaused = false;
       _voiceSearchCancelRequested = true; // It may still be starting.
-      _engine.clearSearch();
+      _engine?.clearSearch();
     }
     unawaited(_abortTake());
   }
@@ -994,8 +1089,8 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     _clearOnFirstPageAnchor = false;
     _releaseMaglisFloorIfHeld();
     _maglisBroadcaster?.reset();
-    _engine.cancelPageAnchor();
-    _engine.finalize();
+    _engine?.cancelPageAnchor();
+    _engine?.finalize();
     _setRecording(false);
     return _audio.stop().catchError((_) {});
   }
@@ -1028,7 +1123,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
         onLost: _onMicrophoneLost,
         onChunk: (chunk) {
           if (!_isRecording) return;
-          _engine.transcribe(chunk);
+          _engine?.transcribe(chunk);
         },
       );
       if (!_isRecording || !mounted) await _audio.stop().catchError((_) {});
@@ -1061,7 +1156,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
       if (_isDownloadingModel) {
         _recordCancelRequested = true;
         AppState.instance.resetModelDownload();
-        unawaited(_engine.cancelPendingDownload());
+        unawaited(_engine?.cancelPendingDownload());
       }
       return;
     }
@@ -1077,7 +1172,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
         _clearOnFirstPageAnchor = false;
         _setRecording(false);
         _isFinishingTake = true;
-        unawaited(_engine.finishTake());
+        unawaited(_engine?.finishTake());
         await _audio.stop();
         _releaseMaglisFloorIfHeld();
       } else {
@@ -1095,12 +1190,12 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
           return;
         }
         if (_recordCancelRequested || !mounted || _isInBackground) {
-          _engine.cancelPageAnchor();
-          _engine.finalize();
+          _engine?.cancelPageAnchor();
+          _engine?.finalize();
           return;
         }
 
-        _engine.resetBuffer();
+        _engine?.resetBuffer();
 
         if (_ctrl != null) {
           final app = AppState.instance;
@@ -1108,7 +1203,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
             await MushafProvider.instance.loadData();
           }
           if (_recordCancelRequested || !mounted || _ctrl == null) {
-            _engine.finalize();
+            _engine?.finalize();
             return;
           }
           final int page = app.currentMushafPage.value;
@@ -1215,7 +1310,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     AppBannerInfo(
       id: 'maglis_friend',
       message: (l) =>
-          text(l, friend.name.isEmpty ? l.roomGuest : friend.name),
+          text(l, friend.title.isEmpty ? l.roomGuest : friend.title),
       icon: icon,
       customDuration: const Duration(seconds: 4),
     ),
@@ -1258,14 +1353,23 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
 
   void _open(_AppSurface surface) {
     if (!mounted || surface == _surface) return;
+    final bool closesMushaf =
+        _surface == _AppSurface.mushaf && !MaglisController.instance.inSession;
     setState(() => _surface = surface);
     _tellMushafPage();
+    if (surface == _AppSurface.mushaf) {
+      unawaited(_startMushaf());
+    } else if (closesMushaf) {
+      _closeRoomSheets();
+      _stopMushaf();
+    }
   }
 
   /// Opens the Mushaf where somebody else has it open. Nobody turns the page of
   /// one who recites.
   void _openMushafAt(int page) {
     if (!_isRecording && QuranMetadata.isValidPage(page)) {
+      _opensAtReciter = false;
       unawaited(AppState.instance.saveMushafPage(page));
     }
     _open(_AppSurface.mushaf);
@@ -1325,7 +1429,8 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     _voiceSearchCancelRequested = false;
 
     try {
-      if (!await _ensureMicPermission(PermissionReason.voiceSearch)) {
+      if (!await _ensureMicPermission(PermissionReason.voiceSearch) ||
+          _voiceSearchCancelRequested) {
         return;
       }
 
@@ -1334,7 +1439,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
       }
 
       // Suspend highlighting tracking while voice search uses the engine buffer.
-      _engine.finalize();
+      _engine?.finalize();
 
       // SHOW UI IMMEDIATELY!
       if (mounted) {
@@ -1344,16 +1449,16 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
       }
       _voiceSearchAsrText = '';
 
-      await _engine.startSearch();
+      await _engine?.startSearch();
       if (_voiceSearchCancelRequested || !mounted) {
-        _engine.clearSearch();
+        _engine?.clearSearch();
         if (mounted && _isVoiceSearching) {
           setState(() => _isVoiceSearching = false);
         }
         return;
       }
 
-      _engine.resetBuffer();
+      _engine?.resetBuffer();
       _isVoiceSearchPaused = false;
 
       try {
@@ -1362,13 +1467,13 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
           onLost: _onMicrophoneLost,
           onChunk: (chunk) {
             if (!_isVoiceSearchPaused && !_voiceSearchCancelRequested) {
-              _engine.transcribe(chunk);
+              _engine?.transcribe(chunk);
             }
           },
         );
       } catch (e) {
         _log('AUDIO', '❌ ERROR in Voice Search: $e');
-        _engine.clearSearch();
+        _engine?.clearSearch();
         if (mounted) {
           setState(() => _isVoiceSearching = false);
           AppState.instance.showMicErrorBanner();
@@ -1378,14 +1483,14 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
 
       if (_voiceSearchCancelRequested || !mounted) {
         await _audio.stop().catchError((_) {});
-        _engine.clearSearch();
+        _engine?.clearSearch();
         if (mounted && _isVoiceSearching) {
           setState(() => _isVoiceSearching = false);
         }
       }
     } catch (e) {
       _log('VOICE_SEARCH', '❌ START ERROR: $e');
-      _engine.clearSearch();
+      _engine?.clearSearch();
       if (mounted) setState(() => _isVoiceSearching = false);
     } finally {
       _isToggling = false;
@@ -1413,7 +1518,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
 
     try {
       await _audio.stop();
-      _engine.resetBuffer();
+      _engine?.resetBuffer();
 
       if (mounted) {
         setState(() {
@@ -1423,15 +1528,15 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
 
       ({int surah, int ayah})? target = precalculatedTarget;
       if (!isCancelled) {
-        target ??= await _engine.stopSearch(_voiceSearchAsrText);
+        target ??= await _engine?.stopSearch(_voiceSearchAsrText);
       }
-      _engine.clearSearch();
+      _engine?.clearSearch();
       if (target != null && _ctrl != null) {
         _ctrl!.selectCoordinate(target.surah, target.ayah);
         MushafProvider.instance.syncPositionAndPage(target.surah, target.ayah);
       } else {
         // Fallback: resume previous state without clearing highlights.
-        _engine.setTarget(
+        _engine?.setTarget(
           surah: _ctrl?.targetSurah ?? AppState.instance.lastSurah,
           ayah:
               _ctrl?.activeAyah.value ??
@@ -1452,7 +1557,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
   void _onVoiceSearchHoldChanged(bool isPaused) {
     _isVoiceSearchPaused = isPaused;
     if (!isPaused) {
-      _engine.resetBuffer();
+      _engine?.resetBuffer();
       _audio.clearBuffer();
     }
   }
@@ -1477,8 +1582,8 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     );
   }
 
-  Widget _reader() {
-    final mushafLayer = Offstage(
+  Widget _mushaf() {
+    return Offstage(
       offstage: _surface != _AppSurface.mushaf,
       child: TickerMode(
         enabled: _surface == _AppSurface.mushaf,
@@ -1491,6 +1596,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
             canRecite: _canRecite,
             isRecording: _isRecording,
             isLoadingEngine: _isEngineLoading,
+            isPreparingEngine: _warmUp != null,
             isVoiceSearching: _isVoiceSearching,
             voiceSearchResultNotifier: _voiceSearchResultNotifier,
             onToggleRecord: _toggleRecord,
@@ -1508,14 +1614,16 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
               );
             },
             onClearBuffer: () {
-              _engine.resetBuffer();
+              _engine?.resetBuffer();
               _audio.clearBuffer();
             },
           ),
         ),
       ),
     );
+  }
 
+  Widget _reader() {
     return PopScope(
       // Closing the app would end the meeting without a question.
       canPop:
@@ -1533,7 +1641,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
       child: Stack(
         fit: StackFit.expand,
         children: [
-          mushafLayer,
+          _isMushafOn ? _mushaf() : const SizedBox.shrink(),
           AnimatedSwitcher(
             duration: UiMotion.fast,
             switchInCurve: Curves.easeOutCubic,

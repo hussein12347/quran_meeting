@@ -2,9 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Recitation is tracked entirely on-device: the ASR model, the phoneme
-	     aligner and the Tajweed validator all run locally, no audio or text
-	     leaves the phone, and there is no analytics or advertising SDK. -->
+	<!-- Recitation is checked on the device. Voice, camera, chat and names go,
+	     encrypted, only to the people in the same meeting, and nobody stores
+	     them. There is no account, analytics or advertising in the app's own
+	     code. Quran Lab's SDK has a manifest of its own. -->
 	<key>NSPrivacyTracking</key>
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>
@@ -14,7 +15,7 @@
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
 		<dict>
-			<!-- shared_preferences: reciter settings, theme, font size. -->
+			<!-- shared_preferences: settings, meetings, history and friends. -->
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
 			<key>NSPrivacyAccessedAPITypeReasons</key>
@@ -23,9 +24,9 @@
 			</array>
 		</dict>
 		<dict>
-			<!-- The engine extracts the ONNX model out of the app bundle into
-			     Application Support and stat()s it to detect a truncated write
-			     from a previous crash. Only files the app itself created. -->
+			<!-- The Mushaf pages are unpacked from the app bundle into
+			     Application Support, and their size is checked in case an
+			     earlier start was cut short. Only files the app itself created. -->
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
 			<key>NSPrivacyAccessedAPITypeReasons</key>

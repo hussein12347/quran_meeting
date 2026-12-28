@@ -16,7 +16,6 @@ import 'app/recitation_orchestrator.dart';
 import 'core/app_state.dart';
 import 'core/platform_utils.dart';
 import 'l10n/l10n.dart';
-import 'mushaf/mushaf_provider.dart';
 import 'ui/design/app_theme.dart';
 import 'ui/zoom/friend_layer.dart';
 
@@ -44,14 +43,6 @@ void main([List<String> args = const []]) {
       }
 
       await AppState.instance.load();
-      // The first frame is the page itself. Only a launch that still has to
-      // unpack the pages shows the splash meanwhile.
-      if (!kIsWeb) {
-        await MushafProvider.instance.loadData().timeout(
-          const Duration(milliseconds: 700),
-          onTimeout: () {},
-        );
-      }
       runApp(const QuranApp());
     },
     (error, stack) {

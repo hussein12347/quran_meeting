@@ -40,8 +40,15 @@ Future<void> shoot(WidgetTester tester, String name) async {
   });
 }
 
-const ali = MaglisFriend(id: 'a1', name: 'Ali');
-const umar = MaglisFriend(id: 'b2', name: 'Abdurrahman ibn Abdullah al-Farsi');
+final ali = MaglisFriend(id: 'a1', name: 'Ali');
+final umar = MaglisFriend(id: 'b2', name: 'Abdurrahman ibn Abdullah al-Farsi');
+
+Future<void> openFriends(WidgetTester tester) async {
+  await tester.pumpWidget(host(home()));
+  await settle(tester);
+  await tester.tap(find.text('Friends'));
+  await settle(tester);
+}
 
 /// As main.dart does it: the layer is above the navigator.
 Widget host(Widget child, {double text = 1}) => RepaintBoundary(
@@ -151,26 +158,97 @@ void main() {
     );
   });
 
-  testWidgets('whoever is offline or finds the room full is not called', (
-    tester,
-  ) async {
+  testWidgets('the button does what is possible right now', (tester) async {
     sized(tester);
+    await openFriends(tester);
     friends.showForTesting(friends: [ali]);
-    await tester.pumpWidget(host(home()));
     await settle(tester);
-    await tester.tap(find.text('Friends'));
-    await settle(tester);
-    await tester.tap(find.text('Call'));
-    await tester.pump();
-    expect(find.text(appL10n.friendAway('Ali')), findsOneWidget);
-    expect(maglis.isStarting, isFalse);
+    expect(find.text('Invite'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
 
+    friends.showForTesting(friends: [ali], online: {ali.id});
+    await settle(tester);
+    expect(find.text('Meet'), findsOneWidget);
+    await tester.tap(find.text('Ali'));
+    await settle(tester);
+    expect(maglis.isStarting, isFalse, reason: 'only the button calls');
+
+    friends.showForTesting(
+      friends: [ali],
+      online: {ali.id},
+      inMeeting: {ali.id},
+    );
+    await settle(tester);
+    expect(find.text('In a meeting'), findsOneWidget);
+    expect(find.text('Join'), findsOneWidget);
+    meet();
+    await settle(tester);
+    await tester.tap(find.text('Join'));
+    await settle(tester);
+    expect(find.text(appL10n.meetingAlreadyInOther), findsOneWidget);
+    expect(friends.call, isNull);
+  });
+
+  testWidgets('nobody is called into a full meeting', (tester) async {
+    sized(tester);
+    await openFriends(tester);
     meet(people: 4);
     friends.showForTesting(friends: [ali], online: {ali.id});
     await settle(tester);
-    await tester.tap(find.text('Call'));
+    await tester.tap(find.text('Meet'));
     await settle(tester);
     expect(find.text(appL10n.meetingFullMax), findsOneWidget);
+    expect(friends.call, isNull);
+  });
+
+  testWidgets('the menu renames a friend, and gives the name back', (
+    tester,
+  ) async {
+    sized(tester);
+    await openFriends(tester);
+    final friend = MaglisFriend(
+      id: 'c3',
+      name: 'Abu Bakr',
+      firstName: 'Bilal',
+    );
+    friends.showForTesting(friends: [friend]);
+    await settle(tester);
+    await shoot(tester, 'friends_new_name');
+    expect(find.text(friend.title), findsOneWidget);
+    expect(friend.title, contains('Bilal'));
+    expect(find.text('('), findsNothing, reason: 'letters of the new name');
+    expect(find.text('Offline'), findsOneWidget);
+    for (final (typed, shown) in [
+      ('Uncle', 'Uncle'),
+      ('', friend.title),
+    ]) {
+      await tester.tap(find.byTooltip(appL10n.homeMore));
+      await settle(tester);
+      await shoot(tester, 'friends_menu');
+      await tester.tap(find.text('Rename'));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), typed);
+      await settle(tester);
+      await shoot(tester, 'friends_rename');
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+      expect(find.text(shown), findsOneWidget);
+    }
+  });
+
+  testWidgets('whoever wants to join is let in or not', (tester) async {
+    sized(tester);
+    meet();
+    await tester.pumpWidget(host(home()));
+    friends.showForTesting(
+      friends: [ali],
+      call: FriendCall('c', ali, '', FriendCallState.ringingHere),
+    );
+    await settle(tester);
+    await shoot(tester, 'friend_wants_in');
+    expect(find.text(appL10n.roomWantsToJoin('Ali')), findsOneWidget);
+    await tester.tap(find.byTooltip('Accept'));
+    await settle(tester);
     expect(friends.call, isNull);
   });
 
@@ -184,7 +262,7 @@ void main() {
     for (final answer in [appL10n.cancel, appL10n.friendRemove]) {
       await tester.tap(find.byTooltip(appL10n.homeMore));
       await settle(tester);
-      await tester.tap(find.text(appL10n.homeDelete));
+      await tester.tap(find.text(appL10n.friendRemove));
       await settle(tester);
       expect(find.text(appL10n.friendRemoveAsk('Ali')), findsOneWidget);
       expect(friends.friends, hasLength(1));
@@ -264,13 +342,20 @@ void main() {
           requests: [(peerId: 'b', friend: umar)],
         ),
         for (final state in FriendCallState.values)
-          () => friends.showForTesting(friends: [ali], call: call(state)),
+          for (final code in ['49882', ''])
+            () => friends.showForTesting(
+              friends: [ali],
+              online: {ali.id},
+              inMeeting: {ali.id},
+              call: FriendCall('c', umar, code, state),
+            ),
       ]) {
         show();
         await settle(tester);
         expect(tester.takeException(), isNull, reason: language.name);
       }
       friends.showForTesting(friends: [ali, umar], online: {ali.id});
+      await settle(tester);
       if (language == AppLanguage.ar) await shoot(tester, 'friends_ar');
     }
   });

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:quran_tarteel/quran_tarteel.dart';
 
 import '../core/highlighting_controller.dart';
@@ -25,8 +24,8 @@ class TrackingScreen extends StatefulWidget {
   final HighlightingController controller;
   final QuranRepository repository;
 
-  /// Whether a recitation can be recognised on this device. Without that there
-  /// is only the Mushaf, which still shows what others recite in a meeting.
+  /// Whether a recitation can be recognised on this device. Without that no
+  /// hint speaks of it, and the record button says why it cannot record.
   final bool canRecite;
   final bool isRecording;
   final bool isVoiceSearching;
@@ -34,7 +33,13 @@ class TrackingScreen extends StatefulWidget {
   final VoidCallback onVoiceSearchToggle;
   final VoidCallback onVoiceSearchCancel;
   final void Function(int surah, int ayah) onReciteAgain;
+
+  /// The user asked to recite, and the engine is not ready yet.
   final bool isLoadingEngine;
+
+  /// The engine starts because the Mushaf was opened. The record button can be
+  /// pressed meanwhile, and records once the engine is ready.
+  final bool isPreparingEngine;
   final ValueListenable<bool>? isVoiceSearchLoading;
   final ValueListenable<VoiceSearchResult?>? voiceSearchResultNotifier;
   final void Function(int surah, int ayah)? onSelectVoiceCandidate;
@@ -56,6 +61,7 @@ class TrackingScreen extends StatefulWidget {
     required this.onVoiceSearchCancel,
     required this.onReciteAgain,
     this.isLoadingEngine = false,
+    this.isPreparingEngine = false,
     this.isVoiceSearchLoading,
     required this.onClearBuffer,
   });
@@ -94,7 +100,6 @@ class _TrackingScreenState extends State<TrackingScreen>
     ]);
     if (!PlatformCapabilities.isWeb) {
       WidgetsBinding.instance.addObserver(this);
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     }
     widget.controller.addListener(_onControllerUpdate);
     widget.controller.activeAyah.addListener(_onActiveAyahChanged);
@@ -104,8 +109,6 @@ class _TrackingScreenState extends State<TrackingScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (PlatformCapabilities.isWeb) return;
-
-    final bool isDesktop = PlatformCapabilities.isDesktop;
 
     if (state == AppLifecycleState.detached) {
       AppState.instance.saveMushafPage(
@@ -120,10 +123,6 @@ class _TrackingScreenState extends State<TrackingScreen>
       AppState.instance.saveMushafPage(
         AppState.instance.currentMushafPage.value,
       );
-    }
-
-    if (!isDesktop && state == AppLifecycleState.resumed) {
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     }
   }
 
@@ -345,7 +344,8 @@ class _TrackingScreenState extends State<TrackingScreen>
       listenable: _screenThemeLanguageListenable,
       builder: (context, child) {
         final c = app.colors;
-        final bool isEngineBusy = widget.isLoadingEngine;
+        final bool isEngineBusy =
+            widget.isLoadingEngine || widget.isPreparingEngine;
 
         return Directionality(
           textDirection: app.lang.direction,
@@ -375,9 +375,7 @@ class _TrackingScreenState extends State<TrackingScreen>
                         isRecording: widget.isRecording,
                         isLoadingEngine: widget.isLoadingEngine,
                         c: c,
-                        reciteKey: !widget.canRecite
-                            ? ReciteKey.none
-                            : maglis.inSession
+                        reciteKey: maglis.inSession
                             ? ReciteKey.besideMute
                             : ReciteKey.mic,
                         onMic: () {

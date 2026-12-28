@@ -492,7 +492,8 @@
   "homeSeeAll": "See all",
   "friendOnline": "Online",
   "friendOffline": "Offline",
-  "friendCall": "Call",
+  "friendInMeeting": "In a meeting",
+  "friendMeet": "Meet",
   "friendAdd": "Add friend",
   "friendAsked": "Request sent",
   "friendAccept": "Accept",
@@ -529,8 +530,8 @@
       }
     }
   },
-  "friendAway": "{name} is offline. You can call friends while they have the app open.",
-  "@friendAway": {
+  "friendAsking": "Asking {name} to let you in…",
+  "@friendAsking": {
     "placeholders": {
       "name": {
         "type": "String"
@@ -561,6 +562,8 @@
       }
     }
   },
+  "friendRename": "Rename",
+  "friendRenameHint": "Only you see this name. Leave it empty to show their own name.",
   "friendRemove": "Remove friend",
   "friendRemoveAsk": "Remove {name} from your friends?",
   "@friendRemoveAsk": {

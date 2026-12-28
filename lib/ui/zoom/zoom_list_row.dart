@@ -13,7 +13,12 @@ class ZoomListRow extends StatelessWidget {
   final bool isPrimary;
   final VoidCallback onPressed;
   final Map<String, VoidCallback> menu;
+  final String? deleteLabel;
   final VoidCallback onDelete;
+
+  /// Whether a tap anywhere does what the button says.
+  final bool isTappable;
+  final int titleLines;
 
   const ZoomListRow({
     super.key,
@@ -24,7 +29,10 @@ class ZoomListRow extends StatelessWidget {
     this.isPrimary = false,
     required this.onPressed,
     required this.menu,
+    this.deleteLabel,
     required this.onDelete,
+    this.isTappable = true,
+    this.titleLines = 1,
   });
 
   @override
@@ -38,10 +46,10 @@ class ZoomListRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            // The whole row does what its button says, and is read out as one.
+            // Read out as one.
             child: MergeSemantics(
               child: InkWell(
-                onTap: onPressed,
+                onTap: isTappable ? onPressed : null,
                 child: Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(2, 10, 6, 10),
                   child: Row(
@@ -54,7 +62,7 @@ class ZoomListRow extends StatelessWidget {
                           children: [
                             Text(
                               title,
-                              maxLines: 1,
+                              maxLines: titleLines,
                               overflow: TextOverflow.ellipsis,
                               style: UiType.rowTitle(c.text),
                             ),
@@ -120,7 +128,7 @@ class ZoomListRow extends StatelessWidget {
                 PopupMenuItem(
                   value: onDelete,
                   child: Text(
-                    l10n.homeDelete,
+                    deleteLabel ?? l10n.homeDelete,
                     style: const TextStyle(color: ZoomPalette.endRed),
                   ),
                 ),

@@ -5,15 +5,25 @@ import 'package:flutter/material.dart';
 import '../../l10n/l10n.dart';
 import '../../maglis/maglis.dart';
 import '../widgets/dialogs/dialog_base.dart';
+import 'meeting_name.dart';
 import 'zoom_list_row.dart';
 import 'zoom_palette.dart';
 import 'zoom_sheet_chrome.dart';
 
-/// The friends of the home page: who has the app open, and calling them.
+/// The friends of the home page. The button of each does what is possible right
+/// now: calling whoever is here, asking to join whoever is in a meeting, and
+/// sending a link to whoever is away.
 class FriendsTab extends StatefulWidget {
-  final ValueChanged<MaglisFriend> onCall;
+  final ValueChanged<MaglisFriend> onMeet;
+  final ValueChanged<MaglisFriend> onJoin;
+  final VoidCallback onInvite;
 
-  const FriendsTab({super.key, required this.onCall});
+  const FriendsTab({
+    super.key,
+    required this.onMeet,
+    required this.onJoin,
+    required this.onInvite,
+  });
 
   @override
   State<FriendsTab> createState() => _FriendsTabState();
@@ -26,6 +36,19 @@ class _FriendsTabState extends State<FriendsTab> {
   void initState() {
     super.initState();
     _friends.lookAround();
+  }
+
+  Future<void> _rename(MaglisFriend friend) async {
+    final l10n = context.l10n;
+    final alias = await showNameDialog(
+      context,
+      title: l10n.friendRename,
+      name: friend.alias,
+      hint: friend.name,
+      help: l10n.friendRenameHint,
+      isOptional: true,
+    );
+    if (alias != null) _friends.setAlias(friend, alias);
   }
 
   Future<void> _remove(MaglisFriend friend, String name) async {
@@ -72,7 +95,7 @@ class _FriendsTabState extends State<FriendsTab> {
               for (final friend in friends)
                 _row(
                   friend,
-                  friend.name.isEmpty ? l10n.roomGuest : friend.name,
+                  friend.title.isEmpty ? l10n.roomGuest : friend.title,
                   isOnline: _friends.isOnline(friend),
                 ),
             ],
@@ -85,12 +108,13 @@ class _FriendsTabState extends State<FriendsTab> {
   Widget _row(MaglisFriend friend, String name, {required bool isOnline}) {
     final l10n = context.l10n;
     final c = ZoomSurfaceColors.of(context);
+    final isInMeeting = _friends.isInMeeting(friend);
     return ZoomListRow(
       key: ValueKey(friend.id),
       leading: Stack(
         clipBehavior: Clip.none,
         children: [
-          MeetingAvatar(id: friend.id, name: name, radius: 20),
+          MeetingAvatar(id: friend.id, name: friend.shortTitle, radius: 20),
           PositionedDirectional(
             end: -3,
             bottom: -3,
@@ -107,11 +131,29 @@ class _FriendsTabState extends State<FriendsTab> {
         ],
       ),
       title: name,
-      subtitle: isOnline ? l10n.friendOnline : l10n.friendOffline,
-      buttonLabel: l10n.friendCall,
+      titleLines: 2,
+      subtitle: isInMeeting
+          ? l10n.friendInMeeting
+          : isOnline
+          ? l10n.friendOnline
+          : l10n.friendOffline,
+      buttonLabel: isInMeeting
+          ? l10n.meetingJoin
+          : isOnline
+          ? l10n.friendMeet
+          : l10n.meetingInvite,
       isPrimary: isOnline,
-      onPressed: () => widget.onCall(friend),
-      menu: const {},
+      isTappable: false, // Nobody is called by accident.
+      onPressed: isInMeeting
+          ? () => widget.onJoin(friend)
+          : isOnline
+          ? () => widget.onMeet(friend)
+          : widget.onInvite,
+      menu: {
+        if (isOnline) l10n.homeSendInvite: widget.onInvite,
+        l10n.friendRename: () => unawaited(_rename(friend)),
+      },
+      deleteLabel: l10n.friendRemove,
       onDelete: () => unawaited(_remove(friend, name)),
     );
   }

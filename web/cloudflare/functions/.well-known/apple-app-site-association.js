@@ -9,11 +9,11 @@ export async function onRequest() {
           "components": [
             {
               "/": "/m/*",
-              "comment": "Natlu Maglis Room Code Deep Link (Prefixed)"
+              "comment": "Meeting link with a prefix"
             },
             {
               "/": "/[0-9][0-9][0-9][0-9][0-9]",
-              "comment": "Natlu Maglis Room Code Deep Link (Direct 5-digit)"
+              "comment": "Meeting link with only the 5-digit code"
             }
           ]
         }

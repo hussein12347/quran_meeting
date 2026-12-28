@@ -52,7 +52,7 @@ void main() {
     };
     mode = HandsFreeMode(
       controller: ctrl,
-      engine: engine,
+      engine: () => engine,
       page: page,
       isRecording: () => recording,
       ayahsOn: (p) => [for (var a = p * 10 - 9; a <= p * 10; a++) (2, a)],

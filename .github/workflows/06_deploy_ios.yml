@@ -72,10 +72,7 @@ jobs:
 
     env:
       FLUTTER_VERSION: "3.44.8"
-      MODEL_RELEASE: models-latest
-      MODEL_REPO: Recite-Quran/Natlu
-      # permission_handler compiles in only what these (or Info.plist) name;
-      # the Podfile's flags do not reach it under Swift Package Manager.
+      # permission_handler compiles in only what these (or Info.plist) name.
       PERMISSION_MICROPHONE: "1"
       PERMISSION_CAMERA: "1"
 
@@ -151,15 +148,6 @@ jobs:
           ruby-version: "3.3"
           bundler-cache: true
           working-directory: ios
-
-      - name: Download ASR model
-        if: steps.cfg.outputs.action == 'testflight' || steps.cfg.outputs.action == 'unsigned'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          mkdir -p assets/model
-          gh release download "$MODEL_RELEASE" --repo "$MODEL_REPO" -p '*.onnx' --dir assets/model --clobber
-          ls -lh assets/model
 
       - name: Apply marketing version override
         if: steps.cfg.outputs.version != ''
@@ -254,7 +242,7 @@ jobs:
         if: steps.cfg.outputs.action == 'testflight'
         uses: actions/upload-artifact@v7
         with:
-          name: recite-quran-ios-ipa
+          name: quran-meeting-ios-ipa
           path: build/ios/ipa/*.ipa
           retention-days: 14
           if-no-files-found: warn

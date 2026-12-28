@@ -26,14 +26,24 @@ class FriendLayer extends StatelessWidget {
           final call = friends.call, request = friends.requests.firstOrNull;
           final friend = call?.friend ?? request?.friend;
           if (friend == null) return const SizedBox.shrink();
-          final name = friend.name.isEmpty ? l10n.roomGuest : friend.name;
+          final name = friend.title.isEmpty ? l10n.roomGuest : friend.title;
           return RoomCard(
             isSecond: maglis.joinRequests.isNotEmpty,
-            avatar: MeetingAvatar(id: friend.id, name: name, radius: 20),
+            avatar: MeetingAvatar(
+              id: friend.id,
+              name: friend.shortTitle,
+              radius: 20,
+            ),
             text: switch (call?.state) {
               null => l10n.friendWants(name),
-              FriendCallState.ringingHere => l10n.friendInvites(name),
-              FriendCallState.ringingThere => l10n.friendRinging(name),
+              FriendCallState.ringingHere =>
+                call!.asksToJoin
+                    ? l10n.roomWantsToJoin(name)
+                    : l10n.friendInvites(name),
+              FriendCallState.ringingThere =>
+                call!.asksToJoin
+                    ? l10n.friendAsking(name)
+                    : l10n.friendRinging(name),
               FriendCallState.joining =>
                 maglis.isWaitingToBeLetIn
                     ? l10n.joinWaiting

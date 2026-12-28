@@ -9,8 +9,8 @@ export async function onRequest(context) {
   }
 
   const code = rawCode;
-  const title = `دعوة لتلاوة القرآن معاً • ${code}`;
-  const desc = 'اضغط للانضمام: واحد يتلو والجميع يتابع في المصحف. Tap to join and recite the Quran together.';
+  const title = `دعوة إلى اجتماع القرآن • ${code}`;
+  const desc = 'اضغط للانضمام إلى اجتماع فيديو: واحد يتلو والجميع يتابع في المصحف. Tap to join a video meeting and recite the Quran together.';
   const appSchemeUrl = `natlu://maglis/${code}`;
   const playStoreUrl = 'https://play.google.com/store/apps/details?id=com.recitequran.app';
   const appStoreUrl = 'https://apps.apple.com/app/id6806614841';
@@ -24,13 +24,13 @@ export async function onRequest(context) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#047857">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0D0F14">
+  <meta name="theme-color" content="#0b5cff">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
   <title>${title}</title>
   
   <!-- Open Graph / WhatsApp / Telegram Preview Cards (1200x630) -->
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="اتلو القران — Recite Quran">
+  <meta property="og:site_name" content="اجتماع القرآن — Quran Meeting">
   <meta property="og:title" content="${title}">
   <meta property="og:description" content="${desc}">
   <meta property="og:image" content="https://natlu.pages.dev/meeting-preview.png">
@@ -38,7 +38,7 @@ export async function onRequest(context) {
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="نتلو القرآن معاً — Join us to recite the Quran together">
+  <meta property="og:image:alt" content="انضم إلى الاجتماع — Join the Quran meeting">
   <meta property="og:url" content="https://natlu.pages.dev/${code}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${title}">
@@ -57,93 +57,84 @@ export async function onRequest(context) {
   <link href="https://fonts.googleapis.com/css2?family=Onest:wght@100..900&family=Vazirmatn:wght@100..900&display=swap" rel="stylesheet">
 
   <style>
-    /* LIGHT THEME (White) — High-Contrast, Pristine, Balanced */
+    /* The colours of the app: lib/ui/zoom/zoom_palette.dart. */
     :root {
-      --bg: #FAF8F5;
-      --card-bg: #FFFFFF;
-      --card-border: #E8E2D5;
-      --card-shadow: 0 4px 6px -1px rgba(15, 30, 20, 0.03), 0 24px 48px -12px rgba(15, 30, 20, 0.07);
-      
-      --text-hero: #1E293B;
-      --text-sub: #475569;
-      --text-muted: #64748B;
-      
-      --ayah-color: #64748B;
-      
-      --code-bg: #F4F0E8;
-      --code-border: #E2DACB;
-      --code-hover-bg: #EFE9DB;
-      --code-hover-border: #D6C9B0;
-      --digit-bg: #FFFFFF;
-      --digit-border: #D8CFBF;
-      --digit-color: #047857;
-      
-      --primary: #047857;
-      --primary-hover: #065F46;
-      --primary-active: #034D37;
-      --primary-shadow: 0 8px 20px -4px rgba(4, 120, 87, 0.30);
-      --btn-primary-top: #059669;
-      --btn-primary-bottom: #047857;
-      --btn-primary-hover-top: #10B981;
-      --btn-primary-hover-bottom: #059669;
-      --on-primary: #FFFFFF;
-      --icon-bg: #FFFFFF;
-      
-      --btn-web-bg: #FFFFFF;
-      --btn-web-border: #E2DACB;
-      --btn-web-text: #1E293B;
-      --btn-web-hover: #FAF8F5;
-      --btn-web-active: #F1EADB;
-      --btn-web-icon: #047857;
-      --toast-bg: #0F172A;
-      --toast-fg: #FFFFFF;
-      --glow-top: rgba(4, 120, 87, 0.07);
-      --glow-bottom: rgba(13, 148, 136, 0.04);
+      --bg: #f5f5f7;
+      --card-bg: #fff;
+      --card-border: #e5e5ea;
+      --card-shadow: 0 24px 48px -12px rgba(10, 30, 82, 0.12);
+
+      --text-hero: #111;
+      --text-muted: #6e6e73;
+      --ayah-color: #6e6e73;
+
+      --code-bg: #f5f5f7;
+      --code-border: #e5e5ea;
+      --code-hover-bg: #ececf0;
+      --code-hover-border: #d1d1d6;
+      --digit-bg: #fff;
+      --digit-border: #d1d1d6;
+      --digit-color: #0b5cff;
+
+      --primary: #0b5cff;
+      --primary-active: #083fae;
+      --primary-soft: rgba(11, 92, 255, 0.08);
+      --primary-line: rgba(11, 92, 255, 0.18);
+      --primary-shadow: 0 8px 20px -4px rgba(11, 92, 255, 0.30);
+      --btn-primary-top: #2b73ff;
+      --btn-primary-bottom: #0b5cff;
+      --btn-primary-hover-top: #4a8fff;
+      --btn-primary-hover-bottom: #2b73ff;
+      --on-primary: #fff;
+      --icon-bg: #fff;
+
+      --btn-web-bg: #fff;
+      --btn-web-border: #d1d1d6;
+      --btn-web-text: #111;
+      --btn-web-hover: #f5f5f7;
+      --btn-web-active: #e5e5ea;
+      --btn-web-icon: #0b5cff;
+      --toast-bg: #111;
+      --toast-fg: #fff;
+      --glow-top: rgba(11, 92, 255, 0.08);
+      --glow-bottom: rgba(18, 190, 112, 0.06);
     }
 
-    /* DARK THEME (Black) — mirrors the in-app OLED palette. */
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #0D0F14;
-        --card-bg: #151922;
-        --card-border: #232A36;
-        --card-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.40), 0 28px 56px -16px rgba(0, 0, 0, 0.60);
+        --bg: #000;
+        --card-bg: #161618;
+        --card-border: #2c2c2e;
+        --card-shadow: 0 28px 56px -16px rgba(0, 0, 0, 0.60);
 
-        --text-hero: #F1F5F9;
-        --text-sub: #CBD5E1;
-        --text-muted: #94A3B8;
+        --text-hero: #fff;
+        --text-muted: #8e8e93;
+        --ayah-color: #8e8e93;
 
-        --ayah-color: #94A3B8;
+        --code-bg: #0e0e10;
+        --code-border: #2c2c2e;
+        --code-hover-bg: #1c1c1f;
+        --code-hover-border: #3a3a3c;
+        --digit-bg: #1c1c1f;
+        --digit-border: #3a3a3c;
+        --digit-color: #4a8fff;
 
-        --code-bg: #10141C;
-        --code-border: #232A36;
-        --code-hover-bg: #161C26;
-        --code-hover-border: #2E3A4C;
-        --digit-bg: #1B2230;
-        --digit-border: #2E3A4C;
-        --digit-color: #10B981;
+        --primary: #4a8fff;
+        --primary-active: #0a4fd9;
+        --primary-soft: rgba(74, 143, 255, 0.12);
+        --primary-line: rgba(74, 143, 255, 0.28);
+        --icon-bg: #1c1c1f;
 
-        --primary: #10B981;
-        --primary-hover: #34D399;
-        --primary-active: #059669;
-        --primary-shadow: 0 8px 20px -4px rgba(16, 185, 129, 0.32);
-        --btn-primary-top: #10B981;
-        --btn-primary-bottom: #059669;
-        --btn-primary-hover-top: #34D399;
-        --btn-primary-hover-bottom: #10B981;
-        --on-primary: #04140E;
-        --icon-bg: #1B2230;
-
-        --btn-web-bg: #151922;
-        --btn-web-border: #2A3342;
-        --btn-web-text: #E2E8F0;
-        --btn-web-hover: #1B2230;
-        --btn-web-active: #1E2736;
-        --btn-web-icon: #10B981;
-        --toast-bg: #E2E8F0;
-        --toast-fg: #0D0F14;
-        --glow-top: rgba(16, 185, 129, 0.10);
-        --glow-bottom: rgba(56, 189, 248, 0.06);
+        --btn-web-bg: #161618;
+        --btn-web-border: #3a3a3c;
+        --btn-web-text: #fff;
+        --btn-web-hover: #1c1c1f;
+        --btn-web-active: #2c2c2e;
+        --btn-web-icon: #4a8fff;
+        --toast-bg: #fff;
+        --toast-fg: #111;
+        --glow-top: rgba(11, 92, 255, 0.16);
+        --glow-bottom: rgba(18, 190, 112, 0.08);
       }
     }
 
@@ -228,8 +219,8 @@ export async function onRequest(context) {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: rgba(4, 120, 87, 0.08);
-      border: 1px solid rgba(4, 120, 87, 0.18);
+      background: var(--primary-soft);
+      border: 1px solid var(--primary-line);
       color: var(--primary);
       font-family: "Onest", "Vazirmatn", sans-serif;
       font-size: 11.5px;
@@ -309,7 +300,7 @@ export async function onRequest(context) {
       font-size: 25px;
       font-weight: 800;
       color: var(--digit-color);
-      box-shadow: 0 1px 3px rgba(4, 120, 87, 0.05);
+      box-shadow: 0 1px 3px rgba(10, 30, 82, 0.05);
       user-select: all;
     }
 
@@ -405,7 +396,7 @@ export async function onRequest(context) {
 
     .btn-secondary:hover {
       background: var(--btn-web-hover);
-      border-color: #94A3B8;
+      border-color: #8e8e93;
       transform: translateY(-1px);
     }
 
@@ -489,17 +480,17 @@ export async function onRequest(context) {
 
     <!-- 2. Logo & App Branding (Clean Stacked) -->
     <div class="app-brand">
-      <img src="/icons/app_icon.png" alt="Recite Quran" class="app-icon">
-      <div class="app-name-ar">اتلو القران</div>
-      <div class="app-name-en">Recite Quran</div>
+      <img src="/icons/app_icon.png" alt="Quran Meeting" class="app-icon">
+      <div class="app-name-ar">اجتماع القرآن</div>
+      <div class="app-name-en">Quran Meeting</div>
     </div>
 
     <!-- 3. Room Title -->
     <div class="meeting-badge">
       <svg viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>
-      <span>دعوة اجتماع مباشر</span>
+      <span>اجتماع فيديو مباشر</span>
     </div>
-    <div class="room-title">اجتماع تلاوة القرآن العظيم</div>
+    <div class="room-title">أنت مدعو إلى اجتماع القرآن</div>
 
     <!-- 4. Segmented 5-Digit Room Code -->
     <div class="code-container">

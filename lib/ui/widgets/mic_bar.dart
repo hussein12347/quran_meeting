@@ -9,9 +9,6 @@ import 'slow_steps.dart';
 
 /// How the bar offers to recite.
 enum ReciteKey {
-  /// A recitation cannot be recognised here, so the bar shows nothing about it.
-  none,
-
   /// The only microphone on the screen.
   mic,
 
@@ -119,23 +116,17 @@ class BottomActionBar extends StatelessWidget {
                 (isNarrow ? 38.0 : 42.0) + labelRoom * labelT;
             final double gap = isNarrow ? 5.0 : 6.0;
 
-            final bool hasRecite = reciteKey != ReciteKey.none;
-            final double rightDockWidth = hasRecite
-                ? hPad +
-                      borderW +
-                      micWidth +
-                      gap +
-                      stdBtnWidth +
-                      gap +
-                      stdBtnWidth +
-                      gap +
-                      stdBtnWidth +
-                      1.0
-                : (hPad * 2.0) +
-                      (borderW * 2.0) +
-                      stdBtnWidth +
-                      gap +
-                      stdBtnWidth;
+            final double rightDockWidth =
+                hPad +
+                borderW +
+                micWidth +
+                gap +
+                stdBtnWidth +
+                gap +
+                stdBtnWidth +
+                gap +
+                stdBtnWidth +
+                1.0;
 
             final double miniCloseW =
                 (isNarrow ? 32.0 : 36.0) + (isNarrow ? 4.0 : 8.0) * labelT;
@@ -193,13 +184,8 @@ class BottomActionBar extends StatelessWidget {
                             Container(
                               width: rightDockWidth,
                               height: dockHeight,
-                              margin: EdgeInsets.only(
-                                right: hasRecite ? rightTuck : 0.0,
-                              ),
-                              padding: EdgeInsets.only(
-                                left: hPad,
-                                right: hasRecite ? 0.0 : hPad,
-                              ),
+                              margin: const EdgeInsets.only(right: rightTuck),
+                              padding: const EdgeInsets.only(left: hPad),
                               decoration: BoxDecoration(
                                 color: pillBg,
                                 borderRadius: BorderRadius.circular(dockRadius),
@@ -213,14 +199,10 @@ class BottomActionBar extends StatelessWidget {
                                 textDirection: TextDirection.rtl,
                                 child: Row(
                                   children: [
-                                    if (hasRecite)
-                                      SizedBox(
-                                        width:
-                                            micWidth -
-                                            rightTuck -
-                                            borderW +
-                                            gap,
-                                      ),
+                                    SizedBox(
+                                      width:
+                                          micWidth - rightTuck - borderW + gap,
+                                    ),
                                     Expanded(
                                       child: SingleChildScrollView(
                                         scrollDirection: Axis.horizontal,
@@ -267,19 +249,18 @@ class BottomActionBar extends StatelessWidget {
                             ),
 
                             // 2. Protruding Hero Record Key (Flush with right edge)
-                            if (hasRecite)
-                              Positioned(
-                                top: 0.0,
-                                bottom: 0.0,
-                                right: 0.0,
-                                child: _buildMicButton(
-                                  width: micWidth,
-                                  height: recHeight,
-                                  isDark: isDark,
-                                  labelT: labelT,
-                                  l10n: l10n,
-                                ),
+                            Positioned(
+                              top: 0.0,
+                              bottom: 0.0,
+                              right: 0.0,
+                              child: _buildMicButton(
+                                width: micWidth,
+                                height: recHeight,
+                                isDark: isDark,
+                                labelT: labelT,
+                                l10n: l10n,
                               ),
+                            ),
                           ],
                         ),
                       ),
@@ -409,28 +390,26 @@ class BottomActionBar extends StatelessWidget {
       labelT: labelT,
       onTap: onToggleBlur,
     ),
-    if (reciteKey != ReciteKey.none) ...[
-      SizedBox(width: gap),
-      _buildActionButton(
-        child: Icon(
-          isTajweed
-              ? Icons.record_voice_over_rounded
-              : Icons.record_voice_over_outlined,
-          size: 21,
-          color: _btnFg(isDark, isActive: isTajweed),
-        ),
-        tooltip: l10n.dockTajweedTooltip,
-        label: l10n.dockTajweed,
-        hints: const {FeatureHint.tajweed},
-        isActive: isTajweed,
-        isDark: isDark,
-        width: width,
-        height: height,
-        dockHeight: dockHeight,
-        labelT: labelT,
-        onTap: onToggleTajweed,
+    SizedBox(width: gap),
+    _buildActionButton(
+      child: Icon(
+        isTajweed
+            ? Icons.record_voice_over_rounded
+            : Icons.record_voice_over_outlined,
+        size: 21,
+        color: _btnFg(isDark, isActive: isTajweed),
       ),
-    ],
+      tooltip: l10n.dockTajweedTooltip,
+      label: l10n.dockTajweed,
+      hints: const {FeatureHint.tajweed},
+      isActive: isTajweed,
+      isDark: isDark,
+      width: width,
+      height: height,
+      dockHeight: dockHeight,
+      labelT: labelT,
+      onTap: onToggleTajweed,
+    ),
   ];
 
   Widget _buildActionButton({

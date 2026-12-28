@@ -11,7 +11,9 @@ import '../engine/recitation_engine.dart';
 /// what should be with what is.
 class HandsFreeMode {
   final HighlightingController controller;
-  final RecitationEngine engine;
+
+  /// The engine that listens now; none before the Mushaf is opened.
+  final RecitationEngine? Function() engine;
   final ValueListenable<int> page;
   final bool Function() isRecording;
 
@@ -41,7 +43,7 @@ class HandsFreeMode {
 
   /// Whether the next recitation selects the ayah. Until then nothing an engine
   /// still reports about the last one may move the cursor.
-  bool get isWaiting => isRecording() && engine.isPageAnchorArmed;
+  bool get isWaiting => isRecording() && (engine()?.isPageAnchorArmed ?? false);
 
   void sync() {
     if (_held) return;
@@ -49,6 +51,8 @@ class HandsFreeMode {
       _waitingOn = null;
       return;
     }
+    final engine = this.engine();
+    if (engine == null) return;
     final selected = controller.selectedAyah;
     if (selected != null) {
       if (_waitingOn == null) return;

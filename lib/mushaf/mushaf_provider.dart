@@ -16,6 +16,8 @@ import 'web/mushaf_web_storage.dart'
 ///
 /// Native apps unpack the bundled pages once, in an isolate, and read them from
 /// disk. The web app downloads each page once and keeps it in IndexedDB.
+///
+/// Nothing is loaded before the Mushaf is opened, and [close] frees it again.
 class MushafProvider {
   MushafProvider._();
   static final MushafProvider instance = MushafProvider._();
@@ -34,7 +36,7 @@ class MushafProvider {
   /// How many outlines one slice of [_warmPage] builds before it lets a frame run.
   static const int _warmSlice = 64;
 
-  late final QvpEngine _engine;
+  QvpEngine? _engine;
   QvpAtlas? _atlas;
   bool _isReady = false;
   String? _pagesPath;
@@ -42,6 +44,9 @@ class MushafProvider {
   final Map<int, QvpPage> _pages = {};
   final Map<int, Future<QvpPage?>> _pendingPages = {};
   int _preloadEpoch = 0;
+
+  /// Counts the calls of [close]: what was being read before is not kept.
+  int _closings = 0;
 
   bool get isReady => _isReady;
   QvpAtlas get atlas => _atlas!;
@@ -53,25 +58,46 @@ class MushafProvider {
 
   Future<void> loadData() async {
     if (_isReady) return;
-    await (_loading ??= _load().whenComplete(() {
-      _loading = null;
-    }));
+    if (_loading case final running?) return running;
+    final loading = _loading = _load();
+    await loading;
+    if (identical(_loading, loading)) _loading = null;
+  }
+
+  /// Frees the pages and the atlas, once no page is on the screen any more.
+  /// [loadData] reads them again.
+  void close() {
+    _closings++;
+    _preloadEpoch++;
+    _isReady = false;
+    _loading = null;
+    _pendingPages.clear();
+    for (final page in _pages.values) {
+      page.dispose();
+    }
+    _pages.clear();
+    _atlas?.dispose();
+    _atlas = null;
   }
 
   Future<void> _load() async {
+    final closings = _closings;
     try {
-      if (_atlas == null) {
+      if (_engine == null) {
         if (kIsWeb) await QvpEngine.initWeb();
-        final engine = QvpEngine.open();
+        _engine ??= QvpEngine.open();
+      }
+      if (_atlas == null) {
         final bytes = await _read('atlas.qva');
+        if (closings != _closings) return;
         if (bytes == null || bytes.isEmpty) throw StateError('No atlas.qva');
-        _atlas = engine.loadAtlas(bytes);
-        _engine = engine;
+        _atlas = _engine!.loadAtlas(bytes);
       }
       // On native the first page is decoded before the Mushaf shows, so that it
       // is there in the first frame. The web does not wait for its download.
       final first = _loadPage(resolveInitialPage());
       if (!kIsWeb) await first;
+      if (closings != _closings) return;
       _isReady = true;
     } catch (e, st) {
       if (kDebugMode) debugPrint('Error loading the Mushaf: $e\n$st');
@@ -99,19 +125,21 @@ class MushafProvider {
 
   QvpPage? getCachedPage(int pageNumber) => _pages[pageNumber];
 
-  Future<QvpPage?> _loadPage(int pageNumber) async =>
-      _pages[pageNumber] ??
-      await (_pendingPages[pageNumber] ??= _decodePage(pageNumber).whenComplete(
-        () {
-          _pendingPages.remove(pageNumber);
-        },
-      ));
+  Future<QvpPage?> _loadPage(int pageNumber) async {
+    if (_pages[pageNumber] case final page?) return page;
+    final closings = _closings;
+    final page = await (_pendingPages[pageNumber] ??= _decodePage(pageNumber));
+    if (closings == _closings) unawaited(_pendingPages.remove(pageNumber));
+    return page;
+  }
 
   Future<QvpPage?> _decodePage(int pageNumber) async {
+    final closings = _closings;
     try {
       final bytes = await _read(QuranMetadata.formatPageKey(pageNumber));
+      if (closings != _closings) return null;
       if (bytes == null || bytes.isEmpty) return null;
-      final page = _engine.loadPage(bytes)
+      final page = _engine!.loadPage(bytes)
         ..hide(Sel.kind(QvpKind.ayahMarkOrnament))
         ..setDefaultColor(AppState.instance.colors.text);
       _makeRoom();

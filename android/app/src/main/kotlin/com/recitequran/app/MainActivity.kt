@@ -1,10 +1,7 @@
 package com.recitequran.app
 
-import android.app.KeyguardManager
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
@@ -15,39 +12,24 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import android.util.Log
 import android.view.WindowManager
-import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.cloudwebrtc.webrtc.FlutterWebRTCPlugin
 import com.cloudwebrtc.webrtc.audio.AudioSwitchManager
-// TODO(playstore-fgs): Restore AudioServiceActivity when re-enabling FOREGROUND_SERVICE_MEDIA_PLAYBACK.
-// import com.ryanheise.audioservice.AudioServiceActivity
-import com.ryanheise.audioservice.AudioServicePlugin
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.recitequran.app/playstore"
     private val MAGLIS_SERVICE_CHANNEL = "com.recitequran.app/maglis_service"
-    private val LIFECYCLE_CHANNEL = "com.recitequran.app/audio_lifecycle"
     private val FRIEND_RING_CHANNEL = "com.recitequran.app/friend_ring"
 
-    private var isScreenOff = false
-
-    private val screenReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            when (intent?.action) {
-                Intent.ACTION_SCREEN_OFF -> isScreenOff = true
-                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> isScreenOff = false
-            }
-        }
-    }
+    /** What "Leave" in the reminder calls, as long as this activity's engine runs. */
+    private var onLeave: (() -> Unit)? = null
 
     /** The main engine needs Android 8. Later versions get nothing here, so they always use it. */
     override fun getDartEntrypointArgs(): List<String>? =
@@ -66,13 +48,6 @@ class MainActivity : FlutterActivity() {
             @Suppress("DEPRECATION")
             window.attributes.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
-
-        val filter = IntentFilter().apply {
-            addAction(Intent.ACTION_SCREEN_OFF)
-            addAction(Intent.ACTION_SCREEN_ON)
-            addAction(Intent.ACTION_USER_PRESENT)
-        }
-        ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     /** Full screen from the splash on: Dart asks for it too, but only once it runs. */
@@ -93,27 +68,13 @@ class MainActivity : FlutterActivity() {
         if (hasFocus) hideSystemBars() // Back from a permission question or the notifications.
     }
 
-    /** So that the phone does not fall asleep between two ayahs when its screen is off. */
-    private val awake by lazy {
-        (getSystemService(Context.POWER_SERVICE) as PowerManager)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "quranmeeting:recitation")
-            .apply { setReferenceCounted(false) }
-    }
-
     override fun onDestroy() {
-        if (awake.isHeld) awake.release()
         FriendRing.stop()
-        try {
-            unregisterReceiver(screenReceiver)
-        } catch (_: Exception) {}
         MaglisReminder.hide(this)
         super.onDestroy()
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-        // audio_service looks for the app's engine under this name. Without it, it
-        // starts a second one, which runs the whole app again, unseen.
-        FlutterEngineCache.getInstance().put(AudioServicePlugin.getFlutterEngineId(), flutterEngine)
         super.configureFlutterEngine(flutterEngine)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
@@ -129,23 +90,6 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, LIFECYCLE_CHANNEL).setMethodCallHandler { call, result ->
-            if (call.method == "isScreenOffOrLocked") {
-                val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
-                val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-                val isInteractive = powerManager?.isInteractive ?: true
-                val isLocked = keyguardManager?.isKeyguardLocked ?: false
-                result.success((!isInteractive) || isLocked || isScreenOff)
-            } else if (call.method == "reciting") {
-                // Asked for again with every ayah, and longer than any of them takes.
-                if (call.arguments == true) awake.acquire(20 * 60 * 1000L)
-                else if (awake.isHeld) awake.release()
-                result.success(null)
-            } else {
-                result.notImplemented()
-            }
-        }
-
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, FRIEND_RING_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "start" -> FriendRing.start(this)
@@ -156,7 +100,8 @@ class MainActivity : FlutterActivity() {
         }
 
         val maglisChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, MAGLIS_SERVICE_CHANNEL)
-        MaglisReminder.onLeave = { maglisChannel.invokeMethod("leave", null) }
+        onLeave = { maglisChannel.invokeMethod("leave", null) }
+        MaglisReminder.onLeave = onLeave
         maglisChannel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "showReminder" -> {
@@ -234,13 +179,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        // Unless a new activity has already put its own engine there.
-        val engines = FlutterEngineCache.getInstance()
-        val name = AudioServicePlugin.getFlutterEngineId()
-        if (engines.get(name) === flutterEngine) {
-            engines.remove(name)
-            MaglisReminder.onLeave = null
-        }
+        // Unless a new activity has already set its own.
+        if (MaglisReminder.onLeave === onLeave) MaglisReminder.onLeave = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

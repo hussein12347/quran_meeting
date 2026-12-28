@@ -12,10 +12,7 @@
 # Keep Flutter Embedding classes safe
 -keep class io.flutter.embedding.** { *; }
 
-# CRITICAL: Keep Sherpa-ONNX C++ JNI bindings safe from being deleted by R8
--keep class com.k2fsa.sherpa.** { *; }
-
-# Flutter WebRTC
+# Flutter WebRTC, also for MainActivity.voiceTrack(), which finds fields by name
 -keep class com.cloudwebrtc.webrtc.** { *; }
 -keep class org.webrtc.** { *; }
 -keep class org.jni_zero.** { *; }

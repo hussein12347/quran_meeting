@@ -6,26 +6,71 @@ import '../network/maglis_signal.dart';
 class MaglisFriend {
   /// The public half of the key their app keeps for good. Only friends know it.
   final String id;
-  final String name;
+
+  /// What they call themselves now, and what they did when we became friends.
+  String name, firstName;
+
+  /// What we call them. Nobody else knows.
+  String alias;
 
   /// The word they gave us with their request. They know us by it until they
   /// have heard from us once: then it is null.
-  final String? token;
+  String? token;
 
-  const MaglisFriend({required this.id, required this.name, this.token});
+  /// When we became friends, and last called each other, in milliseconds. 0 for
+  /// never.
+  int addedAt, calledAt;
+
+  MaglisFriend({
+    required this.id,
+    required this.name,
+    String? firstName,
+    this.alias = '',
+    this.token,
+    this.addedAt = 0,
+    this.calledAt = 0,
+  }) : firstName = firstName ?? name;
+
+  String get shortTitle => alias.isNotEmpty ? alias : name;
+
+  /// The name on the screen. Whoever has a new one is still recognised by the
+  /// old one behind it. The invisible signs keep Arabic and Latin names apart.
+  String get title => alias.isNotEmpty || name == firstName
+      ? shortTitle
+      : '\u2068$name\u2069 (\u2068$firstName\u2069)';
+
+  /// Returns whether that is a new name.
+  bool rename(String name) {
+    if (name.isEmpty || name == this.name) return false;
+    this.name = name;
+    if (firstName.isEmpty) firstName = name;
+    return true;
+  }
 
   static const int maxName = 30;
 
   static String cleanName(Object? name) =>
       name is String ? String.fromCharCodes(name.trim().runes.take(maxName)) : '';
 
-  Map<String, dynamic> toJson() => {'id': id, 'n': name, 'k': ?token};
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'n': name,
+        'f': firstName,
+        'a': alias,
+        'k': ?token,
+        'added': addedAt,
+        'called': calledAt,
+      };
 
   static MaglisFriend? fromJson(Object? json) => switch (json) {
         {'id': final String id} => MaglisFriend(
             id: id,
             name: cleanName(json['n']),
+            firstName: json['f'] as String?,
+            alias: cleanName(json['a']),
             token: json['k'] as String?,
+            addedAt: json['added'] as int? ?? 0,
+            calledAt: json['called'] as int? ?? 0,
           ),
         _ => null,
       };

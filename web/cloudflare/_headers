@@ -2,8 +2,7 @@
 # ask whether it changed. A rule here adds to every other one that matches.
 #
 # No Cross-Origin-Embedder-Policy here: with it the browser blocks Quran Lab's
-# engine frame, so Primary could never start. The offline WASM engine is
-# single-threaded and does not need it.
+# engine frame, and nobody could recite.
 /*
   Cross-Origin-Resource-Policy: cross-origin
 

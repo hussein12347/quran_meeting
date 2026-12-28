@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# Recite Quran — اتلو القران : iOS release pipeline
+# Quran Meeting — اجتماع القرآن : iOS release pipeline
 #
 #   bundle exec fastlane ios_status        # what's on TestFlight / App Store now
 #   bundle exec fastlane make_app          # one-time: how to create the ASC record
@@ -28,23 +28,16 @@ IOS_DIR    = File.expand_path("..", __dir__)        # <repo>/ios
 ROOT       = File.expand_path("../..", __dir__)     # <repo> root
 TEAM_ID    = "ZKQ5264RUS"
 BUNDLE_ID  = "com.recitequran.app"
-APP_NAME   = "Recite Quran - اتلو القران"
+APP_NAME   = "Quran Meeting - اجتماع القرآن"
 
 ASC_KEY_ID    = "ZJUS9VF3D6"
 ASC_ISSUER_ID = "2a31803e-fd97-4852-9a5d-0eea1a75b6dd"
 ASC_KEY_PATH  = "#{IOS_DIR}/secrets/AuthKey_#{ASC_KEY_ID}.p8"
 
-GH_REPO            = ENV["GITHUB_REPOSITORY"] || "Recite-Quran/Natlu"
+GH_REPO            = ENV["GITHUB_REPOSITORY"] || "hussein12347/quran_meeting"
 IOS_INTERNAL_GROUP = "internal"   # team members, no review, instant
 IOS_EXTERNAL_GROUP = "external"   # invited testers, needs Apple beta review
 PROFILE_NAME   = "ReciteQuran AppStore"
-
-# Primary's model is downloaded and verified at runtime by the Quran Lab SDK
-# (`QURANLAB_KEY`), so only Fallback's ships in the app.
-# Fallback Zipformer ASR model fetched from release assets before building.
-MODEL_PATH    = "#{ROOT}/assets/model/zipformer_p_arabic_v3.int8.onnx"
-MODEL_RELEASE = "models-latest"
-MODEL_REPO    = "Recite-Quran/Natlu"
 
 def flutter_bin
   ENV["FLUTTER_BIN"] || `which flutter`.strip.then { |p| p.empty? ? "flutter" : p }
@@ -177,16 +170,8 @@ def assert_version_unused(marketing)
   UI.success("#{marketing} is not yet on App Store Connect — proceeding.")
 end
 
-def ensure_model!
-  return if File.exist?(MODEL_PATH) && File.size(MODEL_PATH) > 1_000_000
-
-  UI.message("ASR model missing — fetching from #{MODEL_REPO} release #{MODEL_RELEASE}")
-  FileUtils.mkdir_p(File.dirname(MODEL_PATH))
-  sh("gh release download #{MODEL_RELEASE} --repo #{MODEL_REPO} -p '*.onnx' " \
-     "--dir #{ROOT.shellescape}/assets/model --clobber")
-  UI.user_error!("Model still missing at #{MODEL_PATH}") unless File.exist?(MODEL_PATH)
-end
-
+# The speech model is not in the app: the Quran Lab SDK downloads and checks it on
+# the phone, and does so only with this key.
 def quranlab_define_args(require_key: true)
   key = ENV["QURANLAB_KEY"].to_s.strip
   if require_key && key.empty?
@@ -224,7 +209,6 @@ def flutter_sh(args)
 end
 
 def build_ios(marketing, n, export_plist: "ios/ExportOptions.plist")
-  ensure_model!
   defines = quranlab_define_args(require_key: true)
 
   flutter_sh("build ipa --release --build-name=#{marketing} --build-number=#{n} " \
@@ -258,7 +242,7 @@ lane :ship_ios do
     skip_submission: true, skip_waiting_for_build_processing: true
   )
   UI.success("✅ #{marketing} build #{n} → TestFlight (processing).")
-  UI.success("   Once Apple finishes processing: bundle exec fastlane beta")
+  UI.success("   Once Apple finishes processing: bundle exec fastlane external")
 end
 
 desc "Re-upload an already-built IPA to TestFlight (no rebuild)"
@@ -573,7 +557,6 @@ end
 
 desc "CI: build unsigned only (no secrets needed) — compile check"
 lane :ci_build_unsigned do
-  ensure_model!
   defines = quranlab_define_args(require_key: false)
   flutter_sh("build ipa --release --no-codesign#{defines}")
   UI.success("✅ Unsigned archive built.")
