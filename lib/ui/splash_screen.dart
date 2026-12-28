@@ -13,12 +13,17 @@ class SplashScreen extends StatelessWidget {
 
   const SplashScreen({super.key, this.error});
 
-  static const Color _bg = MeetingLogoTile.background;
+  static const List<Color> _sky = [
+    Color(0xFF0A1E52),
+    Color(0xFF113E9E),
+    Color(0xFF1E68E8),
+  ];
 
   /// Android shows no launch art outside a circle of 192.
   static const Widget logo = MeetingLogoIcon(
-    size: 164,
+    size: 136,
     color: Colors.white,
+    lensColor: MeetingLogoTile.lens,
   );
 
   static const Widget name = SizedBox(
@@ -51,7 +56,7 @@ class SplashScreen extends StatelessWidget {
               fontWeight: FontWeight.w500,
               fontSize: 16,
               height: 1.6,
-              color: Color(0xFFD1D5DB),
+              color: Color(0xFFBFD6FF),
             ),
           ),
         ],
@@ -60,12 +65,18 @@ class SplashScreen extends StatelessWidget {
   );
 
   /// The middle of the logo, higher up where a phone on its side is short.
-  static double _middle(double height) => math.min(height / 2, height - 240);
+  static double _middle(double height) => math.min(height / 2, height - 230);
 
   @override
   Widget build(BuildContext context) => Material(
-    child: ColoredBox(
-      color: _bg,
+    child: DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: _sky,
+        ),
+      ),
       child: Stack(
         alignment: Alignment.bottomCenter,
         children: [
@@ -78,7 +89,7 @@ class SplashScreen extends StatelessWidget {
           Positioned(
             left: 32,
             right: 32,
-            bottom: 154,
+            bottom: 156,
             child: Center(
               child: error == null
                   ? SizedBox(
