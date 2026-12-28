@@ -32,7 +32,7 @@ class ZoomSheetFrame extends StatelessWidget {
       constraints: constraints,
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
       ),
       padding: padding,
       child: SafeArea(
@@ -69,45 +69,43 @@ class ZoomSheetHandle extends StatelessWidget {
       );
 }
 
-/// The name of a dark sheet and the button that closes it.
+/// The name of a dark sheet with a leading X close button, centered title, and
+/// optional trailing action — matching Zoom Workplace mobile sheets.
 class MeetingSheetHeader extends StatelessWidget {
   final String title;
+  final Widget? trailing;
 
-  const MeetingSheetHeader(this.title, {super.key});
+  const MeetingSheetHeader(this.title, {super.key, this.trailing});
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 8, 8),
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsetsDirectional.fromSTEB(4, 0, 4, 4),
     child: Row(
       children: [
-        Expanded(
-          child: Text(
-            title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: UiType.title(ZoomPalette.textPrimary, size: 20),
-          ),
-        ),
         IconButton(
           tooltip: context.l10n.close,
           onPressed: () => Navigator.pop(context),
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           padding: EdgeInsets.zero,
-          icon: Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.08),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.close_rounded,
-              color: ZoomPalette.textSecondary,
-              size: 21,
-            ),
+          icon: const Icon(
+            Icons.close_rounded,
+            color: ZoomPalette.textPrimary,
+            size: 22,
           ),
         ),
+        Expanded(
+          child: Text(
+            title,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: UiType.title(ZoomPalette.textPrimary, size: 17),
+          ),
+        ),
+        if (trailing != null)
+          trailing!
+        else
+          const SizedBox(width: 48, height: 48),
       ],
     ),
   );
@@ -122,8 +120,8 @@ extension MeetingName on MaglisParticipant {
       : l10n.roomGuest;
 }
 
-/// A person without a picture: the first letters of the name on their colour,
-/// or a figure when there is no name.
+/// A person without a picture: rounded-square Zoom initial avatar matching
+/// Zoom Workplace (`D`), or a figure when there is no name.
 class MeetingAvatar extends StatelessWidget {
   final String id;
   final String name;
@@ -137,17 +135,29 @@ class MeetingAvatar extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => CircleAvatar(
-    radius: radius,
-    backgroundColor: ZoomPalette.avatarColorFor(id),
-    child: name.trim().isEmpty
-        ? Icon(Icons.person_rounded, size: radius * 1.1, color: Colors.white)
-        : Text(
-            ZoomPalette.initialsOf(name),
-            textScaler: TextScaler.noScaling,
-            style: UiType.display(Colors.white, size: radius * 0.68),
-          ),
-  );
+  Widget build(BuildContext context) {
+    final double size = radius * 2;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: ZoomPalette.avatarColorFor(id),
+        borderRadius: BorderRadius.circular((size * 0.22).clamp(6, 20)),
+      ),
+      child: name.trim().isEmpty
+          ? Icon(Icons.person_rounded, size: radius * 1.1, color: Colors.white)
+          : Text(
+              ZoomPalette.initialsOf(name),
+              textScaler: TextScaler.noScaling,
+              style: UiType.display(
+                Colors.white,
+                size: radius * 0.72,
+                weight: FontWeight.w500,
+              ),
+            ),
+    );
+  }
 }
 
 /// A round switch for the microphone or the camera. Dark Zoom style: crisp red

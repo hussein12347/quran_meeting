@@ -50,12 +50,11 @@ void main() {
     for (final name in [
       'com.llfbandit.app_links/messages',
       'com.llfbandit.app_links/events',
-      'com.ryanheise.just_audio.methods',
     ]) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
             MethodChannel(name),
-            (_) async => name.contains('just_audio') ? <String, Object?>{} : null,
+            (_) async => null,
           );
     }
     // The pages are unpacked once, and kept for the next run.
@@ -88,16 +87,6 @@ void main() {
         page: 1,
         cursor: (surah: 1, ayah: 1, word: null),
       ));
-
-  /// The teacher's sounds are files, and files take real time.
-  Future<void> waitForTeacher(WidgetTester tester) async {
-    for (int i = 0; i < 25; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
-      await wait(tester, 100);
-    }
-  }
 
   /// Runs [body] in the app, opened at its Mushaf.
   void inApp(
@@ -261,79 +250,6 @@ void main() {
     expect(screen(tester).isRecording, isFalse);
     expect(mic.isOpen, isFalse);
     expect(find.textContaining('Someone else is reciting'), findsNothing);
-  });
-
-  for (final platform in [TargetPlatform.windows, TargetPlatform.android]) {
-    inApp('the teacher goes back to a wrong word', platform: platform, (
-      tester,
-    ) async {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-            const MethodChannel('flutter.baseflow.com/permissions/methods'),
-            (_) async => 1,
-          );
-      final controller = screen(tester).controller;
-      controller.selectCoordinate(1, 2);
-      screen(tester).onToggleRecord();
-      await wait(tester);
-      unawaited(app.setTeacher(true));
-      await waitForTeacher(tester);
-      expect(engine.config?.reanchorStallThreshold, 20);
-      expect(mic.isOpen, isTrue);
-      final int starts = mic.starts;
-
-      engine.judge(1, 2, 0);
-      engine.misread(1, 2, 1);
-      engine.judge(1, 2, 2);
-      await tester.pump();
-      // The page is there at once, before he has said anything.
-      expect(engine.target, (surah: 1, ayah: 2, word: 1));
-      expect(controller.leadWord, 1);
-      expect(
-        controller.wordVerdict(1, 2, 1),
-        WordEvaluationVerdict.skipped,
-        reason: 'red while he says it',
-      );
-      engine.heard.clear();
-      mic.sound.add(Uint8List.fromList([7, 0]));
-      expect(engine.heard, isEmpty, reason: 'or it would hear him');
-      await waitForTeacher(tester);
-      mic.sound.add(Uint8List.fromList([8, 0]));
-      await wait(tester);
-      expect(engine.heard, [8]);
-      expect(controller.wordVerdict(1, 2, 2), isNull);
-      expect(MistakeLog.instance.count.value, 1);
-      expect((mic.isOpen, mic.starts), (true, starts), reason: 'never closed');
-
-      engine.judge(1, 2, 1);
-      await wait(tester);
-      expect(MistakeLog.instance.isEmpty, isTrue);
-
-      // Two ayahs left out, and he goes back to the first of them.
-      engine.jump(1, 5, 0);
-      await waitForTeacher(tester);
-      expect(engine.target, (surah: 1, ayah: 2, word: 2));
-
-      screen(tester).onToggleRecord();
-      await wait(tester);
-      expect(screen(tester).isRecording, isFalse);
-      expect(mic.isOpen, isFalse);
-      unawaited(app.setTeacher(false));
-    });
-  }
-
-  inApp('stopped at once with the teacher on, nothing listens', (tester) async {
-    unawaited(app.setTeacher(true));
-    screen(tester).onToggleRecord();
-    await tester.pump();
-    screen(tester).onToggleRecord();
-    await wait(tester, 1000);
-    expect(screen(tester).isRecording, isFalse);
-    expect(mic.isOpen, isFalse);
-    screen(tester).onToggleRecord();
-    await wait(tester, 1000);
-    expect(mic.isOpen, isTrue);
-    unawaited(app.setTeacher(false));
   });
 
   for (final isStarting in [false, true]) {

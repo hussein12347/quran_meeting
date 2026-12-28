@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:quran_tarteel/quran_tarteel.dart'
     show ReciterError, VoiceSearchResult;
-import '../../../audio/quran_audio_service.dart';
 import '../../../core/app_state.dart';
 import '../../../core/highlighting_controller.dart';
 import 'app_alert_dialogs.dart';
@@ -20,7 +19,6 @@ import 'dialog_base.dart';
 
 export 'app_alert_dialogs.dart' show PermissionReason;
 export 'package:quran_tarteel/quran_tarteel.dart' show VoiceSearchResult;
-export 'audio_download_dialog.dart' show AudioDownloadDialog;
 export 'tajweed_rules_dialog.dart' show TajweedRulesDialog;
 export 'dialog_base.dart';
 
@@ -107,10 +105,8 @@ abstract final class DialogService {
     return AppSheets.show<void>(context, builder: (_) => const SettingsSheet());
   }
 
-  static Future<void> showTajweedSettings(
-    BuildContext context, {
-    FeatureHint? about,
-  }) => TajweedRulesDialog.show(context, about: about);
+  static Future<void> showTajweedSettings(BuildContext context) =>
+      TajweedRulesDialog.show(context);
 
   /// Optional override wired by the Zoom Meeting-First shell so tapping the
   /// meeting button inside Natlu's Mushaf dock opens the Zoom session/home UI.
@@ -162,10 +158,6 @@ abstract final class QuranInteractionService {
   }) async {
     if (controller.isRemoteReciting) {
       return;
-    }
-    if (controller.isAudioActive) {
-      unawaited(QuranAudioService.instance.stop());
-      controller.clearAudio();
     }
     controller.setCoordinate(
       surah,
@@ -234,29 +226,6 @@ abstract final class QuranInteractionService {
       );
       return;
     }
-
-    unawaited(FeatureHints.instance.used(FeatureHint.playWord));
-    QuranAudioService.instance.playWord(
-      surah: surah,
-      ayah: ayah,
-      wordIndex: wordIndex,
-    );
-  }
-
-  static Future<void> toggleAyahAudio({
-    required int surah,
-    required int ayah,
-    required HighlightingController controller,
-    required bool isRecording,
-    VoidCallback? onTap,
-  }) async {
-    unawaited(FeatureHints.instance.used(FeatureHint.playAyah));
-    onTap?.call();
-    await QuranAudioService.instance.toggleAyah(
-      surah: surah,
-      ayah: ayah,
-      continuous: !isRecording && !controller.isRemoteReciting,
-    );
   }
 
   static Color resolveWordDisplayColor({

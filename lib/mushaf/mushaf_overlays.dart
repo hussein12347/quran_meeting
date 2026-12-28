@@ -7,11 +7,7 @@ import '../ui/widgets/tap_here_label.dart';
 /// What the pages of the Mushaf follow. A change repaints only the thin layer
 /// that shows it: no widget is rebuilt and the text is not drawn again.
 class MushafLive {
-  MushafLive(TickerProvider vsync)
-    : spin = AnimationController(
-        vsync: vsync,
-        duration: const Duration(seconds: 1),
-      );
+  MushafLive(TickerProvider vsync);
 
   /// The page the reader is on.
   final ValueNotifier<int> page = ValueNotifier(1);
@@ -24,21 +20,13 @@ class MushafLive {
   final ValueNotifier<({int surah, int ayah, int? word})?> cursor =
       ValueNotifier(null);
 
-  /// The ayah that is playing, or still loading.
-  final ValueNotifier<({int surah, int ayah, bool loading})?> audio =
-      ValueNotifier(null);
-
   /// The words of the current page that wear a "Tap here" badge.
   final ValueNotifier<List<int>> badges = ValueNotifier(const []);
 
-  /// Turns the arc around the number of a loading ayah.
-  final AnimationController spin;
-
   void dispose() {
-    for (final value in [page, window, cursor, audio, badges]) {
+    for (final value in [page, window, cursor, badges]) {
       value.dispose();
     }
-    spin.dispose();
   }
 }
 
@@ -199,47 +187,26 @@ class MushafUnderlay extends MushafLayer {
   }
 }
 
-/// Over the text: the rings of the ayah numbers, the stop button of the ayah that
-/// plays, and the "Tap here" badges.
+/// Over the text: the static rings of the ayah numbers and the "Tap here" badges.
 class MushafOverlay extends MushafLayer {
   MushafOverlay(
     QvpPage page,
     QvpViewController view,
     MushafLive live,
     ThemeColors colors,
-  ) : super(page, view, live, colors, [live.audio, live.badges, live.page]);
+  ) : super(page, view, live, colors, [live.badges, live.page]);
 
   @override
   void paintPage(Canvas canvas, QvpLayout layout) {
-    final ring = Paint()..style = PaintingStyle.stroke;
-    final fill = Paint();
-    final Color quiet = AppState.instance.isDarkMode
-        ? colors.textSecondary.withValues(alpha: 0.30)
-        : colors.muted.withValues(alpha: 0.35);
-    final audio = live.audio.value;
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0
+      ..color = AppState.instance.isDarkMode
+          ? colors.textSecondary.withValues(alpha: 0.30)
+          : colors.muted.withValues(alpha: 0.35);
 
     for (final m in page.ayahMarksView()) {
-      final center = Offset(m.cx, m.cy);
-      final double radius = m.r * 0.80;
-      final bool isActive = audio?.surah == m.surah && audio?.ayah == m.ayah;
-      if (isActive) {
-        fill.color = colors.surfaceHigh;
-        canvas.drawCircle(center, radius - 0.5, fill);
-      }
-      ring
-        ..color = isActive ? colors.primary : quiet
-        ..strokeWidth = isActive ? 1.2 : 1.0;
-      canvas.drawCircle(center, radius, ring);
-      if (isActive && !audio!.loading) {
-        final double side = radius * 0.64;
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(center: center, width: side, height: side),
-            Radius.circular(side / 8),
-          ),
-          fill..color = colors.primary,
-        );
-      }
+      canvas.drawCircle(Offset(m.cx, m.cy), m.r * 0.80, ring);
     }
     if (live.page.value == page.page) _paintBadges(canvas, layout.contentW);
   }
@@ -286,38 +253,6 @@ class MushafOverlay extends MushafLayer {
         );
         label.paint(canvas, at + const Offset(0, 1));
       }
-    }
-  }
-}
-
-/// The turning arc on the number of a loading ayah, alone in its layer because it
-/// is drawn in every frame.
-class MushafSpinner extends MushafLayer {
-  MushafSpinner(
-    QvpPage page,
-    QvpViewController view,
-    MushafLive live,
-    ThemeColors colors,
-  ) : super(page, view, live, colors, [live.audio, live.spin]);
-
-  @override
-  void paintPage(Canvas canvas, QvpLayout layout) {
-    final audio = live.audio.value;
-    if (audio == null || !audio.loading) return;
-    for (final m in page.ayahMarksView()) {
-      if (m.surah != audio.surah || m.ayah != audio.ayah) continue;
-      final double radius = m.r * 0.80;
-      canvas.drawArc(
-        Rect.fromCircle(center: Offset(m.cx, m.cy), radius: radius * 0.58),
-        live.spin.value * 2 * math.pi,
-        2.4,
-        false,
-        Paint()
-          ..color = colors.primary
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeWidth = math.max(radius * 0.18, 1.4 / view.scale),
-      );
     }
   }
 }

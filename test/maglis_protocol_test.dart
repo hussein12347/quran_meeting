@@ -6,7 +6,6 @@ import 'package:quran_tarteel/src/tajweed/tajweed_engine.dart' show TajweedEngin
 import 'package:the_great_quran/core/maglis_link_service.dart';
 import 'package:the_great_quran/engine/recitation_engine.dart' show WordJudged;
 import 'package:the_great_quran/maglis/maglis_packet.dart';
-import 'package:the_great_quran/maglis/network/maglis_signal.dart';
 
 void main() {
   group('MaglisPacket', () {
@@ -17,8 +16,8 @@ void main() {
       QuranWordId.load(repo);
     });
 
-    MaglisPacket roundtrip(MaglisPacket p, {bool relayed = false}) =>
-        MaglisPacket.unpack(p.pack(relayed: relayed), from: 'channel')!;
+    MaglisPacket roundtrip(MaglisPacket p) =>
+        MaglisPacket.unpack(p.pack(), from: 'channel')!;
 
     test('every Tajweed rule keeps its identity and the reciter beat count', () {
       for (int ruleId = 1; ruleId <= 11; ruleId++) {
@@ -183,7 +182,7 @@ void main() {
       expect(sizes['tajweed']!.$3, lessThanOrEqualTo(5));
     });
 
-    test('snapshot, ping and relayed claim carry everything they need', () {
+    test('snapshot, ping, claim and a sealed box carry what they need', () {
       const ts = 1797797699123456; // microseconds, beyond 32-bit JS shifts
       final s = roundtrip(const MaglisPacket(
         type: MaglisPacketType.snapshot,
@@ -225,26 +224,26 @@ void main() {
           type: MaglisPacketType.ping, senderId: 'a', peers: ['b', 'c'], hasReserve: true));
       expect((ping.peers.join(), ping.hasReserve), ('bc', true));
 
-      final signal = roundtrip(const MaglisPacket(
-        type: MaglisPacketType.signal,
+      final box = Uint8List.fromList([0, 200, 255]);
+      final sealed = roundtrip(MaglisPacket(
+        type: MaglisPacketType.sealed,
         senderId: 'a',
-        signal: MaglisSignal(
-            type: 'offer', senderId: 'a', targetId: 'c', data: {'sdp': 'v=0'}),
-      )).signal!;
-      expect((signal.type, signal.senderId, signal.targetId, signal.data['sdp']),
-          ('offer', 'a', 'c', 'v=0'));
+        sealed: (from: 'a', to: 'c', box: box),
+      )).sealed!;
+      expect((sealed.from, sealed.to, sealed.box.join()),
+          ('a', 'c', box.join()));
 
       final claim = roundtrip(
         const MaglisPacket(
             type: MaglisPacketType.floorClaim,
-            senderId: 'origin',
+            senderId: 'a',
             cursor: (surah: 2, ayah: 1, word: 0),
             seq: 41,
             keepsAll: true,
             ts: ts),
-        relayed: true,
       );
-      expect((claim.senderId, claim.ts), ('origin', ts));
+      expect((claim.senderId, claim.ts), ('channel', ts),
+          reason: 'nobody can put another name in it');
       expect((claim.seq, claim.keepsAll), (41, true));
     });
 

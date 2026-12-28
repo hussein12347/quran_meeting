@@ -275,7 +275,7 @@ void main() {
       put('yusuf', const MaglisPeerMeta(displayName: 'Yusuf', videoOn: true));
       await openRoom(tester);
       for (final name in ['Maryam', 'Yusuf', 'Umar']) {
-        expect(edgeOf(tester, name), ZoomPalette.tileBorder);
+        expect(edgeOf(tester, name), Colors.transparent);
       }
 
       final rebuilt = <String>{};
@@ -648,7 +648,8 @@ void main() {
         expect(find.text(text), findsOneWidget);
       }
       final hand = tester.getRect(find.text('Raise hand'));
-      expect(hand.top, greaterThan(tester.getRect(find.text('👍')).bottom));
+      // Real Zoom Workplace puts Raise hand inline on the same top pill bar as reactions.
+      expect(hand.right, lessThan(tester.getRect(find.text('👍')).left));
       expect(
         hand.bottom,
         lessThan(tester.getRect(find.text('Send invite')).top),

@@ -158,7 +158,7 @@ void main() {
     expect(saved?.hostVideoOn, isFalse);
   });
 
-  testWidgets('History tab searches and clears all with confirmation', (
+  testWidgets('all of the history is searched and cleared with confirmation', (
     tester,
   ) async {
     for (int i = 1; i <= 5; i++) {
@@ -175,7 +175,8 @@ void main() {
     );
     await _settle(tester);
 
-    await tester.tap(find.text(appL10n.homeHistory));
+    expect(find.text(appL10n.homeHistory), findsNothing);
+    await tester.tap(find.text(appL10n.homeSeeAll));
     await _settle(tester);
 
     expect(find.text('Surah Yasin'), findsOneWidget);
@@ -191,6 +192,12 @@ void main() {
     await _settle(tester);
     expect(store.history, isEmpty);
     expect(find.text(appL10n.homeNoHistory), findsOneWidget);
+
+    // Back returns to the meetings, not out of the app.
+    await tester.binding.handlePopRoute();
+    await _settle(tester);
+    expect(find.text(appL10n.homeNoHistory), findsNothing);
+    expect(find.text(appL10n.meetingNew), findsOneWidget);
   });
 
   testWidgets('Session shows local sharing bar and supports keyboard shortcuts', (

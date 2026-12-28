@@ -12,34 +12,19 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:just_audio_media_kit/just_audio_media_kit.dart';
-
 import 'app/recitation_orchestrator.dart';
-import 'audio/quran_audio_handler.dart';
-import 'audio/quran_download_service.dart';
 import 'core/app_state.dart';
 import 'core/platform_utils.dart';
 import 'l10n/l10n.dart';
 import 'mushaf/mushaf_provider.dart';
 import 'ui/design/app_theme.dart';
+import 'ui/zoom/friend_layer.dart';
 
 void main([List<String> args = const []]) {
   PlatformCapabilities.readStartArguments(args);
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
-
-      // Initialize Windows audio backend as in reference app (alquranalkareem / quran_library)
-      if (PlatformCapabilities.usesMediaKitAudio) {
-        try {
-          JustAudioMediaKit.bufferSize = 2 * 1024 * 1024;
-          JustAudioMediaKit.ensureInitialized(windows: true);
-        } catch (_) {}
-      }
-
-      // The player sets up the phone's audio itself, each time it starts.
-      unawaited(QuranAudioHandler.ensureInitialized());
-      unawaited(QuranDownloadService.instance.init());
 
       if (kReleaseMode) {
         debugPrint = (String? message, {int? wrapWidth}) {};
@@ -113,7 +98,11 @@ class QuranApp extends StatelessWidget {
           themeAnimationCurve: Curves.easeOutCubic,
           theme: AppThemeBuilder.themeFor(app.theme, c, isDark),
           builder: (context, child) {
-            Widget appWidget = child ?? const SizedBox.shrink();
+            // A friend who calls is seen over every page and dialog.
+            Widget appWidget = Stack(
+              fit: StackFit.expand,
+              children: [?child, const FriendLayer()],
+            );
             if (kIsWeb) {
               final media = MediaQuery.of(context);
               // A phone or a tablet shows the app on its whole screen.

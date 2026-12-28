@@ -148,7 +148,6 @@ void main() {
           (FeatureHint.meeting, false, false),
           (FeatureHint.hideVerses, true, false),
           (FeatureHint.tajweed, true, false),
-          (FeatureHint.teacher, true, false),
           (FeatureHint.invite, false, true),
           (FeatureHint.takeTurn, false, true),
         ]) {
@@ -198,11 +197,11 @@ void main() {
       part: () => verse,
       radius: UiRadius.pill,
     );
-    hints.addSpot(FeatureHint.playAyah, spot);
-    addTearDown(() => hints.removeSpot(FeatureHint.playAyah, spot));
+    hints.addSpot(FeatureHint.yellowWord, spot);
+    addTearDown(() => hints.removeSpot(FeatureHint.yellowWord, spot));
     await tester.pumpWidget(host(reading(HintPlace.reading)));
     await settle(tester);
-    await hints.show(FeatureHint.playAyah);
+    await hints.show(FeatureHint.yellowWord);
     await settle(tester);
     final tip = note(tester).tip;
     expect(tip.dx, closeTo(verse.center.dx, 1));
@@ -352,8 +351,8 @@ void main() {
       },
       radius: UiRadius.pill,
     );
-    hints.addSpot(FeatureHint.playAyah, spot);
-    addTearDown(() => hints.removeSpot(FeatureHint.playAyah, spot));
+    hints.addSpot(FeatureHint.yellowWord, spot);
+    addTearDown(() => hints.removeSpot(FeatureHint.yellowWord, spot));
     int builds = 0;
     await tester.pumpWidget(
       host(
@@ -367,7 +366,7 @@ void main() {
         ),
       ),
     );
-    await hints.show(FeatureHint.playAyah);
+    await hints.show(FeatureHint.yellowWord);
     await settle(tester);
     builds = 0;
     for (int i = 0; i < 60; i++) {
@@ -417,7 +416,7 @@ void main() {
     }
 
     test('after close or one use, but being seen changes nothing', () async {
-      const hint = FeatureHint.playAyah;
+      const hint = FeatureHint.voiceSearch;
       expect(await timesShown(hint, () => hints.close(hint)), 1);
       await hints.reset();
       expect(await timesShown(hint, () => hints.used(hint)), 1);
@@ -433,12 +432,12 @@ void main() {
       expect(hints.value, FeatureHint.recite);
       await hints.used(FeatureHint.recite);
       expect(await hints.offer(HintPlace.reading), isTrue);
-      expect(hints.value, FeatureHint.playAyah);
-      await hints.close(FeatureHint.playAyah);
+      expect(hints.value, FeatureHint.voiceSearch);
+      await hints.close(FeatureHint.voiceSearch);
       expect(await hints.offer(HintPlace.reading), isTrue);
-      expect(hints.value, FeatureHint.playWord);
+      expect(hints.value, FeatureHint.meeting);
       hints.dismiss();
-      expect(hints.isNeeded(FeatureHint.playWord), isTrue);
+      expect(hints.isNeeded(FeatureHint.meeting), isTrue);
     });
 
     testWidgets('the next one comes by itself, and stays', (tester) async {
@@ -452,14 +451,14 @@ void main() {
       await tester.tap(find.byTooltip(appL10n.close));
       await settle(tester);
       await tester.pump(const Duration(seconds: 3));
-      expect(hints.value, FeatureHint.playAyah);
+      expect(hints.value, FeatureHint.voiceSearch);
       await tester.pumpWidget(const SizedBox());
     });
 
     testWidgets('and point on when the page is turned', (tester) async {
       final pages = PageController();
       addTearDown(pages.dispose);
-      const hint = FeatureHint.playAyah;
+      const hint = FeatureHint.voiceSearch;
       await tester.pumpWidget(
         host(
           Scaffold(
@@ -525,7 +524,7 @@ void main() {
           ),
         ),
       );
-      const hint = FeatureHint.playAyah;
+      const hint = FeatureHint.voiceSearch;
       await hints.show(hint);
       await settle(tester);
       await tester.tap(find.text(hint.body(appL10n)), warnIfMissed: false);
@@ -547,12 +546,12 @@ void main() {
     testWidgets('and the close button closes for good', (tester) async {
       app.setLanguage(AppLanguage.en);
       await tester.pumpWidget(host(reading(HintPlace.reading)));
-      await hints.show(FeatureHint.playAyah);
+      await hints.show(FeatureHint.voiceSearch);
       await settle(tester);
       await tester.tap(find.byTooltip(appL10n.close));
       await settle(tester);
       expect(hints.value, isNull);
-      expect(hints.isNeeded(FeatureHint.playAyah), isFalse);
+      expect(hints.isNeeded(FeatureHint.voiceSearch), isFalse);
       await tester.pumpWidget(const SizedBox());
     });
   });

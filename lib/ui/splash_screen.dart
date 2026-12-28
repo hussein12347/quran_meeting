@@ -60,7 +60,7 @@ class SplashScreen extends StatelessWidget {
   );
 
   /// The middle of the logo, higher up where a phone on its side is short.
-  static double _middle(double height) => math.min(height / 2, height - 230);
+  static double _middle(double height) => math.min(height / 2, height - 240);
 
   @override
   Widget build(BuildContext context) => Material(
@@ -78,7 +78,7 @@ class SplashScreen extends StatelessWidget {
           Positioned(
             left: 32,
             right: 32,
-            bottom: 156,
+            bottom: 154,
             child: Center(
               child: error == null
                   ? SizedBox(

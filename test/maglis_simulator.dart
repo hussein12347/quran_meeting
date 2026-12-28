@@ -479,10 +479,12 @@ class Phone {
       ?.tajweedErrors;
 }
 
-/// The public relays plus the reserve one, with the rules of MaglisRelayFleet.
+/// The public relays plus the reserve one, with the rules of MaglisRelayFleet:
+/// what is not sealed for its readers counts for nothing, except from people who
+/// are not known yet.
 class FakeSignaling implements MaglisSignaling {
   final Phone phone;
-  final Map<String, (String, String?, String)> _waiting = {};
+  final Map<String, (String, String?, List<String>?, String)> _waiting = {};
 
   /// The types of what this phone sent since the room was complete.
   final List<String> sent = [];
@@ -508,6 +510,10 @@ class FakeSignaling implements MaglisSignaling {
   void Function(MaglisSignal signal)? onSignal;
   @override
   void Function()? onConnected;
+
+  /// Somebody else who only calls themselves by the ID of this phone. All they
+  /// can do is what needs no key.
+  bool isCopy = false;
 
   FakeSignaling(this.phone);
   Room get room => phone.room;
@@ -538,13 +544,21 @@ class FakeSignaling implements MaglisSignaling {
   Future<void> send(
     String type, {
     String? targetId,
+    Iterable<String>? members,
     Map<String, dynamic> data = const {},
   }) async {
     if (_closed) return;
+    final readers = targetId == null ? members?.toList() : [targetId];
+    if (readers == null) {
+      expect(['beacon', 'join_probe'], contains(type), reason: 'not sealed');
+    } else if (readers.isEmpty) {
+      return;
+    }
+    if (isCopy && readers != null) return;
     sent.add(type);
     final json = jsonEncode(data);
     if (!_public && !_onReserveNow) {
-      _waiting['$type $targetId'] = (type, targetId, json);
+      _waiting['$type $targetId'] = (type, targetId, members?.toList(), json);
       return;
     }
     room.signals++;
@@ -552,11 +566,10 @@ class FakeSignaling implements MaglisSignaling {
     if (viaReserve) reserveMessages++;
     if (viaReserve && type == 'beacon') _announcedAt = _now;
     if (loses?.call(type) ?? false) return;
-    if (type == 'floor' && !room.floorSignals) return;
+    if (type == 'packet' && !room.floorSignals) return;
     for (final other in List.of(room.phones.values)) {
-      if (other == phone || (targetId != null && targetId != other.id)) {
-        continue;
-      }
+      if (other == phone || !(readers?.contains(other.id) ?? true)) continue;
+      if (readers != null && other.signaling.isCopy) continue;
       final copies = room.random.nextDouble() < room.repeats ? 2 : 1;
       for (int i = 0; i < copies; i++) {
         if (room.random.nextDouble() < room.loss) continue;
@@ -586,6 +599,24 @@ class FakeSignaling implements MaglisSignaling {
     }
   }
 
+  /// Nobody can write another name in it than their own, nor read what is for
+  /// somebody else. That the real ones keep this is tested with them.
+  @override
+  Future<Uint8List?> seal(MaglisSignal signal) async => utf8.encode(
+    jsonEncode({
+      ...signal.toJson(),
+      'from': phone.id,
+      'to': signal.targetId,
+    }),
+  );
+
+  @override
+  Future<MaglisSignal?> unseal(String from, Uint8List box) async {
+    final m = jsonDecode(utf8.decode(box)) as Map<String, dynamic>;
+    if (m['from'] != from || m['to'] != phone.id) return null;
+    return MaglisSignal.fromJson(m, from: from, to: phone.id);
+  }
+
   int get _now => room.async.elapsed.inMilliseconds;
 
   bool _needsReserve(String type, String? targetId) {
@@ -612,10 +643,11 @@ class FakeSignaling implements MaglisSignaling {
     if (!_public && !_onReserveNow) return;
     final waiting = List.of(_waiting.values);
     _waiting.clear();
-    for (final (type, target, json) in waiting) {
+    for (final (type, target, members, json) in waiting) {
       send(
         type,
         targetId: target,
+        members: members,
         data: jsonDecode(json) as Map<String, dynamic>,
       );
     }

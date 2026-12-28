@@ -35,7 +35,7 @@ void main() {
       expect(unpacked.chat?.ts, msg.ts);
     });
 
-    test('peerMeta round-trips cleanly (relayed and direct)', () {
+    test('peerMeta round-trips cleanly', () {
       const meta = MaglisPeerMeta(
         displayName: 'Yusuf',
         videoOn: true,
@@ -52,8 +52,7 @@ void main() {
         extType: MaglisExtType.peerMeta,
         peerMeta: meta,
       );
-      final unpacked =
-          MaglisPacket.unpack(pkt.pack(relayed: true), from: 'relay')!;
+      final unpacked = MaglisPacket.unpack(pkt.pack(), from: 'peer2')!;
       expect(unpacked.senderId, 'peer2');
       expect(unpacked.extType, MaglisExtType.peerMeta);
       expect(unpacked.peerMeta?.displayName, 'Yusuf');
@@ -163,12 +162,9 @@ void main() {
     expect(find.text(appL10n.meetingNew), findsOneWidget);
     expect(find.text(appL10n.meetingJoin), findsOneWidget);
     expect(find.text(appL10n.homeSchedule), findsOneWidget);
-    expect(find.text(appL10n.surahMushafView), findsWidgets);
-    expect(find.text(appL10n.homePersonalId), findsOneWidget);
-
-    await tester.tap(find.text(appL10n.surahMushafView).first);
-    await tester.pump();
-    expect(mushafOpened, isTrue);
+    expect(find.text(appL10n.surahMushafView), findsNothing);
+    expect(find.text(appL10n.homePersonalId), findsNothing);
+    expect(mushafOpened, isFalse);
   });
 
   test('non-host muteAll is ignored while host muteAll is applied', () async {

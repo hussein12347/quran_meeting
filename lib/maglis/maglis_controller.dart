@@ -10,7 +10,6 @@ import 'maglis_packet.dart';
 import 'network/maglis_config.dart';
 import 'network/maglis_platform.dart';
 import 'network/maglis_relay_fleet.dart';
-import 'network/maglis_signal.dart';
 import 'network/maglis_speaking.dart';
 import 'network/maglis_video.dart' show MaglisPicture, MaglisPictureSize;
 
@@ -469,6 +468,9 @@ class MaglisController extends ChangeNotifier {
   void _watchDoor(MaglisActiveSession s) => s.net
     ..mayEnter = ((id) => s.gate.lets(id))
     ..knowsDoor = (() => s.gate.revision > 0)
+    ..onWhisper = ((id, data) {
+      if (_session == s) onWhisper?.call(id, data);
+    })
     ..onNamed = ((id, name) {
       // Who is here says so themselves.
       if (!s.peerMetas.containsKey(id)) _learnName(s, id, name.trim());
@@ -775,6 +777,12 @@ class MaglisController extends ChangeNotifier {
     ));
   }
 
+  /// Somebody here told us alone something that is not about the meeting.
+  void Function(String peerId, Map<String, dynamic> data)? onWhisper;
+
+  void whisper(String peerId, Map<String, dynamic> data) =>
+      _session?.net.whisper(peerId, data);
+
   /// Tells the others which page of the Mushaf we have open, or that we closed
   /// it (null).
   void setMushafPage(int? page) {
@@ -977,10 +985,7 @@ class MaglisController extends ChangeNotifier {
       await MaglisConfig.load();
       unawaited(MaglisConfig.refreshTurn());
       if (_startCancelled) return result;
-      relays = _starting = MaglisRelayFleet(
-        roomCode: code,
-        localPeerId: MaglisCrypto.randomHex32().substring(0, 10),
-      );
+      relays = _starting = MaglisRelayFleet(roomCode: code);
       if (!isOurs) {
         result = await relays.findRoom(
           name: _localDisplayName,
@@ -1145,7 +1150,7 @@ class MaglisController extends ChangeNotifier {
         _onExt(s, pkt);
       case MaglisPacketType.ping ||
             MaglisPacketType.leave ||
-            MaglisPacketType.signal:
+            MaglisPacketType.sealed:
         break; // Between the phones themselves.
     }
   }
@@ -1166,9 +1171,9 @@ class MaglisController extends ChangeNotifier {
         s.peerMetas[pkt.senderId] = meta;
         _learnName(s, pkt.senderId, meta.displayName);
         // The first one who says so: nobody can take the role over from a host
-        // who is here.
+        // who is here, also not while their connection is down.
         final host = s.hostId;
-        if (meta.isHost && (host == null || !s.net.isPeerConnected(host))) {
+        if (meta.isHost && !s.net.remotePeerIds.contains(host)) {
           s.hostId = pkt.senderId;
         }
         _learnGate(s, pkt.senderId, meta.gate);
@@ -1181,8 +1186,8 @@ class MaglisController extends ChangeNotifier {
       case MaglisExtType.hostAction:
         final action = pkt.hostAction;
         if (action == null) return;
-        // Host role is mesh-reported without cryptographic auth; still obey
-        // muteAll/endForAll only from the one we know as the host.
+        // Who sent it is certain. That they are the host is what they told us
+        // when we met, so obey only the one we know as such.
         final senderIsHost = !s.isHost && pkt.senderId == s.hostId;
         switch (action.kind) {
           case MaglisHostActionKind.muteAll || MaglisHostActionKind.muteOne:

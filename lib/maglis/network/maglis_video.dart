@@ -8,15 +8,15 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 enum MaglisPicture {
   /// Smooth lips matter more than sharpness when watching Tajweed.
   camera(
-    maxBitrate: 450000,
+    maxBitrate: 350000,
     maxFramerate: 20,
     keeps: RTCDegradationPreference.MAINTAIN_FRAMERATE,
   ),
 
   /// A page of text must stay readable.
   screen(
-    maxBitrate: 900000,
-    maxFramerate: 15,
+    maxBitrate: 700000,
+    maxFramerate: 10,
     keeps: RTCDegradationPreference.MAINTAIN_RESOLUTION,
   );
 
@@ -33,13 +33,29 @@ enum MaglisPicture {
   final RTCDegradationPreference keeps;
 
   /// What is sent of it to somebody who shows it at [size]. A page of text has
-  /// no small version: nobody could read it.
-  ({int maxBitrate, int maxFramerate, double shrink}) limitsAt(
-    MaglisPictureSize size,
-  ) => this == camera && size == MaglisPictureSize.small
-      ? (maxBitrate: 150000, maxFramerate: 15, shrink: 2)
-      : (maxBitrate: maxBitrate, maxFramerate: maxFramerate, shrink: 1);
+  /// no small version: nobody could read it. [isRelayed]: a TURN server carries
+  /// it, where every byte is paid for or taken from a small allowance.
+  MaglisPictureLimits limitsAt(
+    MaglisPictureSize size, {
+    bool isRelayed = false,
+  }) => switch ((this, size == MaglisPictureSize.small, isRelayed)) {
+    (camera, false, true) => (
+      maxBitrate: 180000,
+      maxFramerate: 15,
+      shrink: 1.5,
+    ),
+    (camera, true, false) => (maxBitrate: 100000, maxFramerate: 15, shrink: 2),
+    (camera, true, true) => (maxBitrate: 60000, maxFramerate: 10, shrink: 2),
+    (screen, _, true) => (maxBitrate: 350000, maxFramerate: 5, shrink: 1),
+    _ => (maxBitrate: maxBitrate, maxFramerate: maxFramerate, shrink: 1),
+  };
 }
+
+typedef MaglisPictureLimits = ({
+  int maxBitrate,
+  int maxFramerate,
+  double shrink,
+});
 
 /// How large somebody shows a picture, so nobody sends more than is seen.
 enum MaglisPictureSize {
@@ -56,6 +72,7 @@ enum MaglisPictureSize {
 /// The own camera and screen, and the picture of everyone who shows one.
 class MaglisVideo {
   static const int _width = 640, _height = 480;
+  static const Duration _secondTry = Duration(milliseconds: 800);
 
   final VoidCallback? onChanged;
 
@@ -71,6 +88,9 @@ class MaglisVideo {
   Future<void>? _closingCamera;
   Future<bool>? _flipping;
   bool _isFrontCamera = true;
+
+  /// The person or the browser said no. Asking again would only annoy.
+  bool _isRefused = false;
 
   /// Which of several cameras to use where they have no front and back.
   String? _cameraId;
@@ -140,7 +160,12 @@ class MaglisVideo {
       // Again if it was switched off and on while the device was answering.
       while (_isCameraWanted && !_closed && _camera == null) {
         await _closingCamera;
-        final stream = await _captureCamera();
+        var stream = await _captureCamera();
+        // The preview, or another app, may only just have let go of it.
+        if (stream == null && !_isRefused && _isCameraWanted && !_closed) {
+          await Future<void>.delayed(_secondTry);
+          if (_isCameraWanted && !_closed) stream = await _captureCamera();
+        }
         if (stream == null) {
           _isCameraWanted = false;
         } else if (!_isCameraWanted || _closed) {
@@ -167,6 +192,7 @@ class MaglisVideo {
   }
 
   Future<MediaStream?> _captureCamera() async {
+    _isRefused = false;
     final size = {
       'width': {'ideal': _width},
       'height': {'ideal': _height},
@@ -195,6 +221,8 @@ class MaglisVideo {
         await _release(stream);
       } catch (e) {
         if (kDebugMode) debugPrint('[MaglisVideo] camera: $e');
+        _isRefused = '$e'.contains('NotAllowed');
+        if (_isRefused) return null;
       }
     }
     return null;

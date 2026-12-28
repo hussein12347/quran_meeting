@@ -9,7 +9,6 @@ import 'package:in_app_update/in_app_update.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:quran_tarteel/quran_tarteel.dart';
 
-import '../audio/quran_audio_service.dart';
 import '../core/app_audio_processor.dart';
 import '../core/app_state.dart';
 import '../core/highlighting_controller.dart';
@@ -36,7 +35,6 @@ import '../ui/zoom/zoom_home_screen.dart';
 import '../ui/zoom/zoom_session_screen.dart';
 import 'hands_free_mode.dart';
 import 'maglis_broadcaster.dart';
-import 'teacher_link.dart';
 
 enum _AppSurface { home, session, mushaf }
 
@@ -118,7 +116,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
   HighlightingController? _ctrl;
   MaglisBroadcaster? _maglisBroadcaster;
   HandsFreeMode? _handsFree;
-  TeacherLink? _teacherLink;
   int? _lastAdvancedSurah;
   bool _clearOnFirstPageAnchor = false;
 
@@ -142,7 +139,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
   bool _isEngineLoading =
       false; // Tracks if ASR is compiling/extracting when user presses record
   bool _isVoiceSearching = false;
-  bool _isVerseAudioBusy = false;
   bool _isVoiceSearchPaused = false;
   bool _voiceSearchCancelRequested = false;
   String _voiceSearchAsrText = '';
@@ -266,15 +262,11 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
       _onMatchingStrictnessChanged,
     );
     AppState.instance.modeNotifier.addListener(_onAppModeChanged);
-    AppState.instance.teacherNotifier.addListener(_onTeacherChanged);
     initModelDownloadTracker();
     onPageClosed(() {
       MaglisController.instance.sayGoodbye();
       unawaited(MaglisController.instance.leaveSession());
     });
-    QuranAudioService.instance
-      ..addListener(_onAudioProgress)
-      ..isMicActive = () => _isRecording;
     AppState.isMaglisSessionActive = () => MaglisController.instance.inSession;
     AppState.canRecite = () => _canRecite;
     MaglisController.instance.followsScreen = true;
@@ -302,6 +294,24 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     AppState.instance.currentMushafPage.addListener(_onPageTurned);
     MaglisController.instance.onRemoved =
         AppState.instance.showMaglisRemovedBanner;
+    MaglisFriends.instance
+      ..onJoin = _joinFriend
+      ..onAdded = ((friend) => _tellAbout(
+        friend,
+        Icons.how_to_reg_rounded,
+        (l, name) => l.friendAdded(name),
+      ))
+      ..onCallEnded = (friend, reason) => _tellAbout(
+        friend,
+        Icons.call_end_rounded,
+        (l, name) => switch (reason) {
+          FriendCallEnd.noAnswer => l.friendNoAnswer(name),
+          FriendCallEnd.declined => l.friendDeclined(name),
+          FriendCallEnd.busy => l.friendBusy(name),
+          FriendCallEnd.failed => l.meetingJoinFailed,
+        },
+      );
+    unawaited(MaglisFriends.instance.start());
     MaglisController.instance.onJoinRequest = () =>
         unawaited(HapticFeedback.mediumImpact());
     MaglisController.instance.onFindPage =
@@ -363,7 +373,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
 
     // Global subscription for Voice Search text and Endpoint auto-stopping
     _transcriptionSub = _engine.onTranscript.listen((res) {
-      if (_isRecording) _teacherLink?.onTranscript(res);
       if (_isVoiceSearching && !_isVoiceSearchPaused && mounted) {
         _voiceSearchAsrText = res.text;
 
@@ -408,7 +417,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     if (_isRecording ||
         _isVoiceSearching ||
         _isEngineLoading ||
-        _isVerseAudioBusy ||
         MaglisController.instance.inSession) {
       return;
     }
@@ -441,12 +449,12 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    MaglisFriends.instance.isAppVisible = !_isInBackground;
     if (_isInBackground) {
       if (_isRecording) unawaited(_toggleRecord());
       if (_isVoiceSearching) unawaited(_stopVoiceSearch());
     }
     if (state == AppLifecycleState.detached) {
-      unawaited(QuranAudioService.instance.stop());
       _maglisLifecycle.reset();
       unawaited(MaglisController.instance.leaveSession());
       return;
@@ -473,15 +481,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     final bool isTajweed = AppState.instance.currentMode == AppMode.tajweed;
     _engine.setTajweedMode(isTajweed);
     _engine.updateConfig(AppState.instance.trackerConfig);
-  }
-
-  void _onTeacherChanged() {
-    _engine.updateConfig(AppState.instance.trackerConfig);
-    if (!AppState.instance.isTeacherOn) {
-      _teacherLink?.teacher.stop();
-    } else if (_isRecording && !_isStartingRecording) {
-      _teacherLink!.begin();
-    }
   }
 
   Future<void> _syncEngineWithController({int? surah, bool syncTarget = true}) {
@@ -512,20 +511,13 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     // The last words of a page that was left may keep their colors, but they
     // must not bring its ayah back.
     if (event is! WordJudged && _handsFree!.isWaiting) return;
-    final link = _teacherLink!;
-    // Said before the teacher interrupted, and he goes back.
-    if (link.teacher.isTalking) return;
-    // What comes late must not break off a verse the reader has started.
-    final bool isHeard = _isRecording && !_isVerseAudioBusy;
     switch (event) {
       case WordPlaced():
         _onWordPlaced(event);
       case WordJudged():
         _onWordVerdict(event);
-        if (isHeard) link.onJudged(event);
       case CursorReanchored():
-        if (isHeard) link.onJumped(event);
-        if (!link.teacher.isTalking) _ctrl!.applyAutoReanchored(event);
+        _ctrl!.applyAutoReanchored(event);
     }
   }
 
@@ -550,7 +542,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     final (int curSurah, int? curAyah) = _ctrl!.recitationCoordinate;
     if (curAyah != null &&
         (curSurah != prevSurah || curAyah != prevAyah) &&
-        !_ctrl!.isAudioActive &&
         !_ctrl!.isRemoteReciting) {
       unawaited(AppState.instance.saveLastPosition(curSurah, curAyah));
     }
@@ -564,10 +555,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     if (isSolo) MistakeLog.instance.add(e);
     if (e.verdict == WordEvaluationVerdict.correct) return;
     final hints = FeatureHints.instance;
-    // Who is stopped by the teacher wants to know about him first.
-    if (AppState.instance.isTeacherOn && hints.isNeeded(FeatureHint.teacher)) {
-      hints.suggest(FeatureHint.teacher);
-    } else if (isSolo && hints.isNeeded(FeatureHint.mistakes)) {
+    if (isSolo && hints.isNeeded(FeatureHint.mistakes)) {
       hints.suggest(FeatureHint.mistakes);
     }
   }
@@ -638,7 +626,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     required int page,
   }) {
     _clearOnFirstPageAnchor = false;
-    _teacherLink!.teacher.restart();
     _engine.cancelPageAnchor();
     _ctrl!.startRecordingAt(surah, ayah);
     MushafProvider.instance.syncPositionAndPage(
@@ -680,8 +667,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
       _onMatchingStrictnessChanged,
     );
     AppState.instance.modeNotifier.removeListener(_onAppModeChanged);
-    AppState.instance.teacherNotifier.removeListener(_onTeacherChanged);
-    _teacherLink?.teacher.stop();
     _handsFree?.dispose();
     MaglisLinkService.instance.onJoinCodeRequested = null;
     DialogService.onOpenMeetingOverride = null;
@@ -706,13 +691,13 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     _pageNewsTimer?.cancel();
     MaglisController.instance.onRemoved = null;
     MaglisController.instance.onJoinRequest = null;
+    MaglisFriends.instance
+      ..onJoin = null
+      ..onAdded = null
+      ..onCallEnded = null;
     MaglisController.instance.onFindPage = null;
     _maglisBroadcaster?.reset();
     WidgetsBinding.instance.removeObserver(this);
-    QuranAudioService.instance
-      ..removeListener(_onAudioProgress)
-      ..isMicActive = (() => false);
-    unawaited(QuranAudioService.instance.stop());
     _voiceSearchLoadingSub?.cancel();
     _voiceSearchResultSub?.cancel();
     _recitationEventSub?.cancel();
@@ -746,7 +731,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
           }) {
             _clearOnFirstPageAnchor = false;
             _isFinishingTake = false;
-            _teacherLink?.teacher.restart();
             if (ayah == null) return;
             _engine.setTarget(surah: surah, ayah: ayah);
             unawaited(AppState.instance.saveLastPosition(surah, ayah));
@@ -763,20 +747,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
             unawaited(maglis.claimFloor(surah: surah, ayah: ayah));
           }
         },
-      );
-      _teacherLink = TeacherLink(
-        _ctrl!,
-        _repo,
-        _handsFree!,
-        isFollowing: () =>
-            _isRecording &&
-            !_isVerseAudioBusy &&
-            !AppModalRouteObserver.instance.isModalOpen,
-        onListenFrom: (surah, ayah, word) {
-          _lastAdvancedSurah = null;
-          _listenFrom(surah, ayah, word);
-        },
-        onMistake: _show,
       );
       _maglisBroadcaster = MaglisBroadcaster(
         _ctrl!,
@@ -1027,7 +997,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     _engine.cancelPageAnchor();
     _engine.finalize();
     _setRecording(false);
-    _teacherLink?.teacher.stop();
     return _audio.stop().catchError((_) {});
   }
 
@@ -1058,14 +1027,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
         },
         onLost: _onMicrophoneLost,
         onChunk: (chunk) {
-          // Software mute: drop mic frames while verse audio or the teacher is
-          // playing or recording is inactive, so the AI model never hears the
-          // phone speaker or accepts input!
-          if (QuranAudioService.instance.isPlaying ||
-              _teacherLink!.teacher.isTalking ||
-              !_isRecording) {
-            return;
-          }
+          if (!_isRecording) return;
           _engine.transcribe(chunk);
         },
       );
@@ -1081,9 +1043,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
   /// Another app keeps the microphone, or it is gone: ends what was listening
   /// instead of showing a recitation that nobody hears.
   Future<void> _onMicrophoneLost() async {
-    // Android gave the sound to a verse; the microphone returns after it.
-    if (PlatformCapabilities.isAndroid && _isVerseAudioBusy) return;
-    _teacherLink?.teacher.stop();
     if (_isRecording) {
       await _toggleRecord();
     } else if (_isVoiceSearching) {
@@ -1092,45 +1051,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
       return;
     }
     if (mounted) AppState.instance.showMicErrorBanner(isLost: true);
-  }
-
-  void _onAudioProgress() {
-    final audio = QuranAudioService.instance;
-    final bool isBusy = audio.isPlaying || audio.isBuffering;
-    if (isBusy != _isVerseAudioBusy) {
-      _isVerseAudioBusy = isBusy;
-      if (isBusy) _teacherLink?.teacher.hush();
-      _onVerseAudioBusyChanged();
-    }
-    _ctrl?.applyPacket(
-      HighlightPacket(
-        source: HighlightSource.audio,
-        surah: audio.activeSurah,
-        ayah: audio.activeAyah,
-        leadWord: audio.activeWordIndex,
-        isAudioPlaying: audio.isPlaying,
-        isAudioBuffering: audio.isBuffering,
-        // One word played from a dialog selects no ayah.
-        updateCoordinate:
-            (audio.isPlaying || audio.isBuffering) &&
-            !(audio.isSingleWordMode && _ctrl?.activeAyah.value == null),
-      ),
-    );
-  }
-
-  /// Android lets only one of the two have the sound: the microphone closes when
-  /// a verse begins to load, and opens again when it ends, also if it never
-  /// played. The engine keeps its place meanwhile.
-  void _onVerseAudioBusyChanged() {
-    // A take that is starting opens the microphone itself.
-    if (!_isRecording || _isStartingRecording) return;
-    if (!_isVerseAudioBusy) _audio.clearBuffer();
-    if (!PlatformCapabilities.isAndroid) return;
-    unawaited(
-      _isVerseAudioBusy
-          ? _audio.stop().catchError((_) {})
-          : _startAudioRecordingStream(),
-    );
   }
 
   /// Toggles recording on/off with hardware-safe locking.
@@ -1159,7 +1079,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
         _isFinishingTake = true;
         unawaited(_engine.finishTake());
         await _audio.stop();
-        _teacherLink!.teacher.stop();
         _releaseMaglisFloorIfHeld();
       } else {
         _isFinishingTake = false;
@@ -1181,7 +1100,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
           return;
         }
 
-        unawaited(QuranAudioService.instance.stop());
         _engine.resetBuffer();
 
         if (_ctrl != null) {
@@ -1218,7 +1136,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
           _setRecording(true);
           _handsFree!.sync();
           await _startAudioRecordingStream();
-          if (_isRecording) _teacherLink!.begin();
           if (_recordCancelRequested || !mounted) await _abortTake();
         }
       }
@@ -1234,7 +1151,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
 
   /// Recites [ayah] again from its first word, at once.
   void _reciteAgain(int surah, int ayah) {
-    unawaited(QuranAudioService.instance.stop());
     if (_isRecording) {
       _startTargetTracking(
         surah: surah,
@@ -1291,6 +1207,52 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
   // ── What is in front ──────────────────────────────────────────────────────
 
   /// They would stay open over another page, and for a meeting that is over.
+  void _tellAbout(
+    MaglisFriend friend,
+    IconData icon,
+    String Function(AppLocalizations l, String name) text,
+  ) => AppState.instance.showBanner(
+    AppBannerInfo(
+      id: 'maglis_friend',
+      message: (l) =>
+          text(l, friend.name.isEmpty ? l.roomGuest : friend.name),
+      icon: icon,
+      customDuration: const Duration(seconds: 4),
+    ),
+  );
+
+  /// Into the meeting a friend called us to, from wherever we are.
+  Future<bool> _joinFriend(String code) async {
+    if (_isVoiceSearching) await _stopVoiceSearch(isCancelled: true);
+    if (_isRecording) await _toggleRecord();
+    final maglis = MaglisController.instance;
+    final store = MeetingStore.instance;
+    final app = AppState.instance;
+    await store.load();
+    final result = await maglis.verifyAndJoinRoom(
+      code: code,
+      page: app.currentMushafPage.value,
+      surah: app.lastSurah,
+      ayah: app.resumeAyahOf(app.lastSurah),
+      displayName: store.displayName,
+      startWithVideo: store.joinWithCamera,
+      startMuted: store.joinMuted,
+    );
+    if (result != MaglisJoinResult.success) return false;
+    unawaited(
+      store.recordMeeting(
+        code: code,
+        title: maglis.meetingTitle,
+        isHost: false,
+      ),
+    );
+    if (mounted) {
+      _closeRoomSheets();
+      _open(_AppSurface.session);
+    }
+    return true;
+  }
+
   void _closeRoomSheets() =>
       Navigator.of(context).popUntil((route) => route is! PopupRoute);
 
@@ -1344,7 +1306,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
 
   /// Toggles global voice search across the Quran
   Future<void> _toggleVoiceSearch() async {
-    unawaited(QuranAudioService.instance.stop());
     if (_isToggling && !_isVoiceSearching) return;
 
     if (_isVoiceSearching) {
@@ -1358,8 +1319,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
   }
 
   Future<void> _startVoiceSearch() async {
-    unawaited(QuranAudioService.instance.stop());
-    _teacherLink?.teacher.hush();
     if (_isVoiceSearching || _isToggling) return;
     _isToggling = true;
     _isFinishingTake = false;

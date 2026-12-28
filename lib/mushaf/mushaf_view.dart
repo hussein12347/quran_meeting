@@ -176,10 +176,10 @@ class _MushafViewState extends State<MushafView>
   }
 
   /// An ayah is selected only on the page that shows it: once the reader has
-  /// turned to another page, none is. Audio and another reciter keep theirs.
+  /// turned to another page, none is. Another reciter keeps theirs.
   void _dropAyahLeftBehind() {
     final ctrl = widget.controller;
-    if (ctrl.isAudioActive || ctrl.isRemoteReciting) return;
+    if (ctrl.isRemoteReciting) return;
     final (surah, ayah) = ctrl.recitationCoordinate;
     final shown = _provider.surahShownOnPage(_page, surah);
     if (shown == null) return;
@@ -211,26 +211,6 @@ class _MushafViewState extends State<MushafView>
       null => null,
     };
     _showLine();
-
-    final audio = ctrl.isAudioActive
-        ? (
-            surah: ctrl.audioSurah!,
-            ayah: ctrl.audioAyah!,
-            loading: ctrl.isAudioBuffering,
-          )
-        : null;
-    _live.audio.value = audio;
-    final bool spins =
-        audio != null &&
-        audio.loading &&
-        _provider.isAyahOnPage(
-          pageNumber: _page,
-          surah: audio.surah,
-          ayah: audio.ayah,
-        );
-    if (spins != _live.spin.isAnimating) {
-      spins ? _live.spin.repeat() : _live.spin.stop();
-    }
 
     // Pages further away are dressed when they are shown.
     _provider.cachedPages.forEach((number, page) {
@@ -373,13 +353,8 @@ class _MushafViewState extends State<MushafView>
     isRecording: _isRecording,
   );
 
-  void _onAyahTap(int surah, int ayah) =>
-      QuranInteractionService.toggleAyahAudio(
-        surah: surah,
-        ayah: ayah,
-        controller: widget.controller,
-        isRecording: _isRecording,
-      );
+  // Ayah number markers are static (no audio playback).
+  void _onAyahTap(int surah, int ayah) {}
 
   // ── Paging ──
 

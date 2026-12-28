@@ -7,7 +7,6 @@ import 'package:quran_tarteel/quran_tarteel.dart' as rq;
 import 'package:quran_tarteel/src/tajweed/tajweed_engine.dart' show TajweedEngine;
 import '../core/quran_coordinate.dart';
 import '../engine/recitation_engine.dart' show WordJudged;
-import 'network/maglis_signal.dart';
 import 'network/maglis_video.dart' show MaglisPictureSize;
 
 enum MaglisPacketType {
@@ -17,7 +16,7 @@ enum MaglisPacketType {
   floorRelease,
   ping,
   leave,
-  signal,
+  sealed,
   ext,
 }
 
@@ -378,10 +377,13 @@ typedef MaglisCursor = ({int surah, int ayah, int? word});
 /// under (0: before the meeting) and [rev] the reciter's packet number.
 typedef MaglisMark = ({int take, int rev});
 
+/// Something that somebody else carries. Only [to] can read what is in the [box],
+/// and only [from] can have put it there.
+typedef MaglisSealed = ({String from, String to, Uint8List box});
+
 /// One binary DataChannel message. A recited word costs about 6 bytes.
 class MaglisPacket {
   static const int _magic = 0xC0;
-  static const int _hasSender = 0x08;
   static const int _hasCursor = 0x10;
 
   /// Takes the free fourth value next to the three verdicts.
@@ -424,8 +426,8 @@ class MaglisPacket {
   /// Ping only: the sender listens on the reserve relay, for the whole room.
   final bool hasReserve;
 
-  /// Signal only: to be passed on to its target.
-  final MaglisSignal? signal;
+  /// Sealed only: to be passed on, or opened.
+  final MaglisSealed? sealed;
 
   /// Claim and release: the origin time, which identifies them.
   final int ts;
@@ -450,7 +452,7 @@ class MaglisPacket {
     this.keepsAll = false,
     this.peers = const [],
     this.hasReserve = false,
-    this.signal,
+    this.sealed,
     this.ts = 0,
     this.extType,
     this.chat,
@@ -458,16 +460,15 @@ class MaglisPacket {
     this.hostAction,
   });
 
-  /// Names the sender only when [relayed]: a direct channel already implies it.
-  Uint8List pack({bool relayed = false}) {
+  /// Does not name the sender: the channel it comes through does, and a name in
+  /// here could be anybody's.
+  Uint8List pack() {
     final w = _Writer();
     final c = cursor;
     final stamps = [0, ...clears.keys];
     w.bytes.addByte(_magic |
         type.index |
-        (relayed ? _hasSender : 0) |
         (c != null ? _hasCursor : 0));
-    if (relayed) w.text(senderId);
     w.varint(switch (type) {
       MaglisPacketType.snapshot || MaglisPacketType.recitationUpdate => seq,
       MaglisPacketType.ping => hasReserve ? 1 : 0,
@@ -499,7 +500,12 @@ class MaglisPacket {
       w.varint(seq * 2 + (keepsAll ? 1 : 0));
     }
     if (type == MaglisPacketType.ping) peers.forEach(w.text);
-    if (signal != null) w.text(signal!.pack());
+    if (sealed case final sealed?) {
+      w
+        ..text(sealed.from)
+        ..text(sealed.to)
+        ..bytes.add(sealed.box);
+    }
     if (type == MaglisPacketType.ext && extType != null) {
       w.bytes.addByte(extType!.index);
       final payload = switch (extType!) {
@@ -540,7 +546,6 @@ class MaglisPacket {
       final head = r.byte();
       if (head & 0xE0 != _magic) return null;
       final type = MaglisPacketType.values[head & 0x07];
-      final sender = head & _hasSender != 0 ? r.text() : from;
       final stamp = r.varint();
       int prev = 0;
       MaglisCursor? cursor;
@@ -582,11 +587,11 @@ class MaglisPacket {
         final map = jsonDecode(r.text()) as Map<String, dynamic>;
         return MaglisPacket(
           type: MaglisPacketType.ext,
-          senderId: sender,
+          senderId: from,
           ts: stamp,
           extType: extType,
           chat: extType == MaglisExtType.chat
-              ? MaglisChatMessage.fromJson(sender, map)
+              ? MaglisChatMessage.fromJson(from, map)
               : null,
           peerMeta: extType == MaglisExtType.peerMeta
               ? MaglisPeerMeta.fromJson(map)
@@ -596,9 +601,13 @@ class MaglisPacket {
               : null,
         );
       }
-      final signal = type == MaglisPacketType.signal
-          ? MaglisSignal.unpack(r.text())
-          : null;
+      if (type == MaglisPacketType.sealed) {
+        return MaglisPacket(
+          type: type,
+          senderId: from,
+          sealed: (from: r.text(), to: r.text(), box: r.rest()),
+        );
+      }
       int take = 0, rev = 0;
       final peers = <String>[];
       final words = <WordJudged>[];
@@ -631,7 +640,7 @@ class MaglisPacket {
           type == MaglisPacketType.recitationUpdate;
       return MaglisPacket(
         type: type,
-        senderId: sender,
+        senderId: from,
         seq: isState ? stamp : claim ~/ 2,
         ts: isState || type == MaglisPacketType.ping ? 0 : stamp,
         hasReserve: type == MaglisPacketType.ping && stamp == 1,
@@ -644,7 +653,6 @@ class MaglisPacket {
         cursorRev: cursorRev,
         keepsAll: claim.isOdd,
         peers: peers,
-        signal: signal,
       );
     } catch (_) {
       return null;
@@ -756,6 +764,7 @@ class _Reader {
 
   bool get hasMore => _offset < _bytes.length;
   int byte() => _bytes[_offset++];
+  Uint8List rest() => _bytes.sublist(_offset);
 
   int varint() {
     int result = 0, scale = 1, b;

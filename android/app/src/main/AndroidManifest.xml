@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- For MaglisReminder, an ordinary notification: needs no Play Console declaration. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Meetings that go on in the background: see android/BACKGROUND_CALLS.md. -->

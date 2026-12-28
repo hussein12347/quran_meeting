@@ -4,8 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../audio/quran_audio_service.dart';
-import '../audio/quran_download_service.dart';
 import '../core/app_state.dart';
 import '../core/mistake_log.dart';
 import '../l10n/l10n.dart';
@@ -40,14 +38,10 @@ enum HintPlace {
 /// page all read from this list.
 enum FeatureHint {
   recite(Icons.mic_rounded, HintPlace.reading),
-  playAyah(Icons.volume_up_rounded, HintPlace.reading),
-  playWord(Icons.touch_app_rounded, HintPlace.reading),
   voiceSearch(Icons.manage_search_rounded, HintPlace.reading),
   meeting(Icons.videocam_rounded, HintPlace.reading),
-  download(Icons.headphones_rounded, HintPlace.guide),
   hideVerses(Icons.visibility_off_rounded, HintPlace.reciting),
   tajweed(Icons.record_voice_over_rounded, HintPlace.reciting),
-  teacher(Icons.school_rounded, HintPlace.reciting),
   yellowWord(Icons.lightbulb_outline_rounded, HintPlace.yellowWord),
   mistakes(Icons.rule_rounded, HintPlace.guide),
   invite(Icons.ios_share_rounded, HintPlace.meetingAlone),
@@ -67,14 +61,10 @@ enum FeatureHint {
 
   String title(AppLocalizations l10n) => switch (this) {
     recite => l10n.hintReciteTitle,
-    playAyah => l10n.hintPlayAyahTitle,
-    playWord => l10n.hintPlayWordTitle,
     voiceSearch => l10n.hintVoiceSearchTitle,
     meeting => l10n.hintMeetingTitle,
-    download => l10n.hintDownloadTitle,
     hideVerses => l10n.hintHideVersesTitle,
     tajweed => l10n.hintTajweedTitle,
-    teacher => l10n.hintTeacherTitle,
     yellowWord => l10n.hintYellowWordTitle,
     mistakes => l10n.hintMistakesTitle,
     invite => l10n.hintInviteTitle,
@@ -90,14 +80,10 @@ enum FeatureHint {
 
   String body(AppLocalizations l10n) => switch (this) {
     recite => l10n.hintReciteBody,
-    playAyah => l10n.hintPlayAyahBody,
-    playWord => l10n.hintPlayWordBody,
     voiceSearch => l10n.hintVoiceSearchBody,
     meeting => l10n.hintMeetingBody,
-    download => l10n.hintDownloadBody,
     hideVerses => l10n.hintHideVersesBody,
     tajweed => l10n.hintTajweedBody,
-    teacher => l10n.hintTeacherBody,
     yellowWord => l10n.hintYellowWordBody,
     mistakes => l10n.hintMistakesBody,
     invite => l10n.hintInviteBody,
@@ -177,7 +163,6 @@ class FeatureHints extends HintPointer {
     await ensureLoaded();
     for (final hint in FeatureHint.values) {
       if (hint.place != place) continue;
-      if (kIsWeb && hint == FeatureHint.download) continue;
       // There is nothing to see before something went wrong.
       if (hint == FeatureHint.mistakes && MistakeLog.instance.isEmpty) continue;
       if (isNeeded(hint)) return show(hint);
@@ -315,14 +300,8 @@ class _FeatureHintCardState extends State<FeatureHintCard> {
 
   void _show() {
     final app = AppState.instance;
-    final download = QuranDownloadService.instance;
-    final audio = QuranAudioService.instance;
     final bool isBusy =
-        app.isBannerVisible ||
-        audio.isPlaying ||
-        audio.isBuffering ||
-        (download.isDownloading.value && download.isMinimized.value) ||
-        !(ModalRoute.of(context)?.isCurrent ?? true);
+        app.isBannerVisible || !(ModalRoute.of(context)?.isCurrent ?? true);
     final place = widget.place;
     if (isBusy || place == null) return _wait();
     final suggested = _hints.suggested.value;
@@ -672,20 +651,10 @@ class FeatureGuideSheet extends StatefulWidget {
         FeatureHint.hideVerses,
         if (AppState.canRecite()) ...const [
           FeatureHint.tajweed,
-          FeatureHint.teacher,
           FeatureHint.yellowWord,
           FeatureHint.mistakes,
+          FeatureHint.voiceSearch,
         ],
-      ],
-    ),
-    (
-      l10n.introListenTitle,
-      c.cyan,
-      [
-        FeatureHint.playAyah,
-        FeatureHint.playWord,
-        if (!kIsWeb) FeatureHint.download,
-        if (AppState.canRecite()) FeatureHint.voiceSearch,
       ],
     ),
     (

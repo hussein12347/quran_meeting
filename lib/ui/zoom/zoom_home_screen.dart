@@ -10,15 +10,17 @@ import '../../maglis/maglis.dart';
 import '../../meeting/meeting_store.dart';
 import '../design/ui_style.dart';
 import '../widgets/dialogs/dialog_service.dart';
+import 'friends_tab.dart';
 import 'meeting_name.dart';
+import 'zoom_list_row.dart';
 import 'zoom_palette.dart';
 import 'zoom_prejoin_sheets.dart';
 
 /// Minimal Zoom Meeting home screen for Quran Meeting:
-/// - Clean flat header (brand + title + profile avatar)
-/// - 4 Zoom quick actions (New meeting, Join, Schedule, Mushaf)
+/// - Clean flat header (profile avatar + title)
+/// - 3 Zoom quick actions (New meeting, Join, Schedule) — no Mushaf button on home
 /// - Slim Personal Meeting ID card, Upcoming & Recent meetings
-/// - 3-tab bottom bar (Meetings, History, Settings)
+/// - 3-tab bottom bar (Meetings, Friends, Settings)
 class ZoomHomeScreen extends StatefulWidget {
   final VoidCallback onOpenMushaf;
   final VoidCallback onOpenActiveSession;
@@ -38,7 +40,8 @@ class ZoomHomeScreen extends StatefulWidget {
 }
 
 class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
-  int _tab = 0; // 0 = Meetings, 1 = History
+  int _tab = 0; // 0 = Meetings, 1 = Friends
+  bool _showsHistory = false; // All of it, in place of the meetings.
   bool _busy = false;
   final TextEditingController _historyQuery = TextEditingController();
 
@@ -181,35 +184,36 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
       context,
       initialCode: initialCode,
       initialName: store.displayName,
-      onJoin: ({
-        required String code,
-        required String displayName,
-        required bool videoOn,
-        required bool startMuted,
-      }) async {
-        if (displayName.isNotEmpty) {
-          unawaited(store.setDisplayName(displayName));
-        }
-        final result = await MaglisController.instance.verifyAndJoinRoom(
-          code: code,
-          page: app.currentMushafPage.value,
-          surah: app.lastSurah,
-          ayah: app.resumeAyahOf(app.lastSurah),
-          displayName: displayName,
-          startWithVideo: videoOn,
-          startMuted: startMuted,
-        );
-        if (result == MaglisJoinResult.success) {
-          unawaited(
-            store.recordMeeting(
+      onJoin:
+          ({
+            required String code,
+            required String displayName,
+            required bool videoOn,
+            required bool startMuted,
+          }) async {
+            if (displayName.isNotEmpty) {
+              unawaited(store.setDisplayName(displayName));
+            }
+            final result = await MaglisController.instance.verifyAndJoinRoom(
               code: code,
-              title: MaglisController.instance.meetingTitle,
-              isHost: false,
-            ),
-          );
-        }
-        return result;
-      },
+              page: app.currentMushafPage.value,
+              surah: app.lastSurah,
+              ayah: app.resumeAyahOf(app.lastSurah),
+              displayName: displayName,
+              startWithVideo: videoOn,
+              startMuted: startMuted,
+            );
+            if (result == MaglisJoinResult.success) {
+              unawaited(
+                store.recordMeeting(
+                  code: code,
+                  title: MaglisController.instance.meetingTitle,
+                  isHost: false,
+                ),
+              );
+            }
+            return result;
+          },
     );
     if (joined && mounted) widget.onOpenActiveSession();
   }
@@ -265,16 +269,6 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(text)));
 
-  Future<void> _startPersonal() async {
-    if (_isInMeeting(MeetingStore.instance.personalMeetingId)) return;
-    // First, because the meeting is called after them.
-    if (!await ensureMeetingName(context) || !mounted) return;
-    await _startNewMeeting(
-      title: _personalTitle(context),
-      customCode: MeetingStore.instance.personalMeetingId,
-    );
-  }
-
   void _copyLink(String code) {
     unawaited(
       Clipboard.setData(ClipboardData(text: MaglisLinkService.formatUrl(code))),
@@ -282,11 +276,20 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
     _toast(context.l10n.meetingLinkCopied);
   }
 
-  static String _personalTitle(BuildContext context) {
-    final name = MeetingStore.instance.displayName;
-    return name.isEmpty
-        ? context.l10n.appName
-        : context.l10n.homeMeetingOf(name);
+  /// Rings a friend, and asks them into the meeting we are in or a new one.
+  Future<void> _callFriend(MaglisFriend friend) async {
+    final friends = MaglisFriends.instance;
+    final maglis = MaglisController.instance;
+    if (friends.call != null) return;
+    if (!friends.isOnline(friend)) {
+      friends.lookAround();
+      return _toast(context.l10n.friendAway(friend.name));
+    }
+    if (maglis.participantCount >= 4) {
+      return _toast(context.l10n.meetingFullMax);
+    }
+    if (!maglis.inSession) await _startNewMeeting();
+    friends.ring(friend);
   }
 
   // ── Build ──────────────────────────────────────────────────────────────────
@@ -295,52 +298,70 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
   Widget build(BuildContext context) {
     final c = ZoomSurfaceColors.of(context);
     final l10n = context.l10n;
-    return Scaffold(
-      backgroundColor: c.bg,
-      body: Stack(
-        children: [
-          ListenableBuilder(
-            listenable: Listenable.merge([
-              MeetingStore.instance,
-              MaglisController.instance.sessionListenable,
-            ]),
-            builder: (context, _) => SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  if (MaglisController.instance.inSession)
-                    _OngoingBar(onTap: widget.onOpenActiveSession),
-                  _ZoomHeader(
-                    title: _tab == 1 ? l10n.homeHistory : null,
-                    onProfile: _editDisplayName,
-                  ),
-                  Expanded(
-                    child: _tab == 0
-                        ? _meetingsTab(context, c)
-                        : _historyTab(context, c),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (_busy)
-            Positioned.fill(
-              child: ColoredBox(
-                color: Colors.black.withValues(alpha: 0.42),
-                child: const Center(
-                  child: CircularProgressIndicator(color: Colors.white),
+    return PopScope(
+      canPop: !_showsHistory,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _showsHistory = false);
+      },
+      child: Scaffold(
+        backgroundColor: c.bg,
+        body: Stack(
+          children: [
+            ListenableBuilder(
+              listenable: Listenable.merge([
+                MeetingStore.instance,
+                MaglisController.instance.sessionListenable,
+              ]),
+              builder: (context, _) => SafeArea(
+                bottom: false,
+                child: Column(
+                  children: [
+                    if (MaglisController.instance.inSession)
+                      _OngoingBar(onTap: widget.onOpenActiveSession),
+                    _ZoomHeader(
+                      title: _tab == 1
+                          ? l10n.homeFriends
+                          : _showsHistory
+                          ? l10n.homeHistory
+                          : l10n.homeMeetings,
+                      onProfile: _editDisplayName,
+                      onBack: _showsHistory
+                          ? () => setState(() => _showsHistory = false)
+                          : null,
+                    ),
+                    Expanded(
+                      child: _tab == 1
+                          ? FriendsTab(onCall: _callFriend)
+                          : _showsHistory
+                          ? _historyPage(context, c)
+                          : _meetingsTab(context, c),
+                    ),
+                  ],
                 ),
               ),
             ),
-        ],
-      ),
-      bottomNavigationBar: _ZoomBottomNav(
-        selectedIndex: _tab,
-        colors: c,
-        l10n: l10n,
-        onTap: (index) => index == 2
-            ? DialogService.showSettings(context)
-            : setState(() => _tab = index),
+            if (_busy)
+              Positioned.fill(
+                child: ColoredBox(
+                  color: Colors.black.withValues(alpha: 0.42),
+                  child: const Center(
+                    child: CircularProgressIndicator(color: Colors.white),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        bottomNavigationBar: _ZoomBottomNav(
+          selectedIndex: _tab,
+          colors: c,
+          l10n: l10n,
+          onTap: (index) => index == 2
+              ? DialogService.showSettings(context)
+              : setState(() {
+                  _tab = index;
+                  _showsHistory = false;
+                }),
+        ),
       ),
     );
   }
@@ -348,11 +369,10 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
   Widget _meetingsTab(BuildContext context, ZoomSurfaceColors c) {
     final store = MeetingStore.instance;
     final listBlock = <Widget>[
-      _buildPersonalIdSection(context, c),
       if (store.schedules.isEmpty &&
           store.history.isEmpty &&
           !MaglisController.instance.inSession)
-        _FirstMeeting(onStart: _onTapNewMeeting),
+        const _EmptyUpcomingNotice(),
       ..._buildUpcomingSection(context, c),
       ..._buildRecentSection(context, c),
     ];
@@ -385,14 +405,17 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
           );
         }
 
-        final double side = box.maxWidth > 620
-            ? (box.maxWidth - 588) / 2
-            : 16;
+        final double side = box.maxWidth > 620 ? (box.maxWidth - 588) / 2 : 16;
         return ListView(
           padding: const EdgeInsets.only(bottom: 24),
           children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(side, 12, side, 14),
+            Container(
+              padding: EdgeInsets.fromLTRB(side, 14, side, 16),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: c.hairline, width: 0.7),
+                ),
+              ),
               child: _buildZoomQuickActions(context, c),
             ),
             Padding(
@@ -443,7 +466,7 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
         ),
         _ZoomActionTile(
           label: l10n.homeSchedule,
-          color: const Color(0xFF2B7CE9),
+          color: ZoomPalette.blue,
           icon: const Icon(
             Icons.calendar_today_rounded,
             color: Colors.white,
@@ -451,110 +474,7 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
           ),
           onTap: _onTapSchedule,
         ),
-        _ZoomActionTile(
-          label: l10n.surahMushafView,
-          color: ZoomPalette.mushafTeal,
-          icon: const Icon(
-            Icons.menu_book_rounded,
-            color: Colors.white,
-            size: 25,
-          ),
-          onTap: widget.onOpenMushaf,
-        ),
       ],
-    );
-  }
-
-  Widget _buildPersonalIdSection(BuildContext context, ZoomSurfaceColors c) {
-    final l10n = context.l10n;
-    final code = MeetingStore.instance.personalMeetingId;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Container(
-        padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 8, 10),
-        decoration: BoxDecoration(
-          color: c.card,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: c.hairline),
-          boxShadow: c.isDark
-              ? null
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 10,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    l10n.homePersonalId,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: UiType.body(c.sub, size: 12, height: 1.25),
-                  ),
-                  const SizedBox(height: 2),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        meetingCodeText(l10n, code),
-                        maxLines: 1,
-                        textDirection: TextDirection.ltr,
-                        style: UiType.number(
-                          c.text,
-                          size: 19,
-                          letterSpacing: 0.9,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            _CircleActionButton(
-              icon: Icons.copy_rounded,
-              tooltip: l10n.homeCopyLink,
-              onTap: () => _copyLink(code),
-            ),
-            _CircleActionButton(
-              icon: Icons.share_rounded,
-              tooltip: l10n.homeSendInvite,
-              onTap: () => shareZoomInvite(
-                code: code,
-                title: _personalTitle(context),
-              ),
-            ),
-            const SizedBox(width: 4),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 100),
-              child: ZoomSolidButton(
-                backgroundColor: ZoomPalette.blue,
-                foregroundColor: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                minHeight: 48,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                onPressed: _startPersonal,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    l10n.homeStart,
-                    maxLines: 1,
-                    style: UiType.button(Colors.white, size: 13.5),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -625,7 +545,7 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
       else
         for (final (i, (item, next)) in items.indexed) ...[
           if (i == 0) const SizedBox(height: 2),
-          _MeetingListRow(
+          ZoomListRow(
             leading: _DateBadge(next),
             title: item.title,
             subtitle: scheduleLabel(context, item, next),
@@ -651,7 +571,12 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
     final items = MeetingStore.instance.history.take(4).toList();
     if (items.isEmpty) return const [];
     return [
-      _SectionHeader(title: context.l10n.homeRecent),
+      _SectionHeader(
+        title: context.l10n.homeRecent,
+        action: context.l10n.homeSeeAll,
+        actionIcon: Icons.history_rounded,
+        onAction: () => setState(() => _showsHistory = true),
+      ),
       ..._buildHistoryRows(context, c, items),
     ];
   }
@@ -665,7 +590,7 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
     final material = MaterialLocalizations.of(context);
     return [
       for (final item in items)
-        _MeetingListRow(
+        ZoomListRow(
           leading: Container(
             width: 40,
             height: 40,
@@ -690,46 +615,20 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
               ? _startAgain(item)
               : _openJoin(initialCode: item.code),
           menu: {l10n.homeCopyLink: () => _copyLink(item.code)},
-          onDelete: () => unawaited(MeetingStore.instance.deleteHistory(item.code)),
+          onDelete: () =>
+              unawaited(MeetingStore.instance.deleteHistory(item.code)),
         ),
     ];
   }
 
-  Widget _historyTab(BuildContext context, ZoomSurfaceColors c) {
+  Widget _historyPage(BuildContext context, ZoomSurfaceColors c) {
     final allItems = MeetingStore.instance.history;
     final l10n = context.l10n;
     if (allItems.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: c.card,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: c.hairline),
-                ),
-                child: Icon(Icons.history_rounded, size: 28, color: c.sub),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                l10n.homeNoHistory,
-                textAlign: TextAlign.center,
-                style: UiType.display(c.text, size: 16),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                l10n.homeNoHistoryBody,
-                textAlign: TextAlign.center,
-                style: UiType.body(c.sub, size: 14, height: 1.45),
-              ),
-            ],
-          ),
-        ),
+      return ZoomEmptyPage(
+        icon: Icons.history_rounded,
+        title: l10n.homeNoHistory,
+        body: l10n.homeNoHistoryBody,
       );
     }
     return ValueListenableBuilder<TextEditingValue>(
@@ -886,65 +785,77 @@ String scheduleLabel(
 // ── Header ───────────────────────────────────────────────────────────────────
 
 class _ZoomHeader extends StatelessWidget {
-  final String? title;
+  final String title;
   final VoidCallback onProfile;
 
-  const _ZoomHeader({required this.title, required this.onProfile});
+  /// Takes the place of the profile where there is a way back.
+  final VoidCallback? onBack;
+
+  const _ZoomHeader({
+    required this.title,
+    required this.onProfile,
+    this.onBack,
+  });
 
   @override
   Widget build(BuildContext context) {
     final c = ZoomSurfaceColors.of(context);
     final l10n = context.l10n;
     final name = MeetingStore.instance.displayName;
-    return SizedBox(
-      height: 56,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 8, 0),
-        child: Row(
-          children: [
-            const MeetingLogoTile(size: 30),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Text(
-                title ?? (name.isEmpty ? l10n.appName : name),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: UiType.title(c.text, size: 19),
-              ),
-            ),
+    return Container(
+      height: 52,
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border(bottom: BorderSide(color: c.hairline, width: 0.7)),
+      ),
+      padding: const EdgeInsetsDirectional.fromSTEB(6, 0, 12, 0),
+      child: Row(
+        children: [
+          if (onBack != null)
+            BackButton(color: c.text, onPressed: onBack)
+          else
             IconButton(
               tooltip: l10n.homeYourName,
               onPressed: onProfile,
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               padding: EdgeInsets.zero,
               icon: Container(
-                width: 36,
-                height: 36,
+                width: 32,
+                height: 32,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: name.isEmpty
-                      ? (c.isDark
-                            ? Colors.white.withValues(alpha: 0.08)
-                            : c.card)
+                      ? (c.isDark ? const Color(0xFF4A5A64) : c.card)
                       : ZoomPalette.avatarColorFor(name),
-                  shape: BoxShape.circle,
+                  borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: name.isEmpty
-                        ? c.hairline
-                        : ZoomPalette.avatarColorFor(name),
+                    color: name.isEmpty ? c.hairline : Colors.transparent,
                   ),
                 ),
                 child: name.isEmpty
-                    ? Icon(Icons.person_rounded, size: 20, color: c.sub)
+                    ? Icon(Icons.person_rounded, size: 18, color: c.sub)
                     : Text(
                         ZoomPalette.initialsOf(name),
                         textScaler: TextScaler.noScaling,
-                        style: UiType.display(Colors.white, size: 13),
+                        style: UiType.display(
+                          Colors.white,
+                          size: 13.5,
+                          weight: FontWeight.w600,
+                        ),
                       ),
               ),
             ),
-          ],
-        ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              textAlign: TextAlign.start,
+              overflow: TextOverflow.ellipsis,
+              style: UiType.title(c.text, size: 21),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -970,22 +881,18 @@ class _ZoomBottomNav extends StatelessWidget {
     final c = colors;
     final items = [
       (Icons.videocam_outlined, Icons.videocam_rounded, l10n.homeMeetings),
-      (
-        Icons.access_time_rounded,
-        Icons.access_time_filled_rounded,
-        l10n.homeHistory,
-      ),
+      (Icons.people_outline_rounded, Icons.people_rounded, l10n.homeFriends),
       (Icons.settings_outlined, Icons.settings_rounded, l10n.dockSettings),
     ];
     return DecoratedBox(
       decoration: BoxDecoration(
         color: c.surface,
-        border: Border(top: BorderSide(color: c.hairline, width: 1)),
+        border: Border(top: BorderSide(color: c.hairline, width: 0.7)),
       ),
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 58,
+          height: 54,
           child: Row(
             children: [
               for (final (i, (icon, activeIcon, label)) in items.indexed)
@@ -998,26 +905,16 @@ class _ZoomBottomNav extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          AnimatedContainer(
-                            duration: UiMotion.fast,
-                            width: 42,
-                            height: 24,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: selectedIndex == i
-                                  ? c.accent.withValues(alpha: 0.13)
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Icon(
-                              selectedIndex == i ? activeIcon : icon,
-                              size: 20,
-                              color: selectedIndex == i ? c.accent : c.sub,
-                            ),
+                          Icon(
+                            selectedIndex == i ? activeIcon : icon,
+                            size: 23,
+                            color: selectedIndex == i
+                                ? (c.isDark ? Colors.white : c.accent)
+                                : c.sub,
                           ),
                           const SizedBox(height: 2),
                           SizedBox(
-                            height: 14,
+                            height: 13,
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
@@ -1027,11 +924,13 @@ class _ZoomBottomNav extends StatelessWidget {
                                   context,
                                 ).clamp(maxScaleFactor: 1.2),
                                 style: UiType.display(
-                                  selectedIndex == i ? c.accent : c.sub,
-                                  size: 11,
+                                  selectedIndex == i
+                                      ? (c.isDark ? Colors.white : c.accent)
+                                      : c.sub,
+                                  size: 10.5,
                                   weight: selectedIndex == i
                                       ? FontWeight.w600
-                                      : FontWeight.w500,
+                                      : FontWeight.w400,
                                 ),
                               ),
                             ),
@@ -1108,7 +1007,11 @@ class _OngoingBar extends StatelessWidget {
                     style: UiType.display(_ink, size: 14),
                   ),
                   const SizedBox(width: 4),
-                  const Icon(Icons.chevron_right_rounded, color: _ink, size: 23),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: _ink,
+                    size: 23,
+                  ),
                 ],
               ),
             ),
@@ -1119,110 +1022,32 @@ class _OngoingBar extends StatelessWidget {
   }
 }
 
-// ── Before the first meeting ─────────────────────────────────────────────────
+// ── Empty upcoming state (clean Zoom style) ──────────────────────────────────
 
-/// Where the meetings will be listed: the one next step, and the button for it.
-class _FirstMeeting extends StatelessWidget {
-  final VoidCallback onStart;
-
-  const _FirstMeeting({required this.onStart});
+/// Minimal empty state matching real Zoom Workplace home screen.
+class _EmptyUpcomingNotice extends StatelessWidget {
+  const _EmptyUpcomingNotice();
 
   @override
   Widget build(BuildContext context) {
     final c = ZoomSurfaceColors.of(context);
     final l10n = context.l10n;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: c.card,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: c.hairline),
-          boxShadow: c.isDark
-              ? null
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 10,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: ZoomPalette.blue.withValues(
-                      alpha: c.isDark ? 0.18 : 0.11,
-                    ),
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: const Icon(
-                    Icons.videocam_rounded,
-                    color: ZoomPalette.blue,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.homeLinkTitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: UiType.title(c.text, size: 16.5),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        l10n.homeLinkBody,
-                        style: UiType.body(c.sub, size: 13.5, height: 1.4),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            SizedBox(
-              width: double.infinity,
-              child: ZoomSolidButton(
-                backgroundColor: ZoomPalette.blue,
-                foregroundColor: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                minHeight: 48,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                onPressed: onStart,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.videocam_rounded,
-                        color: Colors.white,
-                        size: 19,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        l10n.prejoinStart,
-                        maxLines: 1,
-                        style: UiType.button(Colors.white, size: 14.5),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+      padding: const EdgeInsets.symmetric(vertical: 72, horizontal: 24),
+      child: Column(
+        children: [
+          Text(
+            l10n.homeNoSchedule,
+            textAlign: TextAlign.center,
+            style: UiType.display(c.text, size: 17.5, weight: FontWeight.w500),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            l10n.homeNoScheduleBody,
+            textAlign: TextAlign.center,
+            style: UiType.body(c.sub, size: 13.5, height: 1.35),
+          ),
+        ],
       ),
     );
   }
@@ -1246,13 +1071,12 @@ class _ZoomActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = ZoomSurfaceColors.of(context);
-    final darker = Color.lerp(color, Colors.black, 0.16) ?? color;
     return Expanded(
       child: Semantics(
         button: true,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
             child: Column(
@@ -1262,25 +1086,14 @@ class _ZoomActionTile extends StatelessWidget {
                   height: 58,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [color, darker],
-                    ),
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: [
-                      BoxShadow(
-                        color: color.withValues(alpha: c.isDark ? 0.30 : 0.24),
-                        blurRadius: 12,
-                        offset: const Offset(0, 5),
-                      ),
-                    ],
+                    color: color,
+                    borderRadius: BorderRadius.circular(16),
                   ),
                   child: icon,
                 ),
                 const SizedBox(height: 8),
                 SizedBox(
-                  height: 18,
+                  height: 17,
                   width: double.infinity,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
@@ -1291,10 +1104,10 @@ class _ZoomActionTile extends StatelessWidget {
                       textScaler: MediaQuery.textScalerOf(
                         context,
                       ).clamp(maxScaleFactor: 1.2),
-                      style: UiType.display(
+                      style: UiType.body(
                         c.text,
                         size: 12,
-                        weight: FontWeight.w600,
+                        weight: FontWeight.w500,
                         height: 1.2,
                       ),
                     ),
@@ -1309,45 +1122,18 @@ class _ZoomActionTile extends StatelessWidget {
   }
 }
 
-class _CircleActionButton extends StatelessWidget {
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  const _CircleActionButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final c = ZoomSurfaceColors.of(context);
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onTap,
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      padding: EdgeInsets.zero,
-      icon: Container(
-        width: 38,
-        height: 38,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: c.accent.withValues(alpha: c.isDark ? 0.16 : 0.09),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(icon, size: 19, color: c.accent),
-      ),
-    );
-  }
-}
-
 class _SectionHeader extends StatelessWidget {
   final String title;
   final String? action;
+  final IconData actionIcon;
   final VoidCallback? onAction;
 
-  const _SectionHeader({required this.title, this.action, this.onAction});
+  const _SectionHeader({
+    required this.title,
+    this.action,
+    this.actionIcon = Icons.add_rounded,
+    this.onAction,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1380,7 +1166,7 @@ class _SectionHeader extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.add_rounded, size: 17, color: c.accent),
+                      Icon(actionIcon, size: 17, color: c.accent),
                       const SizedBox(width: 4),
                       Text(
                         action,
@@ -1436,141 +1222,6 @@ class _DateBadge extends StatelessWidget {
           isToday ? Colors.white : c.accent,
           size: 17,
           letterSpacing: 0,
-        ),
-      ),
-    );
-  }
-}
-
-class _MeetingListRow extends StatelessWidget {
-  final Widget leading;
-  final String title;
-  final String subtitle;
-  final String buttonLabel;
-  final bool isPrimary;
-  final VoidCallback onPressed;
-  final Map<String, VoidCallback> menu;
-  final VoidCallback onDelete;
-
-  const _MeetingListRow({
-    required this.leading,
-    required this.title,
-    required this.subtitle,
-    required this.buttonLabel,
-    this.isPrimary = false,
-    required this.onPressed,
-    required this.menu,
-    required this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final c = ZoomSurfaceColors.of(context);
-    final l10n = context.l10n;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: c.card,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: c.hairline),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Row(
-          children: [
-            Expanded(
-              // The whole row does what its button says, and is read out as one.
-              child: MergeSemantics(
-                child: InkWell(
-                  onTap: onPressed,
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 6, 8),
-                    child: Row(
-                      children: [
-                        leading,
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: UiType.rowTitle(c.text),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                subtitle,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: UiType.body(
-                                  c.sub,
-                                  size: 12.5,
-                                  height: 1.3,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 92),
-                          child: Semantics(
-                            button: true,
-                            child: ZoomSolidButton(
-                              backgroundColor: isPrimary ? c.accent : c.bg,
-                              foregroundColor: isPrimary
-                                  ? Colors.white
-                                  : c.accent,
-                              borderRadius: BorderRadius.circular(999),
-                              minHeight: 48,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                              onPressed: onPressed,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  buttonLabel,
-                                  maxLines: 1,
-                                  style: UiType.button(
-                                    isPrimary ? Colors.white : c.accent,
-                                    size: 12.5,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 4),
-              child: PopupMenuButton<VoidCallback>(
-                tooltip: l10n.homeMore,
-                padding: EdgeInsets.zero,
-                iconSize: 19,
-                icon: Icon(Icons.more_vert_rounded, color: c.sub),
-                onSelected: (action) => action(),
-                itemBuilder: (_) => [
-                  for (final MapEntry(:key, :value) in menu.entries)
-                    PopupMenuItem(value: value, child: Text(key)),
-                  PopupMenuItem(
-                    value: onDelete,
-                    child: Text(
-                      l10n.homeDelete,
-                      style: const TextStyle(color: ZoomPalette.endRed),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ),
       ),
     );

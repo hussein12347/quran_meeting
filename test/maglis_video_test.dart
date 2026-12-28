@@ -123,7 +123,7 @@ void main() {
         Devices.cameraWorks = false;
         bool? isOn;
         unawaited(a.maglis.setVideoEnabled(true).then((v) => isOn = v));
-        room.settle();
+        room.settle(1000);
         expect(isOn, isFalse);
         expect(a.maglis.isVideoWanted, isFalse);
         expect(b.sees(a), isNull);
@@ -134,6 +134,33 @@ void main() {
         expect(isOn, isTrue);
         expectPictures(room);
         expect(a.connections.single.isHeard, isTrue);
+      });
+    });
+
+    test('one that is still busy for a moment is on right after', () {
+      simulate((room) {
+        final [a, _] = room.join(2);
+        Devices.cameraWorks = false;
+        unawaited(a.maglis.setVideoEnabled(true));
+        room.settle(300);
+        Devices.cameraWorks = true;
+        room.settle(1000);
+        expect(a.maglis.isVideoOn, isTrue);
+        expectPictures(room);
+      });
+    });
+
+    test('switched off while it waits for a busy one, it stays off', () {
+      simulate((room) {
+        final [a, _] = room.join(2);
+        Devices.cameraWorks = false;
+        unawaited(a.maglis.setVideoEnabled(true));
+        room.settle(300);
+        unawaited(a.maglis.setVideoEnabled(false));
+        Devices.cameraWorks = true;
+        room.settle(3000);
+        expect(a.maglis.isVideoOn, isFalse);
+        expect(Devices.capturing, isEmpty);
       });
     });
 
@@ -358,7 +385,7 @@ void main() {
         room.settle();
         final asked = Devices.screenRequests.single['video'] as Map;
         expect(asked['deviceId'], {'exact': '7'});
-        expect(asked['mandatory'], {'frameRate': 15.0});
+        expect(asked['mandatory'], {'frameRate': 10.0});
       });
     });
 
@@ -641,10 +668,10 @@ void main() {
 
         a.connections.single.stats = [report('video', 0.5), report('audio', 0)];
         room.settle(20000);
-        expect(voiceRate(), MaglisVoiceRate.reciter);
+        expect(voiceRate(), MaglisVoiceRate.talker);
         a.connections.single.stats = [report('video', 0), report('audio', 0.5)];
         room.settle(20000);
-        expect(voiceRate(), lessThan(MaglisVoiceRate.reciter));
+        expect(voiceRate(), lessThan(MaglisVoiceRate.talker));
       });
     });
 
@@ -1055,6 +1082,25 @@ void main() {
         unawaited(a.maglis.endMeetingForAll());
         room.settle(1000);
         expect(hasEnded, isTrue);
+      });
+    });
+
+    test('one who seemed gone hears at once that somebody recites', () {
+      simulate((room) {
+        final [a, b] = room.join(2);
+        b.goOffline();
+        room.settle(60000);
+        expect([a.left, b.left], [
+          ['b'],
+          ['a'],
+        ]);
+        b.online = true; // This very moment, with no connection yet.
+        a.record(2, 1);
+        room.settle(20);
+        expect(a.linked, 0);
+        expect(b.session.activeReciterId, 'a');
+        room.settle(3000);
+        expect([a.linked, b.linked], [1, 1], reason: 'and they meet again');
       });
     });
   });

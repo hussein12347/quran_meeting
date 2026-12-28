@@ -140,11 +140,10 @@ void main() {
     for (final name in [
       'com.llfbandit.app_links/messages',
       'com.llfbandit.app_links/events',
-      'com.ryanheise.just_audio.methods',
     ]) {
       messenger.setMockMethodCallHandler(
         MethodChannel(name),
-        (_) async => name.contains('just_audio') ? <String, Object?>{} : null,
+        (_) async => null,
       );
     }
     messenger.setMockMethodCallHandler(
@@ -530,7 +529,6 @@ void main() {
         FeatureHint.recite,
         FeatureHint.voiceSearch,
         FeatureHint.tajweed,
-        FeatureHint.teacher,
       ]) {
         expect(hints.actions, isNot(contains(hint)));
       }
@@ -569,11 +567,7 @@ void main() {
       }
 
       await look();
-      expect(seen, {
-        FeatureHint.playAyah,
-        FeatureHint.playWord,
-        FeatureHint.meeting,
-      });
+      expect(seen, {FeatureHint.meeting});
       seen.clear();
       meet();
       await look();

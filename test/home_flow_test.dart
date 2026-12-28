@@ -482,18 +482,23 @@ void main() {
   });
 
   group('the home page', () {
-    testWidgets('explains the one next step before the first meeting', (
+    testWidgets('shows a clean empty upcoming state before the first meeting', (
       tester,
     ) async {
       sized(tester);
       await tester.pumpWidget(home());
       await settle(tester);
       await shoot(tester, 'home_empty_small');
-      expect(find.text(appL10n.homeLinkTitle), findsOneWidget);
-      expect(find.text(appL10n.homeLinkBody), findsOneWidget);
-      final button = find.text(appL10n.prejoinStart);
-      expect(button.hitTestable(), findsOneWidget, reason: 'without scrolling');
-      await tester.tap(button);
+      expect(find.text(appL10n.homeNoSchedule), findsOneWidget);
+      expect(find.text(appL10n.homeNoScheduleBody), findsOneWidget);
+      expect(find.text(appL10n.homeLinkTitle), findsNothing);
+      final newMeeting = find.text(appL10n.meetingNew);
+      expect(
+        newMeeting.hitTestable(),
+        findsOneWidget,
+        reason: 'without scrolling',
+      );
+      await tester.tap(newMeeting);
       await settle(tester);
       expect(find.byType(ZoomNewMeetingSheet), findsOneWidget);
       Navigator.pop(tester.element(find.byType(ZoomNewMeetingSheet)));
@@ -501,12 +506,7 @@ void main() {
 
       await earlier(isHost: true);
       await tester.pump();
-      expect(find.text(appL10n.homeLinkTitle), findsNothing);
-      await store.clearHistory();
-      meet();
-      await tester.pumpWidget(home());
-      await settle(tester);
-      expect(find.text(appL10n.homeLinkTitle), findsNothing);
+      expect(find.text(appL10n.homeNoScheduleBody), findsOneWidget);
     });
 
     testWidgets('a code reads from left to right in Arabic, too', (
@@ -514,12 +514,16 @@ void main() {
     ) async {
       sized(tester);
       app.setLanguage(AppLanguage.ar);
+      final code = store.personalMeetingId;
+      await store.recordMeeting(code: code, title: 'حلقة الفجر', isHost: true);
       await tester.pumpWidget(home());
       await settle(tester);
-      final code = store.personalMeetingId;
       final text = meetingCodeText(appL10n, code);
       final paragraph = tester.renderObject<RenderParagraph>(
-        find.descendant(of: find.text(text), matching: find.byType(RichText)),
+        find.descendant(
+          of: find.textContaining(text),
+          matching: find.byType(RichText),
+        ),
       );
       double left(int digit) => paragraph
           .getBoxesForSelection(
@@ -527,7 +531,7 @@ void main() {
           )
           .single
           .left;
-      final first = text.indexOf(appL10n.digits(code[0]));
+      final first = paragraph.text.toPlainText().indexOf(appL10n.digits(code[0]));
       // Five digits, and the space after the second one.
       final places = [for (final i in [0, 1, 3, 4, 5]) left(first + i)];
       expect(places, [...places]..sort());
@@ -543,7 +547,7 @@ void main() {
       await tester.pump();
       await shoot(tester, 'home_ongoing_small');
       expect(find.text('Fajr circle'), findsOneWidget);
-      for (final tab in [appL10n.homeMeetings, appL10n.homeHistory]) {
+      for (final tab in [appL10n.homeMeetings, appL10n.homeFriends]) {
         await tester.tap(find.text(tab).last);
         await tester.pump();
         for (final element in find.byType(Text).evaluate()) {

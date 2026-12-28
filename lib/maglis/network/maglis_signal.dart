@@ -1,16 +1,20 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'package:bip340/bip340.dart' as bip340;
 import 'package:crypto/crypto.dart';
 import 'package:cryptography/cryptography.dart' hide Hmac;
+import 'package:cryptography/dart.dart' show DartAesGcm;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:pointycastle/ecc/curves/secp256k1.dart';
 
 /// How peers find each other and set up their direct links. Carries a few
 /// short messages, never voice or recitation.
 abstract interface class MaglisSignaling {
-  /// Set by the room before [connect].
+  /// Set by the room before [connect]. Only a `beacon` or `join_probe` can come
+  /// from anybody who knows the code; whoever sent any other signal is certain.
   abstract void Function(MaglisSignal signal)? onSignal;
 
   /// A path to the other peers (re)opened.
@@ -18,11 +22,22 @@ abstract interface class MaglisSignaling {
 
   /// Completes with false when nothing could be reached.
   Future<bool> connect();
+
+  /// Sealed for [targetId], or for each of [members]. Without either, everybody
+  /// who knows the code can read it, and nobody can be sure who wrote it.
   Future<void> send(
     String type, {
     String? targetId,
+    Iterable<String>? members,
     Map<String, dynamic> data = const {},
   });
+
+  /// Makes a signal that only its target can read, and that nobody else can
+  /// have written. Null if there is no such person.
+  Future<Uint8List?> seal(MaglisSignal signal);
+
+  /// Null unless [from] sealed it, and for us.
+  Future<MaglisSignal?> unseal(String from, Uint8List box);
 
   /// Whether we listen on the reserve relay, for anybody the public ones
   /// cannot reach.
@@ -50,21 +65,125 @@ class MaglisSignal {
     required this.data,
   });
 
-  String pack() => jsonEncode({
-        't': type,
-        'u': senderId,
-        if (targetId != null) 'to': targetId,
-        'd': data,
-      });
+  /// Names neither side: what carries it does.
+  Map<String, dynamic> toJson() => {'t': type, 'd': data};
 
-  factory MaglisSignal.unpack(String raw) {
-    final m = jsonDecode(raw) as Map<String, dynamic>;
-    return MaglisSignal(
-      type: (m['t'] as String?) ?? '',
-      senderId: (m['u'] as String?) ?? '',
-      targetId: m['to'] as String?,
-      data: (m['d'] as Map<String, dynamic>?) ?? const {},
-    );
+  factory MaglisSignal.fromJson(
+    Map<String, dynamic> m, {
+    required String from,
+    String? to,
+  }) =>
+      MaglisSignal(
+        type: (m['t'] as String?) ?? '',
+        senderId: from,
+        targetId: to,
+        data: (m['d'] as Map<String, dynamic>?) ?? const {},
+      );
+}
+
+/// Who we are in one meeting. The peer ID is the public half of a key made for
+/// that meeting only, so nobody can speak under the ID of somebody else, even
+/// if they know the code: they cannot seal in that name, nor read what is
+/// sealed for it.
+class MaglisIdentity {
+  static final Random _rng = Random.secure();
+  static final DartAesGcm _aes = DartAesGcm();
+  static const int _nonceLength = 12, _macLength = 16;
+
+  /// Strangers can make us remember only so many.
+  static const int _mostSecrets = 64;
+
+  final String roomCode;
+  final String _privateKey;
+  final String id;
+
+  /// What we and one other person can both work out, and nobody else. Takes a
+  /// moment, so once for each of them.
+  final Map<String, Future<String?>> _secrets = {};
+
+  MaglisIdentity(String roomCode)
+      : this.saved(roomCode, MaglisCrypto.randomHex32());
+
+  /// One that lasts longer than a meeting. [roomCode] then only names what it
+  /// is for.
+  MaglisIdentity.saved(this.roomCode, this._privateKey)
+      : id = bip340.getPublicKey(_privateKey);
+
+  /// What is sealed for the same person one after another completes in order.
+  Future<Uint8List?> seal(String to, String clear) async {
+    final key = await _keyOf(to, from: id, to: to);
+    if (key == null) return null;
+    return _aes
+        .encryptSync(
+          utf8.encode(clear),
+          secretKeyData: key,
+          nonce: [for (int i = 0; i < _nonceLength; i++) _rng.nextInt(256)],
+        )
+        .concatenation();
+  }
+
+  /// Null unless [from] sealed it, for us and in this room.
+  Future<String?> unseal(String from, Uint8List box) async {
+    if (box.length < _nonceLength + _macLength) return null;
+    final key = await _keyOf(from, from: from, to: id);
+    if (key == null) return null;
+    try {
+      return utf8.decode(_aes.decryptSync(
+        SecretBox.fromConcatenation(
+          box,
+          nonceLength: _nonceLength,
+          macLength: _macLength,
+        ),
+        secretKeyData: key,
+      ));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String> signEvent(List<String> tags, String content) =>
+      MaglisCrypto.signNostrEvent(
+          privateKey: _privateKey, publicKey: id, tags: tags, content: content);
+
+  /// Another one in each direction, so nothing can be sent back to its author
+  /// as if the other side had written it.
+  Future<SecretKeyData?> _keyOf(
+    String peer, {
+    required String from,
+    required String to,
+  }) async {
+    if (peer == id) return null;
+    if (_secrets.length >= _mostSecrets && !_secrets.containsKey(peer)) {
+      unawaited(_secrets.remove(_secrets.keys.first));
+    }
+    final secret =
+        await (_secrets[peer] ??= compute(_agree, (_privateKey, peer)));
+    if (secret == null) return null;
+    return SecretKeyData(Hmac(sha256, utf8.encode(secret))
+        .convert(utf8.encode('${MaglisCrypto.version} $roomCode $from $to'))
+        .bytes);
+  }
+
+  static final BigInt _prime = BigInt.parse(
+      'fffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f',
+      radix: 16);
+  static final RegExp _isId = RegExp(r'^[0-9a-f]{64}$');
+
+  /// Diffie-Hellman on the curve the IDs are made on (secp256k1). Null for an
+  /// ID that is no public key.
+  static String? _agree((String, String) input) {
+    final (privateKey, peer) = input;
+    if (!_isId.hasMatch(peer)) return null;
+    final x = BigInt.parse(peer, radix: 16);
+    if (x >= _prime) return null;
+    final square = (x.modPow(BigInt.from(3), _prime) + BigInt.from(7)) % _prime;
+    // Either root will do: both lead to the same x.
+    final y = square.modPow((_prime + BigInt.one) >> 2, _prime);
+    if (y.modPow(BigInt.two, _prime) != square) return null;
+    final point = ECCurve_secp256k1().curve.createPoint(x, y) *
+        BigInt.parse(privateKey, radix: 16);
+    if (point == null || point.isInfinity) return null;
+    return point.x!.toBigInteger()!.toRadixString(16).padLeft(64, '0');
   }
 }
 
@@ -81,6 +200,12 @@ abstract final class MaglisClock {
 
   @visibleForTesting
   static void resetForTesting() => _error = Duration.zero;
+
+  /// Whether a relay refused a message because of its date.
+  static bool isBlamedIn(String reason) =>
+      reason.contains('expired') ||
+      reason.contains('created_at') ||
+      reason.contains('too late');
 
   /// Reads the time from the [relay] itself. False if it did not tell.
   static Future<bool> readFrom(Uri relay) async {
@@ -100,7 +225,7 @@ abstract final class MaglisClock {
 class MaglisCrypto {
   /// Apps that cannot understand each other's packets must never meet: change
   /// this whenever they change incompatibly.
-  static const String _version = 'maglis_v3';
+  static const String version = 'maglis_v4';
 
   static final Random _rng = Random.secure();
   static final AesGcm _aes = AesGcm.with256bits();
@@ -153,7 +278,7 @@ class MaglisCrypto {
   static String blindedTag(String code, {int? epoch}) {
     final ep = epoch ?? currentEpoch;
     final hmac = Hmac(sha256, _appPepper);
-    final digest = hmac.convert(utf8.encode('${_version}_${ep}_$code'));
+    final digest = hmac.convert(utf8.encode('${version}_${ep}_$code'));
     return digest.toString().substring(0, 32);
   }
 
@@ -175,29 +300,13 @@ class MaglisCrypto {
     }
     return _keyCache.putIfAbsent(code, () {
       final hmac = Hmac(sha256, _appPepper);
-      final bytes = hmac.convert(utf8.encode('${_version}_aes_$code')).bytes;
+      final bytes = hmac.convert(utf8.encode('${version}_aes_$code')).bytes;
       return SecretKey(bytes);
     });
   }
 
-  /// Generates a HMAC admission token proving knowledge of the room code and peer identity
-  static String admissionToken(String code, String peerId) {
-    final hmac = Hmac(sha256, _appPepper);
-    final digest = hmac.convert(utf8.encode('${_version}_auth_${code}_$peerId'));
-    return digest.toString().substring(0, 16);
-  }
-
-  /// Validates an incoming admission token in constant time
-  static bool verifyAdmissionToken(String code, String peerId, String token) {
-    final expected = admissionToken(code, peerId);
-    if (expected.length != token.length) return false;
-    int diff = 0;
-    for (int i = 0; i < expected.length; i++) {
-      diff |= expected.codeUnitAt(i) ^ token.codeUnitAt(i);
-    }
-    return diff == 0;
-  }
-
+  /// Hides a message from whoever does not know the code. There are few codes, so
+  /// that keeps out nobody who tries them all: see [MaglisIdentity].
   static Future<String> encrypt(String plain, String code) async {
     final nonce = List<int>.generate(12, (_) => _rng.nextInt(256));
     final box = await _aes.encrypt(
@@ -225,19 +334,21 @@ class MaglisCrypto {
   }
 
   /// Returns a signed, ephemeral Nostr event. Signing is slow, so it happens
-  /// off the UI thread.
+  /// off the UI thread. A browser has no other thread, so there every message
+  /// costs a moment.
   static Future<String> signNostrEvent({
     required String privateKey,
+    required String publicKey,
     required List<String> tags,
     required String content,
   }) =>
-      compute(
-          _signNostrEvent, (privateKey, tags, content, MaglisClock.seconds));
+      compute(_signNostrEvent,
+          (privateKey, publicKey, tags, content, MaglisClock.seconds));
 
-  static String _signNostrEvent((String, List<String>, String, int) input) {
-    final (privateKey, tagNames, content, createdAt) = input;
+  static String _signNostrEvent(
+      (String, String, List<String>, String, int) input) {
+    final (privateKey, publicKey, tagNames, content, createdAt) = input;
     const kind = 20000;
-    final publicKey = bip340.getPublicKey(privateKey);
     final tags = [
       for (final t in tagNames) ['t', t],
     ];

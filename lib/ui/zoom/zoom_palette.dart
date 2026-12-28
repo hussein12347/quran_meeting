@@ -6,55 +6,46 @@ import 'package:share_plus/share_plus.dart';
 import '../../meeting/meeting_store.dart';
 import '../design/ui_style.dart';
 
-/// Warm eye-comfort Zoom Workplace palette tokens.
+/// Authentic Zoom Workplace palette tokens.
 ///
 /// The active meeting window stays dark in every app theme so video feeds and
-/// the green active-speaker outline stay crisp and unmistakable, without the
-/// harsh pure-black canvas of older versions.
+/// the green active-speaker outline stay crisp and unmistakable, matching the
+/// clean charcoal/black canvas of Zoom Meeting.
 abstract final class ZoomPalette {
-  // Brand & quick-action colors (Zoom Workplace)
-  static const Color blue = Color(0xFF2B7CE9);
-  static const Color blueDeep = Color(0xFF1E63C7);
+  // Brand & quick-action colors (authentic Zoom Workplace from video frames)
+  static const Color blue = Color(0xFF0B5CFF);
 
   /// Links and subtle controls on dark meeting surfaces.
-  static const Color blueBright = Color(0xFF6FB0FF);
-  static const Color orange = Color(0xFFE86F3A);
-  static const Color orangeDeep = Color(0xFFC95626);
+  static const Color blueBright = Color(0xFF4A8FFF);
+  static const Color orange = Color(0xFFFF742E);
+  static const Color orangeDeep = Color(0xFFE05C1B);
 
-  /// Zoom's iconic bright emerald Share slot — repurposed for the Mushaf button.
-  static const Color mushafTeal = Color(0xFF16A36D);
-  static const Color mushafTealDeep = Color(0xFF0F8257);
+  /// Zoom's iconic bright green Share slot — repurposed for the Mushaf button.
+  static const Color mushafTeal = Color(0xFF23D959);
+  static const Color mushafTealDeep = Color(0xFF15A847);
 
-  static const Color endRed = Color(0xFFD9383A);
-  static const Color endRedPressed = Color(0xFFB62B2D);
-  static const Color mutedRed = Color(0xFFEF5350);
-  static const Color speakingGreen = Color(0xFF2ECC71);
-  static const Color shieldGreen = Color(0xFF2ECC71);
-  static const Color handAmber = Color(0xFFFBBF24);
+  static const Color endRed = Color(0xFFE02828);
+  static const Color mutedRed = Color(0xFFFF453A);
+  static const Color speakingGreen = Color(0xFF30D158);
+  static const Color shieldGreen = Color(0xFF30D158);
+  static const Color handAmber = Color(0xFFFFCC00);
 
-  // Warm eye-comfort meeting window chrome.
-  static const Color stageBg = Color(0xFF14161B);
-  static const Color stageElevated = Color(0xFF1E222B);
-  static const Color barBg = Color(0xFF1A1D24);
-  static const Color barGlass = Color(0xD91A1D24);
-  static const Color controlFill = Color(0xFF282D38);
-  static const Color controlMutedFill = Color(0x33E5484D);
+  // Crisp authentic Zoom Workplace pure-black surfaces.
+  static const Color stageBg = Color(0xFF000000);
+  static const Color stageElevated = Color(0xFF111113);
+  static const Color barBg = Color(0xFF000000);
+  static const Color barGlass = Color(0xF00E0E10);
+  static const Color controlFill = Color(0xFF1C1C1F);
+  static const Color controlMutedFill = Color(0x33FF453A);
 
-  // Legacy aliases kept so locked widgets outside this folder keep compiling.
+  // Legacy aliases kept for locked widgets/tests outside the editable set.
   static const Color chromeBar = barBg;
-  static const Color chromeBorder = Color(0xFF2B303C);
   static const Color tileBg = stageElevated;
-  static const Color tileBorder = Color(0xFF2B303C);
-  static const Color sheetBg = Color(0xFF1A1D24);
+  static const Color tileBorder = Color(0xFF2C2C2E);
   static const Color pillBg = controlFill;
 
-  /// Muted mic / video-off control fill and icon color (Zoom dark style).
-  static const Color offFill = controlFill;
-  static const Color offInk = mutedRed;
-
-  static const Color textPrimary = Color(0xFFF3F4F6);
-  static const Color textSecondary = Color(0xFFA7B0BE);
-  static const Color textMuted = textSecondary;
+  static const Color textPrimary = Color(0xFFFFFFFF);
+  static const Color textSecondary = Color(0xFFAEAEB2);
 
   // Each participant keeps a deterministic avatar color.
   static const List<Color> _avatarColors = [
@@ -161,10 +152,8 @@ class ZoomSurfaceColors {
   final Color card;
   final Color text;
   final Color sub;
-  final Color divider;
   final Color accent;
   final Color hairline;
-  final Color textMuted;
   final bool isDark;
 
   const ZoomSurfaceColors({
@@ -173,10 +162,8 @@ class ZoomSurfaceColors {
     required this.card,
     required this.text,
     required this.sub,
-    required this.divider,
     required this.accent,
     required this.hairline,
-    required this.textMuted,
     required this.isDark,
   });
 
@@ -193,43 +180,31 @@ class ZoomSurfaceColors {
         card: c.surfaceHigh,
         text: c.text,
         sub: c.muted,
-        divider: c.border,
         accent: ZoomPalette.blue,
         hairline: c.border,
-        textMuted: c.muted,
         isDark: false,
       );
     }
     if (isDark) {
-      const text = Color(0xFFF3F4F6);
-      const muted = Color(0xFFA7B0BE);
-      const hairline = Color(0xFF2B303C);
       return const ZoomSurfaceColors(
-        bg: Color(0xFF14161B),
-        surface: Color(0xFF1A1D24),
-        card: Color(0xFF1E222B),
-        text: text,
-        sub: muted,
-        divider: hairline,
+        bg: Color(0xFF000000),
+        surface: Color(0xFF000000),
+        card: Color(0xFF161618),
+        text: Color(0xFFFFFFFF),
+        sub: Color(0xFF8E8E93),
         accent: ZoomPalette.blueBright,
-        hairline: hairline,
-        textMuted: muted,
+        hairline: Color(0xFF1F1F22),
         isDark: true,
       );
     }
-    const text = Color(0xFF1B1F26);
-    const muted = Color(0xFF5F6877);
-    const hairline = Color(0xFFE4E7EE);
     return const ZoomSurfaceColors(
-      bg: Color(0xFFF5F6F8),
+      bg: Color(0xFFFFFFFF),
       surface: Color(0xFFFFFFFF),
-      card: Color(0xFFFFFFFF),
-      text: text,
-      sub: muted,
-      divider: hairline,
+      card: Color(0xFFF5F5F7),
+      text: Color(0xFF111111),
+      sub: Color(0xFF6E6E73),
       accent: ZoomPalette.blue,
-      hairline: hairline,
-      textMuted: muted,
+      hairline: Color(0xFFE5E5EA),
       isDark: false,
     );
   }

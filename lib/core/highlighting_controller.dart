@@ -138,8 +138,7 @@ class HighlightStore {
 }
 
 /// Isolated highlighting controller shared by ASR (direct `quran_tarteel`
-/// responses), Audio Playback, and Maglis. Holds no engine, audio player,
-/// dialog, or app-state references.
+/// responses) and Maglis. Holds no engine, dialog, or app-state references.
 class HighlightingController extends ChangeNotifier {
   final HighlightStore _store = HighlightStore();
 
@@ -148,7 +147,7 @@ class HighlightingController extends ChangeNotifier {
   int _verdictRevision = 0;
 
   /// Increments only when word verdicts, tajweed errors or highlight clears
-  /// change (stays unchanged on pure audio/cursor ticks).
+  /// change (stays unchanged on pure cursor ticks).
   int get verdictRevision => _verdictRevision;
 
   /// Optional coordinator callback invoked when a user/UI selects a coordinate.
@@ -164,11 +163,6 @@ class HighlightingController extends ChangeNotifier {
   int? _leadWordIndex;
   bool _isRemoteReciting = false;
   bool _isRemoteCursor = false;
-
-  int? _audioSurah;
-  int? _audioAyah;
-  bool _isAudioPlaying = false;
-  bool _isAudioBuffering = false;
 
   HighlightingController({int initialSurah = 1, int? initialAyah}) {
     _targetSurah = initialSurah;
@@ -193,7 +187,7 @@ class HighlightingController extends ChangeNotifier {
 
     final bool ayahDone =
         ayahWordCount > 0 && event.wordInAyah >= ayahWordCount - 1;
-    if (isAudioActive || _isRemoteReciting) return;
+    if (_isRemoteReciting) return;
     final next = ayahDone ? nextAyah : null;
     final changed = _applyCoordinate(
       surah: next?.$1 ?? event.surah,
@@ -220,7 +214,7 @@ class HighlightingController extends ChangeNotifier {
 
   void applyAutoReanchored(CursorReanchored event) {
     if (event.surah <= 0 || event.ayah <= 0) return;
-    if (isAudioActive || _isRemoteReciting) return;
+    if (_isRemoteReciting) return;
     final changed = _applyCoordinate(
       surah: event.surah,
       ayah: event.ayah,
@@ -238,8 +232,7 @@ class HighlightingController extends ChangeNotifier {
   }) {
     if (surah <= 0 || ayah <= 0) return;
     final cleared = clearForward && _store.clearFrom(surah, ayah);
-    final moved = !isAudioActive &&
-        !_isRemoteReciting &&
+    final moved = !_isRemoteReciting &&
         _applyCoordinate(
           surah: surah,
           ayah: ayah,
@@ -254,7 +247,6 @@ class HighlightingController extends ChangeNotifier {
   void startRecordingAt(int surah, int ayah) {
     if (surah <= 0 || ayah <= 0) return;
     final cleared = _store.clearFrom(surah, ayah);
-    _forgetAudio();
     _isRemoteReciting = false;
     final moved = _applyCoordinate(
       surah: surah,
@@ -265,49 +257,10 @@ class HighlightingController extends ChangeNotifier {
     if (cleared || moved) _commit(verdictsChanged: cleared);
   }
 
-  // ── Unified Packet Ingestion (Audio + Maglis) ──
+  // ── Unified Packet Ingestion (Maglis) ──
 
   void applyPacket(HighlightPacket packet) {
     bool changed = false;
-
-    if (packet.source == HighlightSource.audio) {
-      if (packet.isAudioPlaying == false &&
-          packet.isAudioBuffering == false &&
-          packet.surah == null &&
-          packet.ayah == null) {
-        clearAudio();
-        return;
-      }
-
-      if (_audioSurah != packet.surah) {
-        _audioSurah = packet.surah;
-        changed = true;
-      }
-      if (_audioAyah != packet.ayah) {
-        _audioAyah = packet.ayah;
-        changed = true;
-      }
-      if (packet.isAudioPlaying != null &&
-          _isAudioPlaying != packet.isAudioPlaying) {
-        _isAudioPlaying = packet.isAudioPlaying!;
-        changed = true;
-      }
-      if (packet.isAudioBuffering != null &&
-          _isAudioBuffering != packet.isAudioBuffering) {
-        _isAudioBuffering = packet.isAudioBuffering!;
-        changed = true;
-      }
-
-      // Local audio playback must not hijack coordinate while a remote peer is reciting.
-      if (packet.updateCoordinate &&
-          !_isRemoteReciting &&
-          (_isAudioPlaying || _isAudioBuffering)) {
-        changed = _applyPacketCoordinate(packet) || changed;
-      }
-
-      if (changed) _commit();
-      return;
-    }
 
     if (packet.source == HighlightSource.maglis) {
       if (packet.isActive == false) {
@@ -443,10 +396,6 @@ class HighlightingController extends ChangeNotifier {
     if (clearTargetSurah) {
       _store.clearWhere((s, _) => s == surah);
     }
-    _forgetAudio();
-    if (_activeSource == HighlightSource.audio) {
-      _activeSource = HighlightSource.none;
-    }
     // Commit surah and leadWord before activeAyah so activeAyah listeners see a consistent tuple.
     _targetSurah = surah;
     _leadWordIndex = leadWord;
@@ -482,26 +431,6 @@ class HighlightingController extends ChangeNotifier {
     _commit();
   }
 
-  void _forgetAudio() {
-    _audioSurah = _audioAyah = null;
-    _isAudioPlaying = _isAudioBuffering = false;
-  }
-
-  void clearAudio() {
-    if (_audioSurah != null ||
-        _audioAyah != null ||
-        _isAudioPlaying ||
-        _isAudioBuffering ||
-        _activeSource == HighlightSource.audio) {
-      _forgetAudio();
-      if (_activeSource == HighlightSource.audio) {
-        _activeSource = HighlightSource.none;
-        _leadWordIndex = null;
-      }
-      _commit();
-    }
-  }
-
   void clearHighlightsForwardFrom(int surah, int startAyah) {
     if (_store.clearFrom(surah, startAyah)) _commit(verdictsChanged: true);
   }
@@ -522,22 +451,6 @@ class HighlightingController extends ChangeNotifier {
   int? get leadWord => _leadWordIndex;
 
   bool get isRemoteReciting => _isRemoteReciting;
-
-  bool get isAudioActive =>
-      (_isAudioPlaying || _isAudioBuffering) &&
-      _audioSurah != null &&
-      _audioAyah != null;
-  bool get isAudioPlaying => _isAudioPlaying;
-  bool get isAudioBuffering => _isAudioBuffering;
-  int? get audioSurah => _audioSurah;
-  int? get audioAyah => _audioAyah;
-
-  bool isAyahAudioActive(int surah, int ayah) =>
-      isAudioActive && _audioSurah == surah && _audioAyah == ayah;
-  bool isAyahAudioPlaying(int surah, int ayah) =>
-      _isAudioPlaying && _audioSurah == surah && _audioAyah == ayah;
-  bool isAyahAudioBuffering(int surah, int ayah) =>
-      _isAudioBuffering && _audioSurah == surah && _audioAyah == ayah;
 
   (int surah, int? ayah) get recitationCoordinate =>
       (targetSurah, activeAyah.value);
@@ -576,7 +489,7 @@ class HighlightingController extends ChangeNotifier {
     bool isRecording = false,
   }) {
     if (activeAyah.value != ayah || targetSurah != surah) return null;
-    if (_isRemoteReciting || isAudioActive) return _leadWordIndex;
+    if (_isRemoteReciting) return _leadWordIndex;
     if (isRecording) {
       if (_leadWordIndex != null) return _leadWordIndex;
       for (int i = 0; i < totalWords; i++) {

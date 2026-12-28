@@ -418,26 +418,22 @@ class _Phone extends StatelessWidget {
                             colorOf: colorOf,
                           ),
                           const SizedBox(width: 8),
-                          HintGlow(
-                            hints: const {FeatureHint.playAyah},
-                            radius: UiRadius.pill,
-                            child: Container(
-                              width: 34,
-                              height: 34,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: c.muted.withValues(alpha: 0.5),
-                                ),
+                          Container(
+                            width: 34,
+                            height: 34,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: c.muted.withValues(alpha: 0.5),
                               ),
-                              child: Text(
-                                QuranTypography.toArabicDigits(1),
-                                style: UiType.display(
-                                  c.textSecondary,
-                                  size: 17,
-                                  height: 1.2,
-                                ),
+                            ),
+                            child: Text(
+                              QuranTypography.toArabicDigits(1),
+                              style: UiType.display(
+                                c.textSecondary,
+                                size: 17,
+                                height: 1.2,
                               ),
                             ),
                           ),
@@ -540,7 +536,7 @@ class _HideArt extends StatelessWidget {
   );
 }
 
-/// The verse number plays the verse, the surah name opens the search.
+/// The surah name opens the voice search.
 class _ListenArt extends StatelessWidget {
   const _ListenArt();
 
@@ -550,10 +546,8 @@ class _ListenArt extends StatelessWidget {
     return PlayOnce(
       steps: 6,
       builder: (step) => _Phone(
-        hint: step < 5 ? FeatureHint.playAyah : FeatureHint.voiceSearch,
-        note: step < 5
-            ? context.l10n.hintPlayAyahTitle
-            : context.l10n.hintVoiceSearchTitle,
+        hint: FeatureHint.voiceSearch,
+        note: context.l10n.hintVoiceSearchTitle,
         colorOf: (i) => step > 0 && i < 4 ? c.primary : null,
       ),
     );

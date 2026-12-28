@@ -180,7 +180,7 @@ class _Preview extends StatelessWidget {
                             Text(
                               note,
                               style: UiType.body(
-                                ZoomPalette.textMuted,
+                                ZoomPalette.textSecondary,
                                 size: 14,
                                 height: 1.3,
                               ),
@@ -201,7 +201,7 @@ class _Preview extends StatelessWidget {
                           end: Alignment.bottomCenter,
                           colors: [
                             Colors.transparent,
-                            Colors.black.withValues(alpha: 0.46),
+                            Colors.black.withValues(alpha: 0.54),
                           ],
                         ),
                       ),
@@ -270,13 +270,13 @@ class _DeviceButton extends StatelessWidget {
     onPressed: onTap,
     style: IconButton.styleFrom(
       backgroundColor: isOff
-          ? ZoomPalette.controlMutedFill
-          : ZoomPalette.controlFill,
+          ? ZoomPalette.barGlass
+          : ZoomPalette.controlFill.withValues(alpha: 0.88),
       foregroundColor: isOff ? ZoomPalette.mutedRed : Colors.white,
       side: BorderSide(
         color: isOff
             ? ZoomPalette.mutedRed.withValues(alpha: 0.45)
-            : Colors.white.withValues(alpha: 0.12),
+            : Colors.white.withValues(alpha: 0.14),
       ),
       fixedSize: const Size.square(58),
     ),

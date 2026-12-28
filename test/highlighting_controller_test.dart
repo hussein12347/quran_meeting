@@ -112,23 +112,7 @@ void main() {
         3,
       );
 
-      // Audio playback uses the same lead word cursor.
-      ctrl.applyPacket(
-        const HighlightPacket(
-          source: HighlightSource.audio,
-          surah: 2,
-          ayah: 11,
-          leadWord: 4,
-          isAudioPlaying: true,
-        ),
-      );
-      expect(
-        ctrl.getLeadWordIndex(surah: 2, ayah: 11, totalWords: 6),
-        4,
-      );
-
       // Remote Majlis playback uses the same lead word cursor.
-      ctrl.clearAudio();
       ctrl.setRemoteReciting(true);
       ctrl.applyPacket(
         const HighlightPacket(
@@ -261,32 +245,8 @@ void main() {
     test('verdictRevision increments on verdict changes and stays flat on lead-word ticks', () {
       final ctrl = HighlightingController(initialSurah: 1, initialAyah: 1);
       final int initialVerdictRev = ctrl.verdictRevision;
-      final int initialGlobalRev = ctrl.globalRevision.value;
-
-      // Audio word ticks advance globalRevision without touching verdictRevision.
-      ctrl.applyPacket(
-        const HighlightPacket(
-          source: HighlightSource.audio,
-          surah: 1,
-          ayah: 1,
-          leadWord: 0,
-          isAudioPlaying: true,
-        ),
-      );
-      ctrl.applyPacket(
-        const HighlightPacket(
-          source: HighlightSource.audio,
-          surah: 1,
-          ayah: 1,
-          leadWord: 1,
-          isAudioPlaying: true,
-        ),
-      );
-      expect(ctrl.globalRevision.value, greaterThan(initialGlobalRev));
-      expect(ctrl.verdictRevision, initialVerdictRev);
 
       // Auto-reanchor moves cursor only, leaving verdictRevision unchanged.
-      ctrl.clearAudio();
       ctrl.applyAutoReanchored(
         const CursorReanchored(
           surah: 1,
@@ -370,18 +330,6 @@ void main() {
         ),
       );
       expect(ctrl.isRemoteReciting, isTrue);
-      expect(ctrl.activeAyahCoordinate, (2, 10));
-
-      // Local audio tick must not move activeAyahCoordinate while remote peer recites.
-      ctrl.applyPacket(
-        const HighlightPacket(
-          source: HighlightSource.audio,
-          surah: 1,
-          ayah: 1,
-          leadWord: 0,
-          isAudioPlaying: true,
-        ),
-      );
       expect(ctrl.activeAyahCoordinate, (2, 10));
       ctrl.dispose();
     });

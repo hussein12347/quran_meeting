@@ -6,7 +6,6 @@ list(APPEND FLUTTER_PLUGIN_LIST
   app_links
   connectivity_plus
   flutter_webrtc
-  media_kit_libs_windows_video
   permission_handler_windows
   record_windows
   share_plus

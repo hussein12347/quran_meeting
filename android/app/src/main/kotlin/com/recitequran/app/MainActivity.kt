@@ -36,6 +36,7 @@ class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.recitequran.app/playstore"
     private val MAGLIS_SERVICE_CHANNEL = "com.recitequran.app/maglis_service"
     private val LIFECYCLE_CHANNEL = "com.recitequran.app/audio_lifecycle"
+    private val FRIEND_RING_CHANNEL = "com.recitequran.app/friend_ring"
 
     private var isScreenOff = false
 
@@ -101,6 +102,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         if (awake.isHeld) awake.release()
+        FriendRing.stop()
         try {
             unregisterReceiver(screenReceiver)
         } catch (_: Exception) {}
@@ -142,6 +144,15 @@ class MainActivity : FlutterActivity() {
             } else {
                 result.notImplemented()
             }
+        }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, FRIEND_RING_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "start" -> FriendRing.start(this)
+                "stop" -> FriendRing.stop()
+                else -> return@setMethodCallHandler result.notImplemented()
+            }
+            result.success(null)
         }
 
         val maglisChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, MAGLIS_SERVICE_CHANNEL)

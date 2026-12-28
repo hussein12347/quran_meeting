@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:qvp_flutter/qvp_flutter.dart';
 import 'package:quran_tarteel/quran_tarteel.dart';
 import '../../../mushaf/mushaf_provider.dart';
-import '../../../audio/quran_audio_service.dart';
 import '../../../core/app_state.dart';
 import '../../../core/phoneme_letters.dart';
 import '../../../l10n/l10n.dart';
@@ -45,9 +44,7 @@ class ErrorDetailDialog extends StatelessWidget {
         ayah: ayah,
         wordIndex: wordIndex,
       ),
-    ).then((_) {
-      QuranAudioService.instance.stop();
-    });
+    );
   }
 
   /// What [error] is about, as the notes call it.
@@ -62,8 +59,6 @@ class ErrorDetailDialog extends StatelessWidget {
         : _ErrorNote(error)._describe(l10n).$1;
     return name.split(' (').first;
   }
-
-  bool get _hasPosition => surah != null && ayah != null && wordIndex != null;
 
   @override
   Widget build(BuildContext context) {
@@ -86,10 +81,6 @@ class ErrorDetailDialog extends StatelessWidget {
                     child: _buildWordDisplay(c),
                   ),
                 ),
-                if (_hasPosition) ...[
-                  const SizedBox(width: 12),
-                  _buildListenButton(c, context.l10n),
-                ],
               ],
             ),
           ),
@@ -116,47 +107,6 @@ class ErrorDetailDialog extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildListenButton(ThemeColors c, AppLocalizations l10n) {
-    final audio = QuranAudioService.instance;
-    return ListenableBuilder(
-      listenable: audio,
-      builder: (context, _) {
-        final bool isPlaying =
-            audio.isPlaying &&
-            audio.activeSurah == surah &&
-            audio.activeAyah == ayah &&
-            audio.activeWordIndex == wordIndex;
-        return TextButton.icon(
-          style: TextButton.styleFrom(
-            foregroundColor: c.primary,
-            backgroundColor: c.primary.withValues(alpha: 0.12),
-            minimumSize: const Size(0, 44),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            shape: UiRadius.buttonShape,
-          ),
-          icon: Icon(
-            isPlaying ? Icons.pause_rounded : Icons.volume_up_rounded,
-            size: 20,
-            color: c.primary,
-          ),
-          label: Text(
-            isPlaying
-                ? l10n.notesPause
-                : l10n.notesListen,
-            style: UiType.button(c.primary, size: 14),
-          ),
-          onPressed: () => isPlaying
-              ? audio.pause()
-              : audio.playWord(
-                  surah: surah!,
-                  ayah: ayah!,
-                  wordIndex: wordIndex!,
-                ),
-        );
-      },
     );
   }
 

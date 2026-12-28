@@ -152,23 +152,7 @@ void main() {
     page.value = 3;
     expect(engine.armed, [1, 2, 3]);
     ctrl.setRemoteReciting(false);
-    ctrl.clearAudio();
     expect(engine.armed, [1, 2, 3], reason: 'nothing changed');
-  });
-
-  test('playing an ayah selects it', () {
-    record();
-    ctrl.applyPacket(
-      const HighlightPacket(
-        source: HighlightSource.audio,
-        surah: 2,
-        ayah: 6,
-        isAudioPlaying: true,
-        updateCoordinate: true,
-      ),
-    );
-    expect(mode.isWaiting, isFalse);
-    expect(engine.targets, [(2, 6)]);
   });
 
   test('the cursor of another reciter selects nothing here', () {

@@ -351,25 +351,6 @@ class AppState extends ChangeNotifier {
     await prefs.setBool('blurMode', isBlurMode);
   }
 
-  // ── Teacher ────────────────────────────────────────────────────────────────
-
-  static const String teacherKey = 'teacher_on';
-
-  /// Whether a teacher recites a wrong word right and has it repeated. Without
-  /// him it is only marked, and the recitation goes on. He comes with tajweed if
-  /// nothing was chosen, and helps in every mode, in a meeting too.
-  final ValueNotifier<bool> teacherNotifier = ValueNotifier<bool>(false);
-  bool get isTeacherOn => teacherNotifier.value;
-
-  Future<void> setTeacher(bool on) async {
-    if (teacherNotifier.value == on) return;
-    teacherNotifier.value = on;
-    try {
-      final prefs = await _getPrefs();
-      await prefs.setBool(teacherKey, on);
-    } catch (_) {}
-  }
-
   // ── Mushaf Page ────────────────────────────────────────────────────────────
   final ValueNotifier<int> currentMushafPage = ValueNotifier<int>(1);
 
@@ -480,10 +461,7 @@ class AppState extends ChangeNotifier {
     matchingStrictness: matchingStrictness,
     enableAutoReanchor: true,
     reanchor: const ReanchorPolicy(allowBackward: false, maxDistRatio: 0.15),
-    // The teacher says at once that something was left out: he knows after 22
-    // letters instead of 34, with as many false jumps (7 in 20000 simulated
-    // words, and none when an ayah is begun again).
-    reanchorStallThreshold: isTeacherOn ? 20 : 30,
+    reanchorStallThreshold: 30,
     tajweed: _tajweedConfig,
     enableDebugLogs: kDebugMode,
   );
@@ -810,8 +788,6 @@ class AppState extends ChangeNotifier {
           isTajweed || (savedMode == null && _tajweedConfig.isAnyCheckEnabled)
           ? AppMode.tajweed
           : AppMode.wordChecker;
-      teacherNotifier.value =
-          prefs.getBool(teacherKey) ?? (currentMode == AppMode.tajweed);
       tajweedConfigNotifier.value = _tajweedConfig;
       matchingStrictnessNotifier.value =
           prefs.getBool(strictMatchingKey) ?? false

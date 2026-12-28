@@ -14,7 +14,7 @@ Future<int> _getUnusedPort() async {
 }
 
 Future<MaglisJoinResult> _findRoom() {
-  final fleet = MaglisRelayFleet(roomCode: '12345', localPeerId: 'a');
+  final fleet = MaglisRelayFleet(roomCode: '12345');
   addTearDown(fleet.dispose);
   return fleet.findRoom();
 }

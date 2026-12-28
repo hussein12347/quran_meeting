@@ -62,8 +62,8 @@ class MaglisLink {
 
   static const int _maxBuffered = 128 * 1024;
 
-  /// The headers of 50 voice packets a second, in bit/s.
-  static const int _voiceOverhead = 20000;
+  /// The headers of 25 voice packets a second, in bit/s.
+  static const int _voiceOverhead = 10000;
 
   /// Beats without any message before a connection that claims to be up is
   /// taken for dead. Peers ping each other on every beat.
@@ -102,7 +102,7 @@ class MaglisLink {
   Future<void> _work = Future.value();
 
   final MaglisVoiceRate _rate = MaglisVoiceRate();
-  int _maxBitrate = MaglisVoiceRate.reciter;
+  int _maxBitrate = MaglisVoiceRate.talker;
   bool _isVoicePaused = false;
 
   /// What the voice was last told to do, or null if that has to be repeated.
@@ -117,8 +117,11 @@ class MaglisLink {
   /// How large they show each picture. Whoever does not say gets it in full.
   final Map<MaglisPicture, MaglisPictureSize> _needs = {};
 
-  /// The size each picture is sent at, as far as that worked.
-  final Map<MaglisPicture, MaglisPictureSize> _appliedSizes = {};
+  /// How each picture is sent, as far as that worked.
+  final Map<MaglisPicture, (MaglisPictureSize, bool isRelayed)> _applied = {};
+
+  /// A TURN server carries this connection.
+  bool _isRelayed = false;
   int? _cameraFrames;
 
   /// What the current connection was asked and has not answered yet.
@@ -236,7 +239,7 @@ class MaglisLink {
       unawaited(_adapt());
       // Again whatever did not work the last time.
       for (final kind in MaglisPicture.values) {
-        if (_appliedSizes[kind] != _sizeOf(kind)) _resize(kind);
+        if (_applied[kind] != (_sizeOf(kind), _isRelayed)) _resize(kind);
       }
     }
   }
@@ -260,7 +263,7 @@ class MaglisLink {
   }
 
   /// Nothing at all is sent of a voice that is muted: even silence would cost
-  /// 37 kbit/s for each of the others.
+  /// 20 kbit/s for each of the others.
   set isVoicePaused(bool value) {
     _isVoicePaused = value;
     unawaited(_applyVoice());
@@ -637,7 +640,8 @@ class MaglisLink {
     _voice = null;
     _appliedVoice = null;
     _pictures.clear();
-    _appliedSizes.clear();
+    _applied.clear();
+    _isRelayed = false;
     _cameraFrames = null;
     _meter = MaglisVoiceMeter();
     _remoteUfrags = const {};
@@ -729,7 +733,10 @@ class MaglisLink {
     int? spare;
     try {
       int? frames;
-      for (final report in await _readStats(pc)) {
+      final reports = await _readStats(pc);
+      if (pc != _pc) return;
+      _noteRelay(reports);
+      for (final report in reports) {
         final values = report.values;
         final isVideo = (values['kind'] ?? values['mediaType']) == 'video';
         if (report.type == 'remote-inbound-rtp' && !isVideo && voice == null) {
@@ -777,6 +784,21 @@ class MaglisLink {
       _rate.measure(loss: voice.loss, roundTrip: voice.roundTrip);
     }
     await _applyVoice();
+  }
+
+  /// Direct wherever possible, but that can change during a meeting.
+  void _noteRelay(List<StatsReport> reports) {
+    final path = reports
+        .where((r) => r.type == 'candidate-pair' && r.values['nominated'] == true)
+        .firstOrNull
+        ?.values;
+    if (path == null) return;
+    final ends = {path['localCandidateId'], path['remoteCandidateId']};
+    final isRelayed = reports.any((report) =>
+        ends.contains(report.id) && report.values['candidateType'] == 'relay');
+    if (isRelayed == _isRelayed) return;
+    _isRelayed = isRelayed;
+    MaglisPicture.values.forEach(_resize);
   }
 
   /// One at a time, and the latest wish last: nobody who speaks may stay
@@ -869,7 +891,7 @@ class MaglisLink {
     final sender = _pictures[kind];
     if (sender == null) return;
     final track = picture?.call(kind)?.getVideoTracks().firstOrNull;
-    _appliedSizes.remove(kind);
+    _applied.remove(kind);
     try {
       await sender.replaceTrack(track).timeout(const Duration(seconds: 4));
       if (track != null) await _limit(sender, kind);
@@ -902,9 +924,9 @@ class MaglisLink {
 
   /// Needs no new offer, and a paused picture is back within a moment.
   Future<void> _limit(RTCRtpSender sender, MaglisPicture kind) async {
-    final size = _sizeOf(kind);
-    if (_appliedSizes[kind] == size) return;
-    final limits = kind.limitsAt(size);
+    final size = _sizeOf(kind), isRelayed = _isRelayed;
+    if (_applied[kind] == (size, isRelayed)) return;
+    final limits = kind.limitsAt(size, isRelayed: isRelayed);
     final parameters = sender.parameters..degradationPreference = kind.keeps;
     for (final encoding in parameters.encodings ?? const <RTCRtpEncoding>[]) {
       encoding
@@ -916,7 +938,7 @@ class MaglisLink {
     final isApplied = await sender
         .setParameters(parameters)
         .timeout(const Duration(seconds: 4));
-    if (isApplied) _appliedSizes[kind] = size;
+    if (isApplied) _applied[kind] = (size, isRelayed);
   }
 
   Future<void> _onPicture(RTCPeerConnection pc, RTCTrackEvent event) async {
@@ -935,9 +957,19 @@ class MaglisLink {
 /// Picks the voice bitrate of one link. Full quality by default; on a path that
 /// cannot carry it, less bitrate sounds far better than missing audio.
 class MaglisVoiceRate {
-  static const int reciter = 64000;
+  /// Whoever recites, in full Tajweed quality.
+  static const int reciter = 48000;
+
+  /// While nobody does. Still the whole range of a voice.
+  static const int talker = 32000;
+
+  /// While somebody else does.
   static const int listener = 24000;
-  static const int _lowest = 12000;
+
+  /// An open microphone in a room where nobody speaks. Without this it costs as
+  /// much as a voice. It is never quite off, so that no first word is cut.
+  static const int silent = 12000;
+  static const int _lowest = silent;
 
   int _step = 0;
   int _good = 0;
@@ -971,13 +1003,18 @@ class MaglisVoiceRate {
 /// it took 4 of 10 voice packets with it, and without it none were lost. So the
 /// pictures pause when the voice suffers, or when so little is left for the
 /// camera that it only shows single images. They are tried again after half a
-/// minute, first small, and less and less often if that keeps failing.
+/// minute, first small, and less and less often if that keeps failing. Where
+/// packets get lost although there is room, as on weak Wi-Fi, a pause would not
+/// help the voice: the camera only stays small.
 class MaglisPictureGate {
   /// Of a camera within one beat: 3 images a second.
   static const int fewFrames = 12;
 
   /// Bit/s beside the voice that make no picture worth sending.
   static const int tooLittle = 40000;
+
+  /// Bit/s beside the voice at which losses are not the fault of the pictures.
+  static const int plenty = 120000;
 
   // In beats of 4 seconds.
   static const int _firstPause = 8, _longestPause = 75;
@@ -1017,10 +1054,11 @@ class MaglisPictureGate {
       // A single weak moment heals by itself, but not one that follows on
       // trying again.
       final patience = _open++ < _trial ? 1 : 2;
-      if ((loss ?? 0) > 0.2 ||
-          room < 0 ||
-          _bad >= patience ||
-          _starved >= patience) {
+      final isHopeless =
+          (loss ?? 0) > 0.2 || room < 0 || _starved >= patience;
+      if (!isHopeless && !isQueueing && _bad >= patience && room >= plenty) {
+        _open = _bad = 0; // Small until it has been good for a while.
+      } else if (isHopeless || _bad >= patience) {
         _left = _pause;
         _pause = min(_pause * 2, _longestPause);
       } else if (_open >= _proven) {

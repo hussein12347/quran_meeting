@@ -60,8 +60,7 @@ class MaglisMediaHelper {
   /// Munges Opus SDP to inject production Tajweed audio profile and RFC 4566 bandwidth limits.
   static String mungeOpusSdp(
     String sdp, {
-    int maxAverageBitrate = 64000,
-    bool enableDtx = false,
+    int maxAverageBitrate = 48000,
   }) {
     final match = _opusRtpmapRegex.firstMatch(sdp);
     if (match == null) return sdp;
@@ -69,21 +68,22 @@ class MaglisMediaHelper {
 
     // Production Tajweed Voice Profile for High Packet-Loss & Slow Network Resilience:
     // - useinbandfec=1: In-Band Forward Error Correction seamless loss repair
-    // - usedtx=0 (or 1): Continuous natural Tajweed audio preserving quiet Madd & breath pauses
-    // - maxaveragebitrate=64000: Tajweed Hi-Fi full-band audio preserving fricatives (Hams) & Ghunnah
+    // - usedtx=0: Continuous natural Tajweed audio preserving quiet Madd & breath pauses
+    // - maxaveragebitrate: The most Opus gains from for one full-band voice, Hams & Ghunnah included
     // - maxplaybackrate=48000: Full-band 48 kHz
     // - sprop-maxcapturerate=48000: 48 kHz capture
-    // - ptime=20: Optimal frame duration for audio fidelity
+    // - ptime=40: Every packet costs about 45 bytes of headers, so half as many save 10 kbit/s
+    //   for 20 ms more delay
     // - minptime=10: Low-latency dynamic adaptation
-    // - maxptime=20: Consistent packet pacing
+    // - maxptime=40: Consistent packet pacing
     // - cbr=0: Dynamic Opus allocation
     final opusParams = [
       'useinbandfec=1',
-      if (enableDtx) 'usedtx=1' else 'usedtx=0',
+      'usedtx=0',
       'cbr=0',
-      'ptime=20',
+      'ptime=40',
       'minptime=10',
-      'maxptime=20',
+      'maxptime=40',
       'stereo=0',
       'sprop-stereo=0',
       'maxaveragebitrate=$maxAverageBitrate',

@@ -9,8 +9,6 @@ import '../widgets/dialogs/dialog_base.dart';
 import 'zoom_palette.dart';
 import 'zoom_sheet_chrome.dart';
 
-/// Who comes into the meeting, and who has to leave it.
-
 /// Asks the host about whoever is at the door, over the meeting and the Mushaf.
 class JoinRequestBar extends StatelessWidget {
   const JoinRequestBar({super.key});
@@ -30,119 +28,149 @@ class JoinRequestBar extends StatelessWidget {
         void answer({required bool isWelcome}) =>
             maglis.answerJoinRequest(request.id, isWelcome: isWelcome);
 
-        return SafeArea(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: Padding(
-              // Below the bar at the top of both screens.
-              padding: const EdgeInsets.fromLTRB(12, 60, 12, 0),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: Material(
-                  color: ZoomPalette.barBg,
-                  elevation: 10,
-                  shadowColor: Colors.black.withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(18),
-                  clipBehavior: Clip.antiAlias,
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 8, 8),
-                    child: Row(
-                      children: [
-                        Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            MeetingAvatar(
-                              id: request.id,
-                              name: name,
-                              radius: 17,
-                            ),
-                            if (extra > 0)
-                              PositionedDirectional(
-                                end: -4,
-                                top: -4,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                    vertical: 1,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: ZoomPalette.handAmber,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    '+${l10n.digits(extra)}',
-                                    textScaler: TextScaler.noScaling,
-                                    style: UiType.display(
-                                      Colors.black87,
-                                      size: 9.5,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              l10n.roomWantsToJoin(name),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: UiType.body(
-                                ZoomPalette.textPrimary,
-                                size: 14,
-                                height: 1.3,
-                              ),
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: l10n.roomDecline,
-                          onPressed: () => answer(isWelcome: false),
-                          constraints: const BoxConstraints(
-                            minWidth: 48,
-                            minHeight: 48,
-                          ),
-                          padding: EdgeInsets.zero,
-                          icon: const Icon(
-                            Icons.close_rounded,
-                            color: ZoomPalette.textSecondary,
-                            size: 22,
-                          ),
-                        ),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 104),
-                          child: ZoomSolidButton(
-                            backgroundColor: ZoomPalette.blue,
-                            borderRadius: BorderRadius.circular(999),
-                            minHeight: 48,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            onPressed: () => answer(isWelcome: true),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                l10n.roomLetIn,
-                                maxLines: 1,
-                                textScaler: MediaQuery.textScalerOf(
-                                  context,
-                                ).clamp(maxScaleFactor: 1.2),
-                                style: UiType.button(Colors.white, size: 13.5),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+        return RoomCard(
+          avatar: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              MeetingAvatar(id: request.id, name: name, radius: 17),
+              if (extra > 0)
+                PositionedDirectional(
+                  end: -4,
+                  top: -4,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: ZoomPalette.handAmber,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '+${l10n.digits(extra)}',
+                      textScaler: TextScaler.noScaling,
+                      style: UiType.display(Colors.black87, size: 9.5),
                     ),
                   ),
                 ),
-              ),
-            ),
+            ],
+          ),
+          text: l10n.roomWantsToJoin(name),
+          actions: RoomCard.yesOrNo(
+            context,
+            yes: l10n.roomLetIn,
+            onAnswer: answer,
           ),
         );
       },
     );
   }
+}
+
+/// Tells or asks something over every screen, below the bar at its top.
+class RoomCard extends StatelessWidget {
+  final Widget avatar;
+  final String text;
+  final List<Widget> actions;
+
+  /// Leaves room for another card above it.
+  final bool isSecond;
+
+  const RoomCard({
+    super.key,
+    required this.avatar,
+    required this.text,
+    required this.actions,
+    this.isSecond = false,
+  });
+
+  static List<Widget> yesOrNo(
+    BuildContext context, {
+    required String yes,
+    required void Function({required bool isWelcome}) onAnswer,
+  }) => [
+    IconButton(
+      tooltip: context.l10n.roomDecline,
+      onPressed: () => onAnswer(isWelcome: false),
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      padding: EdgeInsets.zero,
+      icon: const Icon(
+        Icons.close_rounded,
+        color: ZoomPalette.textSecondary,
+        size: 22,
+      ),
+    ),
+    ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 104),
+      child: ZoomSolidButton(
+        backgroundColor: ZoomPalette.blue,
+        borderRadius: BorderRadius.circular(999),
+        minHeight: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        onPressed: () => onAnswer(isWelcome: true),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            yes,
+            maxLines: 1,
+            textScaler: MediaQuery.textScalerOf(
+              context,
+            ).clamp(maxScaleFactor: 1.2),
+            style: UiType.button(Colors.white, size: 13.5),
+          ),
+        ),
+      ),
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: Align(
+      alignment: Alignment.topCenter,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(12, isSecond ? 136 : 60, 12, 0),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Material(
+            color: ZoomPalette.barBg,
+            elevation: 10,
+            shadowColor: Colors.black.withValues(alpha: 0.45),
+            // Otherwise it has no edge on a black page.
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 8, 8),
+              child: Row(
+                children: [
+                  avatar,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        text,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: UiType.body(
+                          ZoomPalette.textPrimary,
+                          size: 14,
+                          height: 1.3,
+                        ),
+                      ),
+                    ),
+                  ),
+                  ...actions,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// Tells one who is joining that the host has to let them in first.

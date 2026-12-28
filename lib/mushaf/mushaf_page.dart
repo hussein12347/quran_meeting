@@ -175,16 +175,6 @@ class _MushafPageState extends State<MushafPage>
 
   /// What hints about the page itself point at.
   late final Map<FeatureHint, HintSpot> _hintSpots = {
-    FeatureHint.playAyah: _hintSpot(UiRadius.pill, (page) {
-      final marks = page.ayahMarksView();
-      if (marks.isEmpty) return null;
-      final mark = marks[marks.length ~/ 2];
-      return Rect.fromCircle(center: Offset(mark.cx, mark.cy), radius: mark.r);
-    }),
-    FeatureHint.playWord: _hintSpot(
-      UiRadius.xs,
-      (page) => page.wordRect(page.words.length ~/ 2),
-    ),
     FeatureHint.yellowWord: _hintSpot(UiRadius.xs, (page) {
       final word = page.words.indexWhere(_isYellow);
       return word < 0 ? null : page.wordRect(word);
@@ -285,7 +275,6 @@ class _MushafPageState extends State<MushafPage>
           ),
         ),
         _layer(MushafOverlay(page, _view, live, colors)),
-        _layer(MushafSpinner(page, _view, live, colors)),
       ],
     );
 

@@ -1,9 +1,9 @@
 import '../engine/recitation_engine.dart' show WordJudged;
 
 /// Producer driving active highlighting and cursor progress.
-enum HighlightSource { none, asr, audio, maglis }
+enum HighlightSource { none, asr, maglis }
 
-/// Unified highlight packet ingested from Audio Playback and Maglis.
+/// Unified highlight packet ingested from Maglis.
 class HighlightPacket {
   final HighlightSource source;
   final int? surah;
@@ -15,8 +15,6 @@ class HighlightPacket {
   /// Highlights to remove before applying [words].
   final List<WordJudged> clearedWords;
   final bool? isActive;
-  final bool? isAudioPlaying;
-  final bool? isAudioBuffering;
   final bool updateCoordinate;
 
   const HighlightPacket({
@@ -28,8 +26,6 @@ class HighlightPacket {
     this.words = const [],
     this.clearedWords = const [],
     this.isActive,
-    this.isAudioPlaying,
-    this.isAudioBuffering,
     this.updateCoordinate = true,
   });
 }

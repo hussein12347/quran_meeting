@@ -16,18 +16,25 @@ import 'network/maglis_video.dart';
 ///
 /// Every participant has a direct [MaglisLink] to every other one. The
 /// [MaglisSignaling] only introduces them; whatever cannot travel directly is
-/// passed on by a participant both sides are linked with. Knows nothing about
-/// the Mushaf: it moves [MaglisPacket]s and reports who joined and left.
+/// passed on by a participant both sides are linked with. They cannot read or
+/// change it: who said something is always certain. Knows nothing about the
+/// Mushaf: it moves [MaglisPacket]s and reports who joined and left.
 class MaglisNetworkEngine {
   static const int maxRemotePeers = 3;
   static const Duration _beatInterval = Duration(seconds: 4);
 
-  /// Beats of complete silence before somebody counts as gone (40 s). They are
-  /// welcomed back whenever they return.
-  static const int _goneAfter = 10;
+  /// Beats of complete silence before somebody counts as gone (28 s), or later
+  /// while others still reach them (40 s). They are welcomed back whenever they
+  /// return.
+  static const int _goneAfter = 7, _surelyGoneAfter = 10;
 
   /// Beats of silence before a newcomer may take their place (20 s).
   static const int _replaceableAfter = 5;
+
+  /// Looks at how loud we are, without any sound, until we count as silent
+  /// (4 s), and how loud a sound has to be. Well below any speech.
+  static const int _silentAfter = 9;
+  static const double _audible = 0.006;
 
   /// How long somebody is muted before their voice stops being sent, so that
   /// pressing the button twice costs nothing.
@@ -53,10 +60,17 @@ class MaglisNetworkEngine {
 
   final Map<String, MaglisLink> _links = {};
 
+  /// Who passes on what we send to somebody without a direct link.
+  final Map<String, String> _friends = {};
+
   /// Said goodbye. Whoever returns does so under a new ID.
   final Set<String> _departed = {};
+
+  /// Fell silent without a goodbye. They may still be in the meeting, so what
+  /// nobody may miss goes to them, too.
+  final Set<String> _lost = {};
+  static const int _mostLost = 8;
   final Map<String, int> _lastSeq = {};
-  final Map<String, int> _lastFloorTs = {};
   final Map<String, int> _lastMetaTs = {};
   final Set<String> _seenExtKeys = {};
   final Set<Timer> _timers = {};
@@ -65,10 +79,20 @@ class MaglisNetworkEngine {
   Timer? _reconnectTimer;
   Timer? _silenceTimer;
   bool _isVoicePaused = false;
+
+  /// The microphone is open, but nobody speaks into it.
+  bool _isVoiceIdle = false;
+  int _looks = 0;
+  int _lastSound = 0;
+  int _looksAtBeat = 0;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
   List<ConnectivityResult> _connectivity = const [];
   String? _activeReciterId;
   int _beats = 0;
+
+  /// Until this beat we call out often: somebody may be looking for us.
+  int _callsUntil = _callingTime;
+  static const int _callingTime = 30;
   int _beatsUnguarded = 0;
   bool _disposed = false;
   bool _isCameraAsked = false;
@@ -106,6 +130,9 @@ class MaglisNetworkEngine {
 
   /// Somebody who wants to join says their name, before they are here.
   void Function(String id, String name)? onNamed;
+
+  /// Somebody in the meeting told us alone something.
+  void Function(String id, Map<String, dynamic> data)? onWhisper;
 
   int get participantCount => _links.length + 1;
   List<String> get remotePeerIds => List.unmodifiable(_links.keys);
@@ -163,8 +190,14 @@ class MaglisNetworkEngine {
       work().timeout(Duration(seconds: seconds), onTimeout: () {});
 
   /// Tells the others at once that we are gone, without waiting for anything.
-  void sayGoodbye() => _sendToAll(
-      MaglisPacket(type: MaglisPacketType.leave, senderId: localPeerId));
+  void sayGoodbye() {
+    final goodbye =
+        MaglisPacket(type: MaglisPacketType.leave, senderId: localPeerId)
+            .pack();
+    for (final link in _links.values) {
+      link.send(goodbye);
+    }
+  }
 
   Future<void> dispose() => _closing ??= _close();
 
@@ -182,7 +215,7 @@ class MaglisNetworkEngine {
 
     sayGoodbye();
     try {
-      await _signaling.send('leave');
+      await _signaling.send('leave', members: _members);
       // Lets the goodbye leave the device before the connections close.
       await Future<void>.delayed(const Duration(milliseconds: 80));
     } catch (_) {}
@@ -213,6 +246,7 @@ class MaglisNetworkEngine {
     if (_links.length >= maxRemotePeers) {
       _remove(_links.values.firstWhere(_isReplaceable).peerId);
     }
+    _lost.remove(id);
     final link = _links[id] = MaglisLink(
       peerId: id,
       offers: localPeerId.compareTo(id) < 0,
@@ -255,8 +289,15 @@ class MaglisNetworkEngine {
     if (link == null) return;
     _audio.removeVoice(id);
     _video.removePeer(id);
-    _lastMetaTs.remove(id);
+    _friends.remove(id);
+    // Whoever never told us anything was only a name.
+    if (_lastMetaTs.remove(id) != null && !_departed.contains(id)) {
+      _callsUntil = _beats + _callingTime;
+      _lost.add(id);
+      if (_lost.length > _mostLost) _lost.remove(_lost.first);
+    }
     unawaited(link.close());
+    _findFriends(); // They may have been one.
     onParticipantLeft?.call(id);
     onChanged();
   }
@@ -285,6 +326,7 @@ class MaglisNetworkEngine {
 
   void _onGoodbye(String id) {
     _departed.add(id);
+    _lost.remove(id);
     _remove(id);
   }
 
@@ -295,13 +337,18 @@ class MaglisNetworkEngine {
     _ping();
     for (final link in List.of(_links.values)) {
       link.beat();
-      if (!link.isUp && link.quiet >= _goneAfter) _remove(link.peerId);
+      final limit =
+          _friendOf(link.peerId) == null ? _goneAfter : _surelyGoneAfter;
+      if (!link.isUp && link.quiet >= limit) _remove(link.peerId);
     }
+    // Nobody listens in the background: better too good than too bad.
+    if (_looks == _looksAtBeat) _setVoiceIdle(false);
+    _looksAtBeat = _looks;
     _watchReserve();
     // Every 12 s for the first two minutes, when a room can still form in
-    // separate pairs. Later only for rooms that fell apart: newcomers announce
+    // separate pairs, and after somebody fell silent. Later only for rooms that fell apart: newcomers announce
     // themselves, and relays block whoever talks too much.
-    final every = _beats <= 30 ? 3 : (_links.isEmpty ? 15 : 75);
+    final every = _beats <= _callsUntil ? 3 : (_links.isEmpty ? 15 : 75);
     if (!_isFull && (_beats % every == 0 || _beats <= 2)) {
       unawaited(_signaling.send('beacon'));
     }
@@ -321,7 +368,7 @@ class MaglisNetworkEngine {
   }
 
   /// Also tells every peer who we are linked with, so the mesh completes
-  /// itself and nobody passes on what we already receive directly.
+  /// itself, and they know whom we can pass something on to.
   void _ping() {
     final up = [for (final link in _links.values) if (link.isUp) link.peerId];
     for (final id in up) {
@@ -343,6 +390,7 @@ class MaglisNetworkEngine {
       unawaited(MaglisPlatform.applyPreferredSpeaker());
     }
     _ping();
+    _findFriends();
     onChanged();
   }
 
@@ -412,18 +460,60 @@ class MaglisNetworkEngine {
   /// any relay and costs none. A link that stays down tries both ways.
   Future<void> _signalTo(
       String id, String type, Map<String, dynamic> data) async {
-    final friend = _links.values
-        .where((link) => link.isUp && link.sees.contains(id))
-        .firstOrNull;
-    friend?.send(MaglisPacket(
-      type: MaglisPacketType.signal,
-      senderId: localPeerId,
-      signal: MaglisSignal(
-          type: type, senderId: localPeerId, targetId: id, data: data),
-    ).pack());
+    final friend = _friendOf(id);
+    if (friend != null) await _sendThrough(friend, id, type, data);
     if (friend == null || (_links[id]?.isStuck ?? true)) {
       await _signaling.send(type, targetId: id, data: data);
     }
+  }
+
+  /// The same one as long as they can, so that everything arrives in order.
+  MaglisLink? _friendOf(String id) {
+    bool canHelp(MaglisLink link) => link.isUp && link.sees.contains(id);
+    final known = _links[_friends[id]];
+    if (known != null && canHelp(known)) return known;
+    return _links.values.where(canHelp).firstOrNull;
+  }
+
+  Future<void> _sendThrough(MaglisLink friend, String id, String type,
+      Map<String, dynamic> data) async {
+    final box = await _signaling.seal(MaglisSignal(
+        type: type, senderId: localPeerId, targetId: id, data: data));
+    if (box == null) return;
+    friend.send(MaglisPacket(
+      type: MaglisPacketType.sealed,
+      senderId: localPeerId,
+      sealed: (from: localPeerId, to: id, box: box),
+    ).pack());
+  }
+
+  /// Somebody we cannot reach directly may have missed what was on its way to
+  /// them, or not know us yet: they hear everything again whenever another
+  /// friend starts to pass it on.
+  void _findFriends() {
+    for (final link in List.of(_links.values)) {
+      final id = link.peerId, before = _friends[id];
+      final friend = link.isUp ? null : _friendOf(id)?.peerId;
+      if (friend == before) continue;
+      if (friend == null) {
+        _friends.remove(id);
+      } else {
+        _friends[id] = friend;
+        _tellEverything(link);
+      }
+    }
+  }
+
+  /// What a friend brings: something for us, or from them to somebody else.
+  /// Nothing travels further than that.
+  Future<void> _onSealed(
+      MaglisLink friend, MaglisSealed sealed, Uint8List bytes) async {
+    if (sealed.to != localPeerId) {
+      if (sealed.from == friend.peerId) _links[sealed.to]?.send(bytes);
+      return;
+    }
+    final signal = await _signaling.unseal(sealed.from, sealed.box);
+    if (signal != null) _onSignal(signal);
   }
 
   void _onSignal(MaglisSignal signal) {
@@ -442,22 +532,44 @@ class MaglisNetworkEngine {
         if (knocks.contains(signal.type) && !_isFull) {
           onKnock?.call(id, '', isInside: true);
         }
-      case 'floor':
-        final packet = MaglisPacket.unpack(
-            base64Decode(signal.data['p'] as String),
-            from: id);
-        _links[id]?.quiet = 0;
-        if (packet != null) _onPacket(packet);
-      case 'beacon' || 'reconnect_request' || 'offer' || 'answer' || 'ice_batch':
+      case 'whisper':
+        if (_links.containsKey(id)) onWhisper?.call(id, signal.data);
+      case 'beacon':
+        // Anybody can send one in any name, so it is no sign of life.
+        final known = _links[id];
+        known == null ? _admit(id) : known.retry();
+      case 'packet' || 'reconnect_request' || 'offer' || 'answer' || 'ice_batch':
         final isNew = !_links.containsKey(id);
         final link = _admit(id, connect: signal.type != 'offer');
         if (link == null) return;
         link.quiet = 0;
-        if (signal.type == 'beacon') {
-          if (!isNew) link.retry();
+        if (signal.type == 'packet') {
+          final packet = _packetIn(signal);
+          if (packet != null) _onPacket(packet);
         } else if (!isNew || signal.type != 'reconnect_request') {
           link.onSignal(signal.type, signal.data);
         }
+    }
+  }
+
+  /// Tells one person something the others must not hear. It can arrive twice:
+  /// directly, and by signaling in case the direct link is about to break.
+  void whisper(String id, Map<String, dynamic> data) {
+    final link = _links[id];
+    if (_disposed || link == null) return;
+    if (link.isUp) unawaited(_sendThrough(link, id, 'whisper', data));
+    unawaited(_signalTo(id, 'whisper', data));
+  }
+
+  static Map<String, dynamic> _asData(Uint8List packet) =>
+      {'p': base64Encode(packet)};
+
+  static MaglisPacket? _packetIn(MaglisSignal signal) {
+    try {
+      return MaglisPacket.unpack(base64Decode(signal.data['p'] as String),
+          from: signal.senderId);
+    } catch (_) {
+      return null;
     }
   }
 
@@ -492,83 +604,84 @@ class MaglisNetworkEngine {
   /// whoever is reciting stops at once even while the direct link is down, and
   /// the end of the meeting.
   void sendFloor(MaglisPacket packet) {
+    if (_disposed) return;
     sendPacket(packet);
-    unawaited(
-        _signaling.send('floor', data: {'p': base64Encode(packet.pack())}));
+    unawaited(_signaling.send('packet',
+        members: _members, data: _asData(packet.pack())));
   }
 
+  List<String> get _members => [..._links.keys, ..._lost];
+
   void sendTo(String peerId, MaglisPacket packet) {
-    if (!_disposed) _links[peerId]?.send(packet.pack());
+    final link = _links[peerId];
+    if (link != null && !_disposed) _send(link, packet.pack());
   }
 
   void _sendToAll(MaglisPacket packet) {
     final bytes = packet.pack();
     for (final link in _links.values) {
-      link.send(bytes);
+      _send(link, bytes);
     }
   }
 
-  void _greet(MaglisLink link) {
-    if (_disposed || !link.isUp || _links[link.peerId] != link) return;
-    _sendSnapshot(link);
-    onPeerConnected?.call(link.peerId);
+  void _send(MaglisLink link, Uint8List bytes) {
+    link.send(bytes);
+    if (link.isUp) return;
+    final friend = _friendOf(link.peerId);
+    if (friend == null) return;
+    unawaited(_sendThrough(friend, link.peerId, 'packet', _asData(bytes)));
   }
 
-  void _sendSnapshot(MaglisLink link) {
-    if (link.isUp) link.send(onBuildSnapshot().pack());
+  void _greet(MaglisLink link) {
+    if (link.isUp) _tellEverything(link);
+  }
+
+  void _tellEverything(MaglisLink link) {
+    if (_disposed || _links[link.peerId] != link) return;
+    _send(link, onBuildSnapshot().pack());
+    onPeerConnected?.call(link.peerId);
   }
 
   void _onMessage(MaglisLink link, Uint8List bytes) {
     final packet = MaglisPacket.unpack(bytes, from: link.peerId);
     if (packet == null || _disposed) return;
     link.quiet = 0;
-    // Only about the direct link itself, so never taken from anyone else.
+    // The first two are only about the direct link itself.
     if (packet.type == MaglisPacketType.ping) {
-      if (packet.senderId == link.peerId) _onPing(link, packet);
+      _onPing(link, packet);
     } else if (packet.type == MaglisPacketType.leave) {
-      if (packet.senderId == link.peerId) _onGoodbye(link.peerId);
-    } else if (packet.signal case final signal?) {
-      signal.targetId == localPeerId
-          ? _onSignal(signal)
-          : _links[signal.targetId]?.send(bytes);
+      _onGoodbye(link.peerId);
+    } else if (packet.sealed case final sealed?) {
+      unawaited(_onSealed(link, sealed, bytes));
     } else {
       _onPacket(packet);
     }
   }
 
   void _onPing(MaglisLink link, MaglisPacket ping) {
-    final sees = ping.peers.toSet();
-    link.hasReserve = ping.hasReserve;
-    final lost = link.sees.difference(sees);
-    final isBridge =
-        sees.difference(link.sees).any((id) => !isPeerConnected(id));
-    link.sees = sees;
-    // They can tell somebody new about us whom we cannot reach ourselves.
-    if (isBridge) onPeerConnected?.call(link.peerId);
-    // From now on we pass on what they no longer get directly: fill the gap.
-    if (lost.any((id) => !_departed.contains(id))) _sendSnapshot(link);
-    sees.forEach(_admit);
+    link
+      ..hasReserve = ping.hasReserve
+      ..sees = ping.peers.toSet();
+    link.sees.forEach(_admit);
+    _findFriends();
   }
 
   void _onPacket(MaglisPacket packet) {
     final sender = packet.senderId;
     if (sender == localPeerId || _departed.contains(sender)) return;
-    // The same packet can arrive directly, relayed and through signaling.
+    // The same packet can arrive directly, through a friend and by signaling.
     switch (packet.type) {
       case MaglisPacketType.recitationUpdate:
         if (packet.seq <= (_lastSeq[sender] ?? -1)) return;
         _lastSeq[sender] = packet.seq;
-        _passOn(packet);
       case MaglisPacketType.snapshot:
         if (packet.seq > (_lastSeq[sender] ?? -1)) {
           _lastSeq[sender] = packet.seq;
         }
       case MaglisPacketType.ext:
         if (packet.extType == MaglisExtType.peerMeta) {
-          // Nor the same one again: two who both pass it on would never stop.
           if (packet.ts <= (_lastMetaTs[sender] ?? 0)) return;
           _lastMetaTs[sender] = packet.ts;
-          _passOn(packet);
           if (packet.peerMeta case final meta?) {
             _video.setRemoteOn(
               sender,
@@ -585,26 +698,11 @@ class MaglisNetworkEngine {
           if (_seenExtKeys.length > 256) {
             _seenExtKeys.remove(_seenExtKeys.first);
           }
-          _passOn(packet);
         }
       default:
-        if (packet.ts > (_lastFloorTs[sender] ?? 0)) {
-          _lastFloorTs[sender] = packet.ts;
-          _passOn(packet);
-        }
+        break;
     }
     onPacket(packet);
-  }
-
-  /// To those without a direct link to the sender, one hop at most.
-  void _passOn(MaglisPacket packet) {
-    final bytes = packet.pack(relayed: true);
-    for (final link in _links.values) {
-      if (link.peerId != packet.senderId &&
-          !link.sees.contains(packet.senderId)) {
-        link.send(bytes);
-      }
-    }
   }
 
   // ── Voice and pictures ────────────────────────────────────────────────────
@@ -620,12 +718,15 @@ class MaglisNetworkEngine {
   /// Tells how loud each voice is right now, from 0 to 1 and ours included, as
   /// soon as its connection answers. None waits for another.
   void measureVoices(void Function(String id, double level) onLevel) {
+    _looks++;
     for (final link in _links.values) {
       unawaited(link.measureVoices().then((voices) {
         if (_disposed || _links[link.peerId] != link) return;
         if (voices.theirs case final level?) onLevel(link.peerId, level);
         // It is measured before it is silenced.
         if (voices.ours case final level? when !_audio.isSilent) {
+          if (level >= _audible) _lastSound = _looks;
+          _setVoiceIdle(_looks - _lastSound >= _silentAfter);
           onLevel(localPeerId, level);
         }
       }));
@@ -687,6 +788,8 @@ class MaglisNetworkEngine {
   void _followSilence() {
     _silenceTimer?.cancel();
     if (!_audio.isSilent) {
+      _lastSound = _looks;
+      _setVoiceIdle(false);
       _pauseVoice(false);
     } else if (!_disposed && MaglisPlatform.canPauseVoice) {
       _silenceTimer = Timer(_silenceDelay, () => _pauseVoice(true));
@@ -700,20 +803,33 @@ class MaglisNetworkEngine {
     }
   }
 
-  /// Voice is nearly all of the traffic: while someone recites, only they need
-  /// full Tajweed quality and everyone else talks at clear speech quality.
-  int get _voiceBitrate =>
-      _activeReciterId == null || _activeReciterId == localPeerId
-          ? MaglisVoiceRate.reciter
-          : MaglisVoiceRate.listener;
+  /// Without cameras, voice is nearly all of the traffic: only who recites needs
+  /// full Tajweed quality, whatever the pauses between the Ayahs, and everyone
+  /// else talks at clear speech quality.
+  int get _voiceBitrate => switch (_activeReciterId) {
+        final id? when id == localPeerId => MaglisVoiceRate.reciter,
+        _ when _isVoiceIdle => MaglisVoiceRate.silent,
+        null => MaglisVoiceRate.talker,
+        _ => MaglisVoiceRate.listener,
+      };
+
+  void _setVoiceIdle(bool isIdle) {
+    if (_isVoiceIdle == isIdle) return;
+    _isVoiceIdle = isIdle;
+    _applyVoiceBitrate();
+  }
+
+  void _applyVoiceBitrate() {
+    for (final link in _links.values) {
+      link.maxBitrate = _voiceBitrate;
+    }
+  }
 
   void updateActiveFloor(String? activeReciterId) {
     if (_activeReciterId == activeReciterId) return;
     _activeReciterId = activeReciterId;
     _audio.isReciting = activeReciterId == localPeerId;
-    for (final link in _links.values) {
-      link.maxBitrate = _voiceBitrate;
-    }
+    _applyVoiceBitrate();
     unawaited(MaglisPlatform.applyPreferredSpeaker());
   }
 }

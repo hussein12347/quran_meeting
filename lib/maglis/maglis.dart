@@ -12,9 +12,16 @@
 ///             ├ MaglisAudio       the microphone and everyone's voice
 ///             ├ MaglisVideo       cameras and shared screens, and showing them
 ///             └ MaglisSignaling   introductions: Nostr relays, Cloudflare in reserve
+///     MaglisFriends      who is a friend, who of them is here, calling them
+///         ├ FriendLine            messages between friends, over the same relays
+///         ├ FriendStore           our key and our friends, on this device only
+///         └ FriendRing            the ringtone
 /// ```
 library;
 
+export 'friends/friend_store.dart' show MaglisFriend;
+export 'friends/maglis_friends.dart'
+    show FriendCall, FriendCallEnd, FriendCallState, FriendRequest, MaglisFriends;
 export 'maglis_controller.dart' show MaglisController, MaglisParticipant;
 export 'maglis_lifecycle.dart' show MaglisLifecycle;
 export 'maglis_packet.dart'

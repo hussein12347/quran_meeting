@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:convert';
+import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
 import '../../core/quran_coordinate.dart' show QuranTypography;
 import 'maglis_config.dart';
 import 'maglis_relay.dart';
@@ -15,8 +16,9 @@ enum MaglisJoinResult { success, notFound, full, denied, error }
 /// listens there in silence, which costs nothing, for somebody who cannot get
 /// through to the public relays. Only the two of them ever speak there.
 class MaglisRelayFleet implements MaglisSignaling {
-  final String roomCode;
-  final String localPeerId;
+  final MaglisIdentity _identity;
+  String get roomCode => _identity.roomCode;
+  String get localPeerId => _identity.id;
   @override
   void Function(MaglisSignal signal)? onSignal;
   @override
@@ -24,7 +26,6 @@ class MaglisRelayFleet implements MaglisSignaling {
 
   late final List<MaglisRelay> publicRelays;
   late final MaglisRelay reserve;
-  final String _privateKey = MaglisCrypto.randomHex32();
 
   /// Peers last heard through the reserve only, and at which check that was.
   final Map<String, int> _onReserve = {};
@@ -49,13 +50,14 @@ class MaglisRelayFleet implements MaglisSignaling {
   int? _announcedAt;
   bool _disposed = false;
 
-  MaglisRelayFleet({required String roomCode, required this.localPeerId})
-      : roomCode = QuranTypography.toWesternDigits(roomCode.trim()) {
+  MaglisRelayFleet({required String roomCode})
+      : _identity =
+            MaglisIdentity(QuranTypography.toWesternDigits(roomCode.trim())) {
     publicRelays = [
       for (final url in MaglisConfig.publicRelays)
         MaglisRelay(
           url: Uri.parse(url),
-          tags: () => MaglisCrypto.activeBlindedTags(this.roomCode),
+          tags: () => MaglisCrypto.activeBlindedTags(roomCode),
           onOpen: _onOpen,
           onEvent: _onEvent,
           onRefused: _onRefused,
@@ -148,7 +150,7 @@ class MaglisRelayFleet implements MaglisSignaling {
           found(signal.data['why'] == 'host'
               ? MaglisJoinResult.denied
               : MaglisJoinResult.full);
-        case 'beacon' || 'offer' || 'floor':
+        case 'beacon':
           // It exists; if it is full or guarded, that answer is on its way.
           after(700, () {
             if (waiting == null) found(MaglisJoinResult.success);
@@ -210,19 +212,26 @@ class MaglisRelayFleet implements MaglisSignaling {
   Future<void> send(
     String type, {
     String? targetId,
+    Iterable<String>? members,
     Map<String, dynamic> data = const {},
   }) async {
     if (_disposed) return;
-    final signal = MaglisSignal(
-      type: type,
-      senderId: localPeerId,
-      targetId: targetId,
-      data: {
-        ...data,
-        'auth': MaglisCrypto.admissionToken(roomCode, localPeerId),
-      },
-    );
-    final content = await MaglisCrypto.encrypt(signal.pack(), roomCode);
+    MaglisSignal signalTo(String? id) => MaglisSignal(
+        type: type, senderId: localPeerId, targetId: id, data: data);
+    final Map<String, dynamic> message;
+    if (targetId == null && members == null) {
+      assert(_open.contains(type), 'nobody would believe an open $type');
+      message = signalTo(null).toJson();
+    } else {
+      final boxes = <String, String>{};
+      for (final id in [?targetId, ...?members]) {
+        final box = await seal(signalTo(id));
+        if (box != null) boxes[id] = base64Encode(box);
+      }
+      if (boxes.isEmpty) return;
+      message = {_sealed: boxes};
+    }
+    final content = await MaglisCrypto.encrypt(jsonEncode(message), roomCode);
     if (!isConnected) {
       _waiting['$type $targetId'] = (type, content, targetId);
       return;
@@ -230,10 +239,33 @@ class MaglisRelayFleet implements MaglisSignaling {
     await _publish(type, content, targetId);
   }
 
+  /// The only ones that need no seal. They come from people nobody knows yet, so
+  /// they prove nothing, and must never do more than make us answer.
+  static const Set<String> _open = {'beacon', 'join_probe'};
+
+  /// Holds what is sealed, by the ID of who can open it.
+  static const String _sealed = 'x';
+
+  @override
+  Future<Uint8List?> seal(MaglisSignal signal) =>
+      _identity.seal(signal.targetId!, jsonEncode(signal.toJson()));
+
+  @override
+  Future<MaglisSignal?> unseal(String from, Uint8List box) async {
+    final clear = await _identity.unseal(from, box);
+    if (clear == null) return null;
+    try {
+      return MaglisSignal.fromJson(jsonDecode(clear) as Map<String, dynamic>,
+          from: from, to: localPeerId);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _publish(String type, String content, String? targetId) async {
     if (reserve.isOpen && _needsReserve(type, targetId)) {
       if (type == 'beacon') _announcedAt = _checks;
-      reserve.send(await _sign(const [_reserveTag], content));
+      reserve.send(await _identity.signEvent(const [_reserveTag], content));
     }
     if (_openPublic.isEmpty) return;
     if (!_isClockChecked) _sent.add(content);
@@ -242,21 +274,15 @@ class MaglisRelayFleet implements MaglisSignaling {
   }
 
   Future<void> _publishPublicly(String content) async {
-    final frame = await _sign(MaglisCrypto.activeBlindedTags(roomCode), content);
+    final frame = await _identity.signEvent(
+        MaglisCrypto.activeBlindedTags(roomCode), content);
     for (final relay in _openPublic) {
       relay.send(frame);
     }
   }
 
-  Future<String> _sign(List<String> tags, String content) =>
-      MaglisCrypto.signNostrEvent(
-          privateKey: _privateKey, tags: tags, content: content);
-
   Future<void> _onRefused(MaglisRelay relay, String reason) async {
-    final isAboutTime = reason.contains('expired') ||
-        reason.contains('created_at') ||
-        reason.contains('too late');
-    if (_isClockChecked || !isAboutTime) return;
+    if (_isClockChecked || !MaglisClock.isBlamedIn(reason)) return;
     _isClockChecked = true;
     _isClockChecked = await MaglisClock.readFrom(relay.url);
     if (!_isClockChecked || _disposed) return;
@@ -304,8 +330,12 @@ class MaglisRelayFleet implements MaglisSignaling {
 
   Future<void> _onEvent(MaglisRelay relay, Map<String, dynamic> event) async {
     final content = event['content'], createdAt = event['created_at'];
-    if (_disposed || content is! String) return;
-    final isPublic = relay != reserve, wasPublic = _seen[content];
+    final sender = event['pubkey'];
+    if (_disposed || content is! String || sender is! String) return;
+    if (sender == localPeerId) return;
+    // Somebody else's copy of a message must not pass for the message itself.
+    final key = '$sender $content';
+    final isPublic = relay != reserve, wasPublic = _seen[key];
     // Left over from an earlier meeting. The reserve keeps nothing, and accepts
     // any clock.
     if (isPublic &&
@@ -314,26 +344,31 @@ class MaglisRelayFleet implements MaglisSignaling {
       return;
     }
     if (wasPublic != null && (wasPublic || !isPublic)) return;
-    _seen[content] = isPublic;
+    _seen[key] = isPublic;
     if (_seen.length > 200) _seen.remove(_seen.keys.first);
 
     final clear = await MaglisCrypto.decrypt(content, roomCode);
     if (clear == null || _disposed) return;
-    final MaglisSignal signal;
+    final MaglisSignal? signal;
     try {
-      signal = MaglisSignal.unpack(clear);
+      signal = await _read(sender, jsonDecode(clear) as Map<String, dynamic>);
     } catch (_) {
       return;
     }
-    final sender = signal.senderId, auth = signal.data['auth'];
-    if (sender.isEmpty || sender == localPeerId) return;
-    if (signal.targetId != null && signal.targetId != localPeerId) return;
-    if (auth is! String ||
-        !MaglisCrypto.verifyAdmissionToken(roomCode, sender, auth)) {
-      return;
-    }
+    if (signal == null || _disposed) return;
     isPublic ? _onReserve.remove(sender) : _onReserve[sender] = _checks;
     if (wasPublic == null) onSignal?.call(signal);
+  }
+
+  /// Null for what is not for us, or not from [sender].
+  Future<MaglisSignal?> _read(
+      String sender, Map<String, dynamic> message) async {
+    if (message[_sealed] case final Map<String, dynamic> boxes) {
+      final box = boxes[localPeerId];
+      return box is String ? unseal(sender, base64Decode(box)) : null;
+    }
+    final signal = MaglisSignal.fromJson(message, from: sender);
+    return _open.contains(signal.type) ? signal : null;
   }
 
   @override

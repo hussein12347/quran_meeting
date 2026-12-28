@@ -487,5 +487,89 @@
         "type": "int"
       }
     }
-  }
+  },
+  "homeFriends": "Friends",
+  "homeSeeAll": "See all",
+  "friendOnline": "Online",
+  "friendOffline": "Offline",
+  "friendCall": "Call",
+  "friendAdd": "Add friend",
+  "friendAsked": "Request sent",
+  "friendAccept": "Accept",
+  "friendJoining": "Joining the meeting…",
+  "friendWants": "{name} wants to be your friend",
+  "@friendWants": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "friendAdded": "{name} is now your friend",
+  "@friendAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "friendInvites": "{name} invites you to a meeting",
+  "@friendInvites": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "friendRinging": "Calling {name}…",
+  "@friendRinging": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "friendAway": "{name} is offline. You can call friends while they have the app open.",
+  "@friendAway": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "friendNoAnswer": "{name} did not answer",
+  "@friendNoAnswer": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "friendDeclined": "{name} declined",
+  "@friendDeclined": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "friendBusy": "{name} is in another meeting",
+  "@friendBusy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "friendRemove": "Remove friend",
+  "friendRemoveAsk": "Remove {name} from your friends?",
+  "@friendRemoveAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "friendNone": "No friends yet",
+  "friendNoneBody": "In a meeting, open the list of people and tap the add button next to a name."
 }

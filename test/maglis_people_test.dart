@@ -132,6 +132,29 @@ void main() {
       });
     });
 
+    test('hears within half a minute that an app died', () {
+      simulate((room) {
+        final a = room.add('a');
+        final b = room.add('b');
+        room.settle(5000);
+        b.goOffline();
+        room.settle(20000);
+        expect(a.net.participantCount, 2, reason: 'it may only be a tunnel');
+        room.settle(10000);
+        expect(a.net.participantCount, 1);
+      });
+    });
+
+    test('keeps somebody longer whom another one still reaches', () {
+      simulate((room) {
+        final [a, b, c] = room.join(3);
+        room.cut(a, b);
+        room.settle(120000);
+        expect(a.net.participantCount, 3);
+        expect(c.net.participantCount, 3);
+      });
+    });
+
     test('is not told of somebody who was gone before that', () {
       simulate((room) {
         final a = room.add('a');

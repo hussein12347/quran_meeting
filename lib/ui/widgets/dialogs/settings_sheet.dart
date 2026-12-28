@@ -1,10 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../../audio/quran_download_service.dart';
 import '../../../core/app_state.dart';
 import '../../../l10n/l10n.dart';
 import '../../../meeting/meeting_store.dart';
@@ -77,66 +75,6 @@ class SettingTile extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class QuranDownloadTile extends StatelessWidget {
-  static final Listenable _downloadListenable = Listenable.merge([
-    QuranDownloadService.instance.isDownloading,
-    QuranDownloadService.instance.progress,
-  ]);
-
-  final ThemeColors c;
-  final bool isDark;
-
-  const QuranDownloadTile({super.key, required this.c, required this.isDark});
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _downloadListenable,
-      builder: (context, _) {
-        final isDownloading = QuranDownloadService.instance.isDownloading.value;
-        final progress = QuranDownloadService.instance.progress.value;
-        final percent = (progress * 100).toInt();
-        final l10n = context.l10n;
-
-        return SettingTile(
-          icon: Icons.headphones_outlined,
-          title: l10n.settingsDownload,
-          c: c,
-          onTap: () {
-            unawaited(FeatureHints.instance.used(FeatureHint.download));
-            unawaited(AudioDownloadDialog.show(context));
-          },
-          trailing: isDownloading
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      l10n.digits(l10n.percent(percent)),
-                      style: UiType.number(
-                        c.primary,
-                        size: 14,
-                        letterSpacing: 0,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.6,
-                        value: progress.clamp(0.0, 1.0),
-                        color: c.primary,
-                        backgroundColor: c.primary.withValues(alpha: 0.18),
-                      ),
-                    ),
-                  ],
-                )
-              : const UiChevron(),
-        );
-      },
     );
   }
 }
@@ -255,8 +193,6 @@ class _SettingsPageState extends State<SettingsPage> {
           onTap: () => LanguageDialog.show(context),
           trailing: _value(app.lang.nativeName, c),
         ),
-        // A browser cannot keep the recordings.
-        if (!kIsWeb) QuranDownloadTile(c: c, isDark: isDark),
       ],
     ];
   }
@@ -367,7 +303,6 @@ class _SettingsPageState extends State<SettingsPage> {
                   'tajweed_check_letter_swap',
                   'tajweed_check_plain_letters',
                   AppState.strictMatchingKey,
-                  AppState.teacherKey,
                   'seen_banner_ids',
                   OnboardingScreen.doneKey,
                 ];

@@ -1,3 +1,4 @@
+import AudioToolbox
 import Flutter
 import UIKit
 
@@ -15,6 +16,19 @@ import UIKit
   /// channels are registered here, where the engine is ready.
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+
+    // A friend calls: Dart asks for another one every two seconds.
+    FlutterMethodChannel(
+      name: "com.recitequran.app/friend_ring",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    ).setMethodCallHandler { call, result in
+      guard call.method == "beep" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      AudioServicesPlayAlertSound(SystemSoundID(1005))
+      result(nil)
+    }
 
     FlutterMethodChannel(
       name: "com.recitequran.app/storage",

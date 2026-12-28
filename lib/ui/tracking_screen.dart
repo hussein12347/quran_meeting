@@ -6,9 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:quran_tarteel/quran_tarteel.dart';
 
 import '../core/highlighting_controller.dart';
-import '../audio/quran_timing_service.dart';
-import '../audio/quran_audio_service.dart';
-import '../audio/quran_download_service.dart';
 import '../core/platform_utils.dart';
 import 'design/ui_style.dart';
 import 'feature_hints.dart';
@@ -69,10 +66,6 @@ class TrackingScreen extends StatefulWidget {
 
 class _TrackingScreenState extends State<TrackingScreen>
     with WidgetsBindingObserver {
-  static const MethodChannel _lifecycleChannel = MethodChannel(
-    'com.recitequran.app/audio_lifecycle',
-  );
-
   late final ValueNotifier<int> _surahNotifier;
   late final ValueNotifier<bool> _isRecordingNotifier;
   late Widget _mushafView;
@@ -82,7 +75,6 @@ class _TrackingScreenState extends State<TrackingScreen>
   bool _isVoiceSearchDialogOpen = false;
   late final Listenable _screenThemeLanguageListenable;
   late final Listenable _bottomBarListenable;
-  late final Listenable _downloadPillListenable;
 
   @override
   void initState() {
@@ -100,11 +92,6 @@ class _TrackingScreenState extends State<TrackingScreen>
       _surahNotifier,
       MaglisController.instance.sessionListenable,
     ]);
-    _downloadPillListenable = Listenable.merge([
-      QuranDownloadService.instance.isDownloading,
-      QuranDownloadService.instance.isMinimized,
-      QuranDownloadService.instance.progress,
-    ]);
     if (!PlatformCapabilities.isWeb) {
       WidgetsBinding.instance.addObserver(this);
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
@@ -112,12 +99,6 @@ class _TrackingScreenState extends State<TrackingScreen>
     widget.controller.addListener(_onControllerUpdate);
     widget.controller.activeAyah.addListener(_onActiveAyahChanged);
     AppState.instance.currentMushafPage.addListener(_onMushafPageChanged);
-
-    unawaited(
-      QuranTimingService.instance.ensureSurahLoaded(
-        widget.controller.targetSurah,
-      ),
-    );
   }
 
   @override
@@ -130,7 +111,6 @@ class _TrackingScreenState extends State<TrackingScreen>
       AppState.instance.saveMushafPage(
         AppState.instance.currentMushafPage.value,
       );
-      QuranAudioService.instance.stop();
       return;
     }
 
@@ -142,41 +122,14 @@ class _TrackingScreenState extends State<TrackingScreen>
       );
     }
 
-    if (!isDesktop) {
-      if (state == AppLifecycleState.resumed) {
-        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-      } else if (state == AppLifecycleState.paused ||
-          state == AppLifecycleState.hidden) {
-        if (widget.isRecording || QuranAudioService.instance.isSingleWordMode) {
-          QuranAudioService.instance.stop();
-        } else if (state == AppLifecycleState.paused) {
-          if (defaultTargetPlatform == TargetPlatform.android) {
-            unawaited(_checkAndStopAudioIfMinimized());
-          } else if (defaultTargetPlatform != TargetPlatform.iOS) {
-            QuranAudioService.instance.stop();
-          }
-        }
-      }
-    }
-  }
-
-  Future<void> _checkAndStopAudioIfMinimized() async {
-    try {
-      final isOffOrLocked =
-          await _lifecycleChannel.invokeMethod<bool>('isScreenOffOrLocked') ??
-          false;
-      if (!isOffOrLocked) {
-        await QuranAudioService.instance.stop();
-      }
-    } catch (_) {
-      await QuranAudioService.instance.stop();
+    if (!isDesktop && state == AppLifecycleState.resumed) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     }
   }
 
   @override
   void dispose() {
     FeatureHints.instance.actions = const {};
-    QuranAudioService.instance.stop();
     if (!PlatformCapabilities.isWeb) {
       WidgetsBinding.instance.removeObserver(this);
     }
@@ -221,10 +174,6 @@ class _TrackingScreenState extends State<TrackingScreen>
       );
       final int targetAyah = widget.controller.activeAyah.value ?? 1;
       _lastAyah = targetAyah;
-      unawaited(FeatureHints.instance.used(FeatureHint.recite));
-      if (MaglisController.instance.inSession) {
-        unawaited(FeatureHints.instance.used(FeatureHint.takeTurn));
-      }
     }
 
     if (widget.isVoiceSearching && !oldWidget.isVoiceSearching) {
@@ -268,8 +217,6 @@ class _TrackingScreenState extends State<TrackingScreen>
   }
 
   void _onActiveAyahChanged() {
-    if (QuranAudioService.instance.isSingleWordMode) return;
-
     final active = widget.controller.activeAyah.value;
     if (active != null && active != _lastAyah) {
       _lastAyah = active;
@@ -316,7 +263,6 @@ class _TrackingScreenState extends State<TrackingScreen>
           ? widget.onVoiceSearchToggle
           : null,
       onPick: (n, {ayah}) async {
-        unawaited(QuranAudioService.instance.stop());
         if (widget.isRecording) {
           widget.onToggleRecord();
         }
@@ -333,7 +279,6 @@ class _TrackingScreenState extends State<TrackingScreen>
           clearTargetSurah: false,
         );
         MushafProvider.instance.syncPositionAndPage(n, ayah ?? 1);
-        unawaited(QuranTimingService.instance.ensureSurahLoaded(n));
 
         _lastAyah = ayah;
       },
@@ -345,13 +290,9 @@ class _TrackingScreenState extends State<TrackingScreen>
     unawaited(DialogService.showMaglisEntry(context));
   }
 
-  /// [about] is the hint it was opened from: the note itself, or its button.
-  void _openTajweed([FeatureHint? about]) {
-    final hints = FeatureHints.instance;
-    about ??= hints.value;
-    unawaited(hints.used(FeatureHint.tajweed));
-    if (about == FeatureHint.teacher) unawaited(hints.used(about!));
-    unawaited(DialogService.showTajweedSettings(context, about: about));
+  void _openTajweed() {
+    unawaited(FeatureHints.instance.used(FeatureHint.tajweed));
+    unawaited(DialogService.showTajweedSettings(context));
   }
 
   /// Features a hint can open directly.
@@ -360,11 +301,9 @@ class _TrackingScreenState extends State<TrackingScreen>
       FeatureHint.recite: () => widget.onToggleRecord(),
       FeatureHint.voiceSearch: () => widget.onVoiceSearchToggle(),
       FeatureHint.tajweed: _openTajweed,
-      FeatureHint.teacher: () => _openTajweed(FeatureHint.teacher),
     },
     FeatureHint.meeting: _openMeeting,
     FeatureHint.invite: _openMeeting,
-    FeatureHint.download: () => unawaited(AudioDownloadDialog.show(context)),
     FeatureHint.hideVerses: AppState.instance.toggleBlurMode,
   };
 
@@ -477,9 +416,6 @@ class _TrackingScreenState extends State<TrackingScreen>
                 // Steady Mushaf page-number badge
                 const Positioned.fill(child: _MushafPageBadge()),
 
-                // Floating Download Progress Pill (floats cleanly ABOVE dock)
-                _buildMinimizedDownloadPill(c, app, bottom),
-
                 if (isEngineBusy)
                   Positioned(
                     bottom:
@@ -526,83 +462,6 @@ class _TrackingScreenState extends State<TrackingScreen>
       },
     );
   }
-
-  /// Floating pill shown when Quran audio download is minimized.
-  /// Positioned above [BottomActionBar] so it never overlaps the dock.
-  Widget _buildMinimizedDownloadPill(
-    ThemeColors c,
-    AppState app,
-    double bottom,
-  ) {
-    return Positioned(
-      bottom: bottom + 78 + (DockLabels.instance.value ? DockLabels.lift : 0),
-      left: 16,
-      right: 16,
-      child: ListenableBuilder(
-        listenable: _downloadPillListenable,
-        builder: (context, _) {
-          final isDownloading =
-              QuranDownloadService.instance.isDownloading.value;
-          final isMinimized = QuranDownloadService.instance.isMinimized.value;
-          if (!isDownloading || !isMinimized) {
-            return const SizedBox.shrink();
-          }
-
-          final progress = QuranDownloadService.instance.progress.value;
-          final percent = (progress * 100).toInt();
-          final isDark = app.isDarkMode;
-
-          return Center(
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(UiRadius.button),
-                onTap: () => AudioDownloadDialog.show(context),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 9,
-                  ),
-                  decoration: UiFill.note(c, isDark),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.2,
-                          value: progress.clamp(0.0, 1.0),
-                          valueColor: AlwaysStoppedAnimation<Color>(c.primary),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Flexible(
-                        child: Text(
-                          context.l10n.digits(
-                            context.l10n.downloadPill(percent),
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: UiType.display(c.text, size: 13),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Icon(
-                        Icons.open_in_full_rounded,
-                        size: 14,
-                        color: c.muted,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
 }
 
 /// The hints of a device that cannot recognise a recitation: those that are not
@@ -620,11 +479,7 @@ class _HintsWithoutReciting extends StatefulWidget {
 
 class _HintsWithoutRecitingState extends State<_HintsWithoutReciting> {
   static const Map<HintPlace, List<FeatureHint>> _left = {
-    HintPlace.reading: [
-      FeatureHint.playAyah,
-      FeatureHint.playWord,
-      FeatureHint.meeting,
-    ],
+    HintPlace.reading: [FeatureHint.meeting],
     HintPlace.meetingAlone: [FeatureHint.invite],
   };
 

@@ -534,18 +534,18 @@ void main() {
 
     test('bitrate drops on a bad path and returns on a good one', () {
       final rate = MaglisVoiceRate();
-      expect(rate.of(MaglisVoiceRate.reciter), 64000);
+      expect(rate.of(MaglisVoiceRate.reciter), 48000);
       rate.measure(loss: 0.05, roundTrip: 0.1);
-      expect(rate.of(64000), 64000, reason: 'Opus repairs this much itself');
+      expect(rate.of(48000), 48000, reason: 'Opus repairs this much itself');
       rate.measure(loss: 0.2, roundTrip: 0.1);
-      expect(rate.of(64000), 32000);
+      expect(rate.of(48000), 24000);
       rate.measure(loss: 0, roundTrip: 1.5);
-      expect(rate.of(64000), 16000, reason: 'packets are queueing up');
+      expect(rate.of(48000), 12000, reason: 'packets are queueing up');
       expect(rate.of(24000), 12000);
       for (int i = 0; i < 8; i++) {
         rate.measure(loss: 0, roundTrip: 0.1);
       }
-      expect(rate.of(64000), 64000);
+      expect(rate.of(48000), 48000);
     });
   });
 

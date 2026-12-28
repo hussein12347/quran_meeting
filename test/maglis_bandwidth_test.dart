@@ -49,6 +49,8 @@ void measure(
   int? frames,
   String limitedBy = 'none',
   int? carries,
+  bool isRelayed = false,
+  double? level,
 }) {
   final connection = phone.connections.firstWhere(
     (c) => c.other?.phone == to && !c.closed,
@@ -74,8 +76,19 @@ void measure(
       StatsReport('p', 'candidate-pair', 0, {
         'nominated': true,
         'availableOutgoingBitrate': carries,
+        'localCandidateId': 'l',
+        'remoteCandidateId': 'r',
+      }),
+      StatsReport('l', 'local-candidate', 0, {'candidateType': 'host'}),
+      StatsReport('r', 'remote-candidate', 0, {
+        'candidateType': isRelayed ? 'relay' : 'srflx',
       }),
     ],
+    if (level != null)
+      StatsReport('m', 'media-source', _reports * 1.0, {
+        'kind': 'audio',
+        'audioLevel': level,
+      }),
   ];
 }
 
@@ -217,6 +230,60 @@ void main() {
     });
   });
 
+  group('an open microphone', () {
+    int rate(Room room, Phone from, Phone to) =>
+        sender(room, from, to, 'audio').limits.maxBitrate!;
+
+    void sound(Room room, Phone from, double level, int ms) {
+      for (final other in room.phones.values.where((p) => p != from)) {
+        measure(from, other, level: level);
+      }
+      room.settle(ms);
+    }
+
+    test('costs little while nobody speaks, and all at the first word', () {
+      simulate((room) {
+        final [a, b, c] = room.join(3);
+        sound(room, a, 0.1, 6000);
+        expect(rate(room, a, b), MaglisVoiceRate.talker);
+        sound(room, a, 0.001, 2000);
+        expect(rate(room, a, b), MaglisVoiceRate.talker, reason: 'a pause');
+        room.settle(4000);
+        for (final other in [b, c]) {
+          expect(rate(room, a, other), MaglisVoiceRate.silent);
+          expect(sender(room, a, other, 'audio').isPaused, isFalse);
+        }
+        sound(room, a, 0.1, 500);
+        for (final other in [b, c]) {
+          expect(rate(room, a, other), MaglisVoiceRate.talker);
+        }
+      });
+    });
+
+    test('of a reciter never does', () {
+      simulate((room) {
+        final [a, b] = room.join(2);
+        sound(room, a, 0.001, 8000);
+        a.record(2, 1);
+        room.settle(50);
+        expect(rate(room, a, b), MaglisVoiceRate.reciter);
+        room.settle(20000);
+        expect(rate(room, a, b), MaglisVoiceRate.reciter);
+      });
+    });
+
+    test('is good again when nobody can measure it', () {
+      simulate((room) {
+        final [a, b] = room.join(2);
+        sound(room, a, 0.001, 8000);
+        expect(rate(room, a, b), MaglisVoiceRate.silent);
+        a.maglis.isAppVisible = false;
+        room.settle(8100);
+        expect(rate(room, a, b), MaglisVoiceRate.talker);
+      });
+    });
+  });
+
   group('a camera', () {
     /// b and c watch what a shows. c has an older app, or does not say.
     void watched(
@@ -241,7 +308,7 @@ void main() {
         room.settle(1000);
         expect(sizeOf(room, a, b), small);
         final limits = sender(room, a, b, 'video').limits;
-        expect((limits.maxBitrate, limits.maxFramerate), (150000, 15));
+        expect((limits.maxBitrate, limits.maxFramerate), (100000, 15));
         expect(sizeOf(room, a, c), full);
         b.maglis.hidePicture(view);
         room.settle(2000);
@@ -382,7 +449,7 @@ void main() {
         expect(sizeOf(room, a, c), full, reason: 'that path is fine');
         final voice = sender(room, a, b, 'audio').limits;
         expect(voice.active, isTrue);
-        expect(voice.maxBitrate, MaglisVoiceRate.reciter);
+        expect(voice.maxBitrate, MaglisVoiceRate.talker);
         // They see a person with a weak connection, not a frozen picture.
         expect(b.sees(a), isNull);
         expect(seen(b, a).isPictureHeldBack, isTrue);
@@ -442,20 +509,58 @@ void main() {
         }
 
         carries(300000, 5);
-        carries(110000, 1); // For a moment.
+        carries(70000, 1); // For a moment.
         carries(250000, 5);
         expect(sizeOf(room, a, b), full);
-        carries(110000, 2);
+        carries(70000, 2);
         expect(sizeOf(room, a, b), off);
         a.net.networkChanged();
         room.settle(100);
         expect(sizeOf(room, a, b), full);
-        carries(80000, 1); // Not even the voice fits.
+        carries(35000, 1); // Not even the voice fits.
         expect(sizeOf(room, a, b), off);
         expect(
           sender(room, a, b, 'audio').limits.maxBitrate,
-          MaglisVoiceRate.reciter,
+          MaglisVoiceRate.talker,
         );
+      });
+    });
+
+    test('where packets get lost although there is room, it only shrinks', () {
+      weak((room, a, b, c) {
+        void lose(double loss, int carries, int beats) {
+          for (int i = 0; i < beats; i++) {
+            measure(a, b, loss: loss, carries: carries);
+            room.settle(4000);
+          }
+          room.settle(20);
+        }
+
+        lose(0.12, 900000, 2);
+        expect(sizeOf(room, a, b), small);
+        expect(seen(b, a).isPictureHeldBack, isFalse);
+        lose(0.12, 900000, 20);
+        expect(sizeOf(room, a, b), small, reason: 'no jumping up and down');
+        lose(0, 900000, 6);
+        expect(sizeOf(room, a, b), full);
+        lose(0.12, 900000, 2);
+        lose(0.12, 90000, 1); // Now it is for want of room.
+        expect(sizeOf(room, a, b), off);
+      });
+    });
+
+    test('through a TURN server costs half, and all of it once direct', () {
+      weak((room, a, b, c) {
+        int bitrate(Phone to) => sender(room, a, to, 'video').limits.maxBitrate!;
+        measure(a, b, carries: 900000, isRelayed: true);
+        room.settle(4100);
+        expect(bitrate(b), lessThanOrEqualTo(camera.maxBitrate ~/ 1.9));
+        expect(bitrate(c), camera.maxBitrate);
+        expect(b.sees(a), isNot(anyOf('frozen', isNull)));
+        measure(a, b, carries: 900000);
+        room.settle(4100);
+        expect(bitrate(b), camera.maxBitrate);
+        expect(a.signaling.sent.where((t) => t == 'offer'), isEmpty);
       });
     });
 
@@ -516,7 +621,7 @@ void main() {
         beats(room, 1, a, b, loss: 0.4);
         expect(
           sender(room, a, b, 'audio').limits.maxBitrate,
-          lessThan(MaglisVoiceRate.reciter),
+          lessThan(MaglisVoiceRate.talker),
         );
         expect(a.net.picturesHeldBack, isEmpty);
       });

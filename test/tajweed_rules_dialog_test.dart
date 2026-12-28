@@ -135,31 +135,4 @@ void main() {
     expect(app.tajweedConfig.checkMadd, isTrue);
     app.dismissBanner();
   });
-
-  testWidgets('The teacher comes and goes with tajweed, or by himself', (
-    tester,
-  ) async {
-    final app = AppState.instance;
-    addTearDown(() => app.teacherNotifier.value = false);
-    app.setMode(AppMode.wordChecker);
-    Future<void> tapAndSave(Finder what, {required bool tajweed}) async {
-      await openDialog(tester);
-      await tester.tap(what);
-      await tester.pumpAndSettle();
-      await save(tester);
-      expect(app.currentMode == AppMode.tajweed, tajweed);
-    }
-
-    final onOff = find.byType(Switch);
-    await tapAndSave(onOff, tajweed: true);
-    expect(app.isTeacherOn, isTrue);
-    await tapAndSave(find.text(appL10n.onMistakeGoOn), tajweed: true);
-    expect(app.isTeacherOn, isFalse);
-    await tapAndSave(onOff, tajweed: false);
-    expect(app.isTeacherOn, isFalse);
-    await tapAndSave(find.text(appL10n.onMistakeRepeat), tajweed: false);
-    expect(app.isTeacherOn, isTrue);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool(AppState.teacherKey), isTrue);
-  });
 }

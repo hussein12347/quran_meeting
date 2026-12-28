@@ -6,7 +6,6 @@ import 'package:quran_tarteel/quran_tarteel.dart'
 import '../../../core/app_state.dart';
 import '../../../l10n/l10n.dart';
 import '../../design/ui_style.dart';
-import '../../feature_hints.dart';
 import 'dialog_base.dart';
 
 typedef _Rule = ({
@@ -20,15 +19,14 @@ typedef _Rule = ({
 class TajweedRulesDialog extends StatefulWidget {
   const TajweedRulesDialog({super.key});
 
-  /// The choice that [about] is about wears its gold ring.
-  static Future<void> show(BuildContext context, {FeatureHint? about}) {
+  static Future<void> show(BuildContext context) {
     return showDialog<void>(
       context: context,
       barrierColor: DialogTokens.barrierColor,
       // Larger letters would push the rules out of view.
       builder: (_) => MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.4,
-        child: HintPointerHost(hint: about, child: const TajweedRulesDialog()),
+        child: const TajweedRulesDialog(),
       ),
     );
   }
@@ -42,7 +40,6 @@ class _TajweedRulesDialogState extends State<TajweedRulesDialog> {
   late bool _isOn;
   late TajweedConfig _config;
   late MatchingStrictness _strictness;
-  late bool _hasTeacher;
 
   static final List<_Rule> _rules = [
     (
@@ -84,7 +81,6 @@ class _TajweedRulesDialogState extends State<TajweedRulesDialog> {
     _isOn = app.currentMode == AppMode.tajweed;
     _config = app.tajweedConfig;
     _strictness = app.matchingStrictness;
-    _hasTeacher = app.teacherNotifier.value;
   }
 
   static List<_Rule> _visibleRules() => [
@@ -111,10 +107,7 @@ class _TajweedRulesDialogState extends State<TajweedRulesDialog> {
     _ => _config.copyWith(checkLetterSwap: on),
   };
 
-  /// The teacher comes and goes with tajweed. After that he can be chosen by
-  /// himself.
   void _setTajweed(bool on) {
-    if (on != _isOn) _hasTeacher = on;
     _isOn = on;
   }
 
@@ -134,17 +127,10 @@ class _TajweedRulesDialogState extends State<TajweedRulesDialog> {
     }
   });
 
-  /// The teacher has a wrong word repeated.
-  void _setTeacher(bool on) {
-    unawaited(FeatureHints.instance.used(FeatureHint.teacher));
-    setState(() => _hasTeacher = on);
-  }
-
   void _save() {
     final app = AppState.instance;
     app.setTajweedConfig(_config);
     unawaited(app.setMatchingStrictness(_strictness));
-    unawaited(app.setTeacher(_hasTeacher));
     app.setMode(_isOn ? AppMode.tajweed : AppMode.wordChecker);
     Navigator.of(context).pop();
   }
@@ -158,7 +144,6 @@ class _TajweedRulesDialogState extends State<TajweedRulesDialog> {
     required List<String> hints,
     required int selected,
     required ValueChanged<int> onSelected,
-    Set<FeatureHint> glow = const {},
   }) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 24),
     child: Column(
@@ -173,16 +158,12 @@ class _TajweedRulesDialogState extends State<TajweedRulesDialog> {
             const SizedBox(width: 12),
             Expanded(
               flex: 6,
-              child: HintGlow(
-                hints: glow,
-                radius: UiRadius.sm,
-                child: AppSegmentedPillSelector(
-                  labels: labels,
-                  selected: selected,
-                  c: c,
-                  height: 38,
-                  onSelected: onSelected,
-                ),
+              child: AppSegmentedPillSelector(
+                labels: labels,
+                selected: selected,
+                c: c,
+                height: 38,
+                onSelected: onSelected,
               ),
             ),
           ],
@@ -233,16 +214,6 @@ class _TajweedRulesDialogState extends State<TajweedRulesDialog> {
                   ? MatchingStrictness.strict
                   : MatchingStrictness.general,
             ),
-          ),
-          const SizedBox(height: 10),
-          _choice(
-            c,
-            l10n.onMistakeTitle,
-            labels: [l10n.onMistakeGoOn, l10n.onMistakeRepeat],
-            hints: [l10n.onMistakeGoOnHint, l10n.onMistakeRepeatHint],
-            selected: _hasTeacher ? 1 : 0,
-            onSelected: (i) => _setTeacher(i == 1),
-            glow: const {FeatureHint.teacher},
           ),
           const SizedBox(height: 10),
           const UiDivider(indent: 24, endIndent: 24),
