@@ -114,20 +114,30 @@ class _FriendsTabState extends State<FriendsTab> {
       leading: Stack(
         clipBehavior: Clip.none,
         children: [
-          MeetingAvatar(id: friend.id, name: friend.shortTitle, radius: 20),
-          PositionedDirectional(
-            end: -3,
-            bottom: -3,
-            child: Container(
-              width: 14,
-              height: 14,
-              decoration: BoxDecoration(
-                color: isOnline ? ZoomPalette.speakingGreen : c.sub,
-                shape: BoxShape.circle,
-                border: Border.all(color: c.bg, width: 2),
+          MeetingAvatar(
+            id: friend.id,
+            name: friend.shortTitle,
+            colorName: friend.name,
+            radius: 22,
+          ),
+          // Whoever is away has no mark: a grey one looks like a green one.
+          if (isOnline)
+            PositionedDirectional(
+              end: -4,
+              bottom: -4,
+              child: Container(
+                width: isInMeeting ? 20 : 15,
+                height: isInMeeting ? 20 : 15,
+                decoration: BoxDecoration(
+                  color: isInMeeting ? c.accent : c.green,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.bg, width: 2),
+                ),
+                child: isInMeeting
+                    ? Icon(Icons.videocam_rounded, size: 11, color: c.onAccent)
+                    : null,
               ),
             ),
-          ),
         ],
       ),
       title: name,
@@ -137,6 +147,11 @@ class _FriendsTabState extends State<FriendsTab> {
           : isOnline
           ? l10n.friendOnline
           : l10n.friendOffline,
+      subtitleColor: isInMeeting
+          ? c.accent
+          : isOnline
+          ? c.green
+          : null,
       buttonLabel: isInMeeting
           ? l10n.meetingJoin
           : isOnline

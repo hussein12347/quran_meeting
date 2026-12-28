@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -27,7 +26,6 @@ enum HintPlace {
   meeting,
   yellowWord,
   surahSheet,
-  meetingSheet,
 
   /// Only explained on the "How to use" page.
   guide,
@@ -46,13 +44,7 @@ enum FeatureHint {
   mistakes(Icons.rule_rounded, HintPlace.guide),
   invite(Icons.ios_share_rounded, HintPlace.meetingAlone),
   takeTurn(Icons.groups_rounded, HintPlace.meeting),
-  searchBySpeaking(Icons.mic_rounded, HintPlace.surahSheet),
-  startOrJoin(Icons.videocam_rounded, HintPlace.meetingSheet),
-  inRoom(Icons.ios_share_rounded, HintPlace.meetingSheet),
-  schedule(Icons.calendar_month_rounded, HintPlace.meetingSheet),
-  personalRoom(Icons.meeting_room_rounded, HintPlace.meetingSheet),
-  roomMushaf(Icons.menu_book_rounded, HintPlace.meetingSheet),
-  roomMore(Icons.more_horiz_rounded, HintPlace.meetingSheet);
+  searchBySpeaking(Icons.mic_rounded, HintPlace.surahSheet);
 
   final IconData icon;
   final HintPlace place;
@@ -70,12 +62,6 @@ enum FeatureHint {
     invite => l10n.hintInviteTitle,
     takeTurn => l10n.meetingGuideReciteTitle,
     searchBySpeaking => l10n.voiceSearch,
-    startOrJoin => l10n.hintStartOrJoinTitle,
-    inRoom => l10n.hintInRoomTitle,
-    schedule => l10n.hintScheduleTitle,
-    personalRoom => l10n.hintPersonalTitle,
-    roomMushaf => l10n.hintRoomMushafTitle,
-    roomMore => l10n.hintRoomMoreTitle,
   };
 
   String body(AppLocalizations l10n) => switch (this) {
@@ -89,13 +75,6 @@ enum FeatureHint {
     invite => l10n.hintInviteBody,
     takeTurn => l10n.meetingGuideReciteBody,
     searchBySpeaking => l10n.hintSearchBySpeakingBody,
-    // What a meeting is; the buttons below it already say how to begin.
-    startOrJoin => l10n.introMeetingBody,
-    inRoom => l10n.hintInRoomBody,
-    schedule => l10n.hintScheduleBody,
-    personalRoom => l10n.hintPersonalBody,
-    roomMushaf => l10n.hintRoomMushafBody,
-    roomMore => l10n.hintRoomMoreBody,
   };
 }
 
@@ -425,90 +404,10 @@ class InlineHint extends StatefulWidget {
   final FeatureHint hint;
   final EdgeInsetsGeometry padding;
 
-  /// Opens the full explanation, when there is one.
-  final VoidCallback? onMore;
-
-  /// Uses high-contrast styling suitable for the dark meeting stage.
-  final bool isOnStage;
-
-  const InlineHint(
-    this.hint, {
-    super.key,
-    required this.padding,
-    this.onMore,
-    this.isOnStage = false,
-  });
+  const InlineHint(this.hint, {super.key, required this.padding});
 
   @override
   State<InlineHint> createState() => _InlineHintState();
-}
-
-/// Shows the first still-needed hint from [hints], advancing as each is closed
-/// or used.
-class InlineHints extends StatefulWidget {
-  final List<FeatureHint> hints;
-  final EdgeInsetsGeometry padding;
-  final VoidCallback? onMore;
-  final bool isOnStage;
-
-  const InlineHints(
-    this.hints, {
-    super.key,
-    required this.padding,
-    this.onMore,
-    this.isOnStage = false,
-  });
-
-  @override
-  State<InlineHints> createState() => _InlineHintsState();
-}
-
-class _InlineHintsState extends State<InlineHints> {
-  final FeatureHints _hints = FeatureHints.instance;
-  FeatureHint? _current;
-
-  @override
-  void initState() {
-    super.initState();
-    _hints.progress.addListener(_next);
-    unawaited(_hints.ensureLoaded().then((_) => _next()));
-  }
-
-  @override
-  void didUpdateWidget(InlineHints old) {
-    super.didUpdateWidget(old);
-    if (listEquals(old.hints, widget.hints)) return;
-    // Notifying during build is not allowed.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _next());
-  }
-
-  @override
-  void dispose() {
-    _hints.progress.removeListener(_next);
-    super.dispose();
-  }
-
-  void _next() {
-    if (!mounted) return;
-    final next = widget.hints.where(_hints.isNeeded).firstOrNull;
-    if (next == _current) return;
-    // The next hint moves the ring to its own button; without one it goes out.
-    if (next == null) HintPointerHost.maybeOf(context)?.dismiss();
-    setState(() => _current = next);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final hint = _current;
-    if (hint == null) return const SizedBox.shrink();
-    return InlineHint(
-      hint,
-      key: ValueKey(hint),
-      padding: widget.padding,
-      onMore: widget.onMore,
-      isOnStage: widget.isOnStage,
-    );
-  }
 }
 
 class _InlineHintState extends State<InlineHint> with HintFollower {
@@ -560,27 +459,20 @@ class _InlineHintState extends State<InlineHint> with HintFollower {
   Widget build(BuildContext context) {
     if (!_visible) return const SizedBox.shrink();
     final c = AppState.instance.colors;
-    final bool onStage = widget.isOnStage;
-    final Color ink = onStage ? Colors.white : c.text;
-    final Color mutedInk = onStage ? const Color(0xFFB5B7BC) : c.muted;
-    final Color accent = onStage ? const Color(0xFF8AB4F8) : c.primary;
     return Padding(
       padding: widget.padding,
       child: Container(
         key: _boxKey,
         padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 4, 12),
         decoration: ShapeDecoration(
-          color: onStage ? const Color(0xFF3A424F) : null,
-          gradient: onStage
-              ? null
-              : LinearGradient(
-                  begin: AlignmentDirectional.topStart,
-                  end: AlignmentDirectional.bottomEnd,
-                  colors: [
-                    c.primary.withValues(alpha: 0.14),
-                    c.cyan.withValues(alpha: 0.07),
-                  ],
-                ),
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: [
+              c.primary.withValues(alpha: 0.14),
+              c.cyan.withValues(alpha: 0.07),
+            ],
+          ),
           shape: HintBeakBorder(
             radius: UiRadius.lg,
             tip: _tip,
@@ -590,28 +482,12 @@ class _InlineHintState extends State<InlineHint> with HintFollower {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            UiIconTile(widget.hint.icon, color: accent, size: 36),
+            UiIconTile(widget.hint.icon, color: c.primary, size: 36),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.hint.body(context.l10n),
-                    style: UiType.body(ink, size: 13.5, height: 1.45),
-                  ),
-                  if (widget.onMore case final onMore?)
-                    InkWell(
-                      onTap: onMore,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Text(
-                          context.l10n.meetingHowItWorks,
-                          style: UiType.button(accent, size: 13.5),
-                        ),
-                      ),
-                    ),
-                ],
+              child: Text(
+                widget.hint.body(context.l10n),
+                style: UiType.body(c.text, size: 13.5, height: 1.45),
               ),
             ),
             IconButton(
@@ -621,7 +497,7 @@ class _InlineHintState extends State<InlineHint> with HintFollower {
                 _setVisible(false);
                 unawaited(FeatureHints.instance.close(widget.hint));
               },
-              icon: Icon(Icons.close_rounded, size: 18, color: mutedInk),
+              icon: Icon(Icons.close_rounded, size: 18, color: c.muted),
             ),
           ],
         ),

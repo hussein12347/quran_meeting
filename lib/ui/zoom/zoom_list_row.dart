@@ -9,6 +9,9 @@ class ZoomListRow extends StatelessWidget {
   final Widget leading;
   final String title;
   final String subtitle;
+
+  /// The usual quiet one where it is not given.
+  final Color? subtitleColor;
   final String buttonLabel;
   final bool isPrimary;
   final VoidCallback onPressed;
@@ -25,6 +28,7 @@ class ZoomListRow extends StatelessWidget {
     required this.leading,
     required this.title,
     required this.subtitle,
+    this.subtitleColor,
     required this.buttonLabel,
     this.isPrimary = false,
     required this.onPressed,
@@ -72,9 +76,12 @@ class ZoomListRow extends StatelessWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: UiType.body(
-                                c.sub,
-                                size: 12.5,
+                                subtitleColor ?? c.sub,
+                                size: 13,
                                 height: 1.3,
+                                weight: subtitleColor == null
+                                    ? FontWeight.w400
+                                    : FontWeight.w500,
                               ),
                             ),
                           ],
@@ -86,12 +93,10 @@ class ZoomListRow extends StatelessWidget {
                         child: Semantics(
                           button: true,
                           child: ZoomSolidButton(
-                            backgroundColor: isPrimary ? c.accent : c.card,
-                            foregroundColor: isPrimary
-                                ? Colors.white
-                                : c.accent,
-                            borderRadius: BorderRadius.circular(8),
-                            minHeight: 36,
+                            backgroundColor: isPrimary ? c.accent : c.tint,
+                            foregroundColor: isPrimary ? c.onAccent : c.accent,
+                            borderRadius: BorderRadius.circular(UiRadius.xs),
+                            minHeight: 40,
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                             onPressed: onPressed,
                             child: FittedBox(
@@ -100,7 +105,7 @@ class ZoomListRow extends StatelessWidget {
                                 buttonLabel,
                                 maxLines: 1,
                                 style: UiType.button(
-                                  isPrimary ? Colors.white : c.accent,
+                                  isPrimary ? c.onAccent : c.accent,
                                   size: 13,
                                 ),
                               ),
@@ -129,7 +134,7 @@ class ZoomListRow extends StatelessWidget {
                   value: onDelete,
                   child: Text(
                     deleteLabel ?? l10n.homeDelete,
-                    style: const TextStyle(color: ZoomPalette.endRed),
+                    style: TextStyle(color: c.red),
                   ),
                 ),
               ],

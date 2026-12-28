@@ -128,6 +128,7 @@ class AppState extends ChangeNotifier {
   late final ValueNotifier<AppTheme> themeNotifier;
   late final Listenable themeAndLanguageListenable = Listenable.merge([
     themeNotifier,
+    followsDeviceTheme,
     languageNotifier,
   ]);
   final ValueNotifier<AppMode> modeNotifier = ValueNotifier<AppMode>(
@@ -313,12 +314,39 @@ class AppState extends ChangeNotifier {
   AppTheme get theme => _theme;
   bool get isDarkMode => _theme == AppTheme.black;
 
+  /// Whether the device decides, until the reader picks a theme: light or dark,
+  /// as it is itself.
+  final ValueNotifier<bool> followsDeviceTheme = ValueNotifier(true);
+
+  static AppTheme get _deviceTheme =>
+      WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+          Brightness.dark
+      ? AppTheme.black
+      : AppTheme.white;
+
   void setTheme(AppTheme t) async {
-    _theme = t;
-    themeNotifier.value = _theme;
-    notifyListeners();
+    followsDeviceTheme.value = false;
+    _showTheme(t);
     final prefs = await _getPrefs();
-    await prefs.setString('theme', _theme.name);
+    await prefs.setString('theme', t.name);
+  }
+
+  void followDeviceTheme() async {
+    followsDeviceTheme.value = true;
+    _showTheme(_deviceTheme);
+    final prefs = await _getPrefs();
+    await prefs.remove('theme');
+  }
+
+  /// The device went from light to dark, or back, while the app is open.
+  void onDeviceBrightnessChanged() {
+    if (followsDeviceTheme.value) _showTheme(_deviceTheme);
+  }
+
+  void _showTheme(AppTheme t) {
+    _theme = t;
+    themeNotifier.value = t;
+    notifyListeners();
   }
 
   // ── Blur Mode ──────────────────────────────────────────────────────────────
@@ -727,7 +755,8 @@ class AppState extends ChangeNotifier {
       final chosen = AppLanguage.byCode(prefs.getString('lang'));
       _hasChosenLanguage = chosen != null;
       _lang = chosen ?? AppLanguage.ofDevice;
-      if (prefs.containsKey('theme')) {
+      followsDeviceTheme.value = !prefs.containsKey('theme');
+      if (!followsDeviceTheme.value) {
         final themeStr = prefs.getString('theme');
         try {
           _theme = AppTheme.values.firstWhere((t) => t.name == themeStr);
@@ -738,11 +767,7 @@ class AppState extends ChangeNotifier {
               : AppTheme.white;
         }
       } else {
-        final brightness =
-            WidgetsBinding.instance.platformDispatcher.platformBrightness;
-        _theme = brightness == Brightness.dark
-            ? AppTheme.black
-            : AppTheme.white;
+        _theme = _deviceTheme;
       }
       isBlurMode = prefs.getBool('blurMode') ?? false;
       blurModeNotifier.value = isBlurMode;

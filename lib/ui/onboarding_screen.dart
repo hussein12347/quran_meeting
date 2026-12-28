@@ -13,8 +13,9 @@ import 'widgets/meeting_guide.dart';
 import 'widgets/mic_bar.dart';
 import 'widgets/quran_words.dart';
 
-/// First-run introduction: language and theme, then what the app does, shown on
-/// the real bottom bar. Everything else is taught in place by the feature hints.
+/// First-run introduction: language and theme, how a meeting goes, and reciting,
+/// shown on the real bottom bar. Everything else is taught in place by the
+/// feature hints.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -49,7 +50,7 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   /// Stays the same while it is open, even if more is learnt meanwhile.
   final bool _canRecite = AppState.canRecite();
-  int get _count => _canRecite ? 5 : 4;
+  int get _count => _canRecite ? 3 : 2;
   static const Duration _colorChange = Duration(milliseconds: 600);
   final PageController _pages = PageController();
   int _index = 0;
@@ -71,37 +72,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       body: context.l10n.introWelcomeBody,
       extra: const _Choices(),
     ),
-    if (_canRecite)
-      _Slide(
-        art: const _ReciteArt(),
-        title: context.l10n.hintReciteTitle,
-        body: context.l10n.introReciteBody,
-      ),
-    _Slide(
-      art: const _HideArt(),
-      title: context.l10n.hintHideVersesTitle,
-      body: context.l10n.introHideBody,
-    ),
-    _Slide(
-      art: const _ListenArt(),
-      title: context.l10n.introListenTitle,
-      body: context.l10n.introListenBody,
-    ),
     _Slide(
       art: const MeetingDemo(),
       title: context.l10n.hintMeetingTitle,
       body: context.l10n.introMeetingBody,
       extra: const MeetingSteps(isBrief: true),
     ),
+    if (_canRecite)
+      _Slide(
+        art: const _ReciteArt(),
+        title: context.l10n.hintReciteTitle,
+        body: context.l10n.introReciteBody,
+      ),
   ];
 
   /// The two colours each page's gradient passes through.
   static List<(Color, Color)> _tints(ThemeColors c) => [
     (c.primary, c.secondary),
-    (c.green, c.cyan),
-    (c.indigo, c.primary),
-    (c.cyan, c.info),
     (c.primary, c.indigo),
+    (c.green, c.cyan),
   ];
 
   @override
@@ -358,14 +347,12 @@ class _Phone extends StatelessWidget {
   final FeatureHint? hint;
   final String? note;
   final bool isRecording;
-  final bool isBlur;
 
   const _Phone({
     this.colorOf,
     this.hint,
     this.note,
     this.isRecording = false,
-    this.isBlur = false,
   });
 
   static void _none() {}
@@ -451,7 +438,7 @@ class _Phone extends StatelessWidget {
                         isRecording: isRecording,
                         c: c,
                         onMic: _none,
-                        isBlur: isBlur,
+                        isBlur: false,
                         onToggleBlur: _none,
                         isTajweed: true,
                         onToggleTajweed: _none,
@@ -511,44 +498,6 @@ class _ReciteArt extends StatelessWidget {
             : i == 3
             ? c.warning
             : c.green,
-      ),
-    );
-  }
-}
-
-/// The eye hides the verses and each word returns as it is recited; then the
-/// tajweed button.
-class _HideArt extends StatelessWidget {
-  const _HideArt();
-
-  @override
-  Widget build(BuildContext context) => PlayOnce(
-    steps: 13,
-    builder: (step) => _Phone(
-      hint: step < 9 ? FeatureHint.hideVerses : FeatureHint.tajweed,
-      note: step < 9
-          ? context.l10n.hintHideVersesTitle
-          : context.l10n.hintTajweedTitle,
-      isRecording: true,
-      isBlur: step > 1,
-      colorOf: (i) => step <= 1 || i < step - 3 ? null : Colors.transparent,
-    ),
-  );
-}
-
-/// The surah name opens the voice search.
-class _ListenArt extends StatelessWidget {
-  const _ListenArt();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return PlayOnce(
-      steps: 6,
-      builder: (step) => _Phone(
-        hint: FeatureHint.voiceSearch,
-        note: context.l10n.hintVoiceSearchTitle,
-        colorOf: (i) => step > 0 && i < 4 ? c.primary : null,
       ),
     );
   }

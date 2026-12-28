@@ -2,7 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:the_great_quran/core/app_state.dart';
+import 'package:the_great_quran/ui/design/app_theme.dart';
+import 'package:the_great_quran/ui/zoom/zoom_palette.dart';
 
 double contrast(Color a, Color b) {
   final x = a.computeLuminance() + 0.05, y = b.computeLuminance() + 0.05;
@@ -35,6 +38,91 @@ double distance(Color p, Color q) {
 }
 
 void main() {
+  setUpAll(() => SharedPreferences.setMockInitialValues({}));
+
+  test('meetings: every ink reads on every surface, and none is harsh', () {
+    for (final surface in const [
+      ZoomPalette.stageBg, ZoomPalette.barBg, ZoomPalette.tileBg,
+      ZoomPalette.tileRaised, ZoomPalette.controlFill,
+    ]) {
+      for (final ink in const [
+        ZoomPalette.textPrimary, ZoomPalette.textSecondary, ZoomPalette.accent,
+        ZoomPalette.mushaf, ZoomPalette.speakingGreen, ZoomPalette.handAmber,
+        ZoomPalette.mutedRed,
+      ]) {
+        expect(
+          contrast(ink, surface),
+          inInclusiveRange(4.5, 15.5),
+          reason: '$ink on $surface',
+        );
+      }
+    }
+  });
+
+  test('meetings: every filled button can be read', () {
+    for (final fill in const [
+      ZoomPalette.accent, ZoomPalette.mushaf, ZoomPalette.speakingGreen,
+      ZoomPalette.handAmber, ZoomPalette.endRed, ZoomPalette.deepGreen,
+      ZoomPalette.deepAmber, ZoomPalette.controlFill,
+    ]) {
+      expect(
+        contrast(ZoomPalette.inkOn(fill), fill),
+        greaterThanOrEqualTo(4.5),
+        reason: '$fill',
+      );
+    }
+  });
+
+  test('meetings: a name reads on a tag over a white picture', () {
+    final tag = Color.alphaBlend(ZoomPalette.scrim, Colors.white);
+    expect(contrast(ZoomPalette.textPrimary, tag), greaterThanOrEqualTo(4.5));
+  });
+
+  test('people: initials read on every color, which follows the name', () {
+    for (final color in ZoomPalette.avatarColors) {
+      expect(contrast(Colors.white, color), greaterThanOrEqualTo(4.5));
+    }
+    Color of(String id, String name) =>
+        ZoomPalette.avatarColorFor(id: id, name: name);
+    expect(of('one', 'Yusuf'), of('another', ' yusuf '));
+    expect({for (int i = 0; i < 40; i++) of('$i', '')}, hasLength(8));
+  });
+
+  for (final theme in AppTheme.values) {
+    testWidgets('${theme.name}: the start page has the colors of the theme', (
+      tester,
+    ) async {
+      final c = AppState.colorsOf(theme);
+      late ZoomSurfaceColors z;
+      AppState.instance.setTheme(theme);
+      addTearDown(() => AppState.instance.setTheme(AppTheme.white));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppThemeBuilder.themeFor(theme, c, theme == AppTheme.black),
+          home: Builder(
+            builder: (context) {
+              z = ZoomSurfaceColors.of(context);
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      expect([z.bg, z.surface, z.text, z.accent], [
+        c.bg,
+        c.surface,
+        c.text,
+        c.primary,
+      ]);
+      expect(contrast(z.onAccent, z.accent), greaterThanOrEqualTo(4.5));
+      for (final ink in [z.text, z.accent]) {
+        expect(contrast(ink, z.tint), greaterThanOrEqualTo(4.5));
+      }
+      for (final ink in [z.sub, z.green, z.red, z.accent]) {
+        expect(contrast(ink, z.bg), greaterThanOrEqualTo(4.5));
+      }
+    });
+  }
+
   for (final theme in AppTheme.values) {
     final c = AppState.colorsOf(theme);
     final p = QuranHighlightPalette.fromTheme(

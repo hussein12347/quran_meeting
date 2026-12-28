@@ -85,8 +85,8 @@ class WeakConnectionBadge extends StatelessWidget {
     width: 24,
     height: 24,
     alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: Colors.black.withValues(alpha: 0.62),
+    decoration: const BoxDecoration(
+      color: ZoomPalette.scrim,
       shape: BoxShape.circle,
     ),
     child: Icon(

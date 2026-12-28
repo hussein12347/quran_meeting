@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quran_tarteel/quran_tarteel.dart'
     show MatchingStrictness;
@@ -58,6 +59,37 @@ void main() {
     expect(app.matchingStrictness, MatchingStrictness.strict);
     expect(app.currentMushafPage.value, 300);
     expect((app.lastSurah, app.lastAyah), (18, 40));
+  });
+
+  testWidgets('the theme follows the device until one is chosen', (
+    tester,
+  ) async {
+    final device = tester.platformDispatcher;
+    addTearDown(device.clearPlatformBrightnessTestValue);
+    void becomes(Brightness brightness) {
+      device.platformBrightnessTestValue = brightness;
+      app.onDeviceBrightnessChanged();
+    }
+
+    device.platformBrightnessTestValue = Brightness.dark;
+    await openWith({});
+    expect([app.theme, app.followsDeviceTheme.value], [AppTheme.black, true]);
+    becomes(Brightness.light);
+    expect(app.theme, AppTheme.white);
+
+    app.setTheme(AppTheme.sepia);
+    await tester.pump();
+    becomes(Brightness.dark);
+    expect([app.theme, app.followsDeviceTheme.value], [AppTheme.sepia, false]);
+    expect(prefs.getString('theme'), 'sepia');
+
+    app.followDeviceTheme();
+    await tester.pump();
+    expect([app.theme, app.followsDeviceTheme.value], [AppTheme.black, true]);
+    expect(prefs.containsKey('theme'), isFalse);
+
+    await openWith({'theme': 'white'});
+    expect([app.theme, app.followsDeviceTheme.value], [AppTheme.white, false]);
   });
 
   group('tajweed', () {

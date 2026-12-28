@@ -18,6 +18,7 @@ import 'package:the_great_quran/ui/zoom/person_picture.dart';
 import 'package:the_great_quran/ui/zoom/zoom_palette.dart';
 import 'package:the_great_quran/ui/zoom/zoom_session_screen.dart';
 import 'package:the_great_quran/ui/zoom/zoom_session_sheets.dart';
+import 'package:the_great_quran/ui/zoom/zoom_sheet_chrome.dart' show AlertDot;
 
 import 'fakes.dart';
 
@@ -257,6 +258,15 @@ void main() {
     await press(tester, find.text(to));
   }
 
+  /// On a phone the list of people is under More.
+  Future<void> openPeople(WidgetTester tester) async {
+    if (find.text(appL10n.roomPeople).evaluate().isEmpty) {
+      await press(tester, find.text(appL10n.homeMore));
+    }
+    await tester.ensureVisible(find.text(appL10n.roomPeople).last);
+    await press(tester, find.text(appL10n.roomPeople).last);
+  }
+
   Color edgeOf(WidgetTester tester, String name) {
     final edge = tester.widget<AnimatedContainer>(
       find.descendant(
@@ -275,7 +285,7 @@ void main() {
       put('yusuf', const MaglisPeerMeta(displayName: 'Yusuf', videoOn: true));
       await openRoom(tester);
       for (final name in ['Maryam', 'Yusuf', 'Umar']) {
-        expect(edgeOf(tester, name), Colors.transparent);
+        expect(edgeOf(tester, name), ZoomPalette.tileBorder);
       }
 
       final rebuilt = <String>{};
@@ -647,13 +657,14 @@ void main() {
       ]) {
         expect(find.text(text), findsOneWidget);
       }
+      // The reactions, the hand, and then everything else.
       final hand = tester.getRect(find.text('Raise hand'));
-      // Real Zoom Workplace puts Raise hand inline on the same top pill bar as reactions.
-      expect(hand.right, lessThan(tester.getRect(find.text('👍')).left));
+      expect(hand.top, greaterThan(tester.getRect(find.text('👍')).bottom));
       expect(
         hand.bottom,
         lessThan(tester.getRect(find.text('Send invite')).top),
       );
+      expect(find.text('People'), findsOneWidget);
 
       await press(tester, find.text('Raise hand'));
       expect(maglis.handRaised, isTrue);
@@ -677,11 +688,158 @@ void main() {
     });
   });
 
+  testWidgets('the bar below has the six buttons of a phone, in this order', (
+    tester,
+  ) async {
+    meeting(['Yusuf']);
+    for (final (isHost, last) in [(true, 'End'), (false, 'Leave')]) {
+      maglis.showSessionForTesting(null);
+      meeting(['Yusuf'], isHost: isHost);
+      await openRoom(tester, size: smallPhone);
+      final places = [
+        for (final label in ['Mute', 'Video', 'Mushaf', 'Chat', 'More', last])
+          tester.getCenter(find.text(label)),
+      ];
+      expect(places.map((p) => p.dy).toSet(), hasLength(1));
+      expect(
+        [for (final p in places) p.dx],
+        [for (final p in places) p.dx]..sort(),
+      );
+      await press(tester, find.text(last));
+      expect(find.byType(ZoomEndLeaveSheet), findsOneWidget);
+      expect(
+        find.text('End meeting for all'),
+        isHost ? findsOneWidget : findsNothing,
+      );
+      await closeRoom(tester);
+    }
+  });
+
+  testWidgets('a raised hand is marked on More, and on People in there', (
+    tester,
+  ) async {
+    meeting(['Yusuf']);
+    await openRoom(tester);
+    expect(find.byType(AlertDot), findsNothing);
+    put('yusuf', const MaglisPeerMeta(displayName: 'Yusuf', handRaised: true));
+    await settle(tester);
+    expect(find.byType(AlertDot), findsOneWidget);
+    await press(tester, find.text('More'));
+    expect(find.byType(AlertDot), findsNWidgets(2));
+    await closeRoom(tester);
+  });
+
+  group('alone', () {
+    final friends = MaglisFriends.instance;
+    tearDown(friends.showForTesting);
+
+    void three({FriendCall? call}) => friends.showForTesting(
+      friends: [
+        MaglisFriend(id: 'a1', name: 'Ali'),
+        MaglisFriend(id: 'b2', name: 'Bilal'),
+        MaglisFriend(id: 'c3', name: 'Zaynab'),
+      ],
+      online: {'a1', 'b2'},
+      inMeeting: {'b2'},
+      call: call,
+    );
+
+    testWidgets('it offers whom we can call now, and the link', (tester) async {
+      three();
+      meeting([]);
+      await openRoom(tester);
+      expect(find.text("You're the only one here"), findsOneWidget);
+      expect(find.text('Ali'), findsOneWidget);
+      expect(find.text('Bilal'), findsNothing, reason: 'in another meeting');
+      expect(find.text('Zaynab'), findsNothing, reason: 'away');
+      expect(find.text('Ring'), findsOneWidget);
+      expect(find.textContaining('49882'), findsOneWidget);
+      expect(find.text('Invite'), findsOneWidget);
+
+      ZoomSolidButton ring() => tester.widget(
+        find.ancestor(
+          of: find.text('Ring'),
+          matching: find.byType(ZoomSolidButton),
+        ),
+      );
+      expect(ring().onPressed, isNotNull);
+      three(
+        call: FriendCall(
+          'x',
+          friends.friends.first,
+          '49882',
+          FriendCallState.ringingThere,
+        ),
+      );
+      await settle(tester);
+      expect(ring().onPressed, isNull, reason: 'one call at a time');
+      await closeRoom(tester);
+    });
+
+    testWidgets('closed, it stays closed in this meeting', (tester) async {
+      three();
+      meeting([]);
+      await openRoom(tester);
+      final before = areaOf(tester, 'Maryam');
+      await press(tester, find.byTooltip('Close'));
+      expect(find.text('Ring'), findsNothing);
+      expect(areaOf(tester, 'Maryam'), greaterThan(before));
+      // Also after a look into the Mushaf.
+      await closeRoom(tester);
+      await openRoom(tester);
+      expect(find.text('Ring'), findsNothing);
+      await closeRoom(tester);
+
+      maglis.showSessionForTesting(null);
+      meeting([]);
+      await openRoom(tester);
+      expect(find.text('Ring'), findsOneWidget);
+      put('yusuf', const MaglisPeerMeta(displayName: 'Yusuf'));
+      await settle(tester);
+      expect(find.text('Ring'), findsNothing, reason: 'somebody came');
+      await closeRoom(tester);
+    });
+
+    testWidgets('it fits in every language, also with large text', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      three();
+      meeting([]);
+      for (final size in const [Size(320, 568), Size(640, 360), phone, wide]) {
+        for (final lang in AppLanguage.values) {
+          for (final textScale in [1.0, 2.0]) {
+            app.setLanguage(lang);
+            await openRoom(tester, size: size, textScale: textScale);
+            final reason = '${lang.name} $size $textScale';
+            expect(tester.takeException(), isNull, reason: reason);
+            final me = tester.getRect(tileOf('Maryam'));
+            final panel = tester.getRect(find.byType(MeetingLinkField));
+            expect(me.overlaps(panel), isFalse, reason: reason);
+            expect(me.shortestSide, greaterThan(100), reason: reason);
+            if (lang.name == 'en' || lang.name == 'ar') {
+              await shoot(
+                tester,
+                'alone_${size.width.toInt()}_${lang.name}_$textScale',
+              );
+              await expectLater(
+                tester,
+                meetsGuideline(labeledTapTargetGuideline),
+              );
+            }
+          }
+        }
+      }
+      await closeRoom(tester);
+      semantics.dispose();
+    });
+  });
+
   testWidgets('the host mutes one person in the list', (tester) async {
     meeting(['Yusuf', 'Umar']);
     put('umar', const MaglisPeerMeta(displayName: 'Umar', micMuted: true));
     await openRoom(tester);
-    await press(tester, find.text('People'));
+    await openPeople(tester);
     final mute = find.byTooltip('Mute');
     expect(mute, findsOneWidget, reason: 'not Umar, who is, and not us');
     expect(find.byTooltip('Remove from meeting'), findsNWidgets(2));
@@ -694,7 +852,7 @@ void main() {
     maglis.showSessionForTesting(null);
     meeting(['Yusuf', 'Umar'], isHost: false);
     await openRoom(tester);
-    await press(tester, find.text('People'));
+    await openPeople(tester);
     expect(find.byTooltip('Mute'), findsNothing);
     await closeRoom(tester);
   });
@@ -873,7 +1031,7 @@ void main() {
     await check();
     await tester.tapAt(const Offset(180, 20));
     await settle(tester);
-    await press(tester, find.text('People'));
+    await openPeople(tester);
     await check();
     await closeRoom(tester);
     semantics.dispose();
@@ -909,7 +1067,7 @@ void main() {
           expect(tester.takeException(), isNull, reason: '$reason menu');
           await tester.tapAt(const Offset(2, 2));
           await settle(tester);
-          await press(tester, find.text(l10n.roomPeople));
+          await openPeople(tester);
           expect(tester.takeException(), isNull, reason: '$reason people');
           await closeRoom(tester);
           maglis.showSessionForTesting(null);
@@ -969,7 +1127,7 @@ void main() {
         await shot('more');
         await tester.tapAt(const Offset(180, 20));
         await settle(tester);
-        await press(tester, find.text(l10n.roomPeople));
+        await openPeople(tester);
         await shot('people');
         await closeRoom(tester);
 

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
 import '../../maglis/maglis.dart';
+import '../design/system_bars.dart';
 import '../design/ui_style.dart';
 import 'person_picture.dart';
 import 'video_toggle.dart';
@@ -166,7 +167,10 @@ class MeetingStrip extends StatelessWidget {
                 icon: isMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
                 label: isMuted ? l10n.meetingUnmute : l10n.meetingMute,
                 isOff: isMuted,
-                onTap: () => unawaited(maglis.toggleMic()),
+                onTap: () {
+                  UiTouch.tick();
+                  unawaited(maglis.toggleMic());
+                },
               ),
               _StripButton(
                 icon: hasVideo
@@ -270,11 +274,11 @@ class _Face extends StatelessWidget {
     final (IconData, Color, String)? mark = person.isReciting
         ? (
             Icons.menu_book_rounded,
-            ZoomPalette.mushafTealDeep,
+            ZoomPalette.deepGreen,
             l10n.roomReciting,
           )
         : person.handRaised
-        ? (Icons.back_hand_rounded, ZoomPalette.orangeDeep, l10n.roomRaiseHand)
+        ? (Icons.back_hand_rounded, ZoomPalette.deepAmber, l10n.roomRaiseHand)
         : person.micMuted
         ? (Icons.mic_off_rounded, ZoomPalette.endRed, l10n.meetingAudioMuted)
         : null;

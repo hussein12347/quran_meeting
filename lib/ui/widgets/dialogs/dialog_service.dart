@@ -11,7 +11,6 @@ import 'app_picker_dialogs.dart';
 import 'error_detail_dialog.dart';
 import 'voice_search_dialog.dart';
 import '../../feature_hints.dart';
-import '../../meeting_screen.dart';
 import 'settings_sheet.dart';
 import 'surah_picker_sheet.dart';
 import 'tajweed_rules_dialog.dart';
@@ -108,22 +107,12 @@ abstract final class DialogService {
   static Future<void> showTajweedSettings(BuildContext context) =>
       TajweedRulesDialog.show(context);
 
-  /// Optional override wired by the Zoom Meeting-First shell so tapping the
-  /// meeting button inside Natlu's Mushaf dock opens the Zoom session/home UI.
-  static void Function(BuildContext context, {String? initialCode})?
-      onOpenMeetingOverride;
+  /// Goes from the Mushaf to the meeting, or to the start page where one is
+  /// joined with [initialCode]. Set by the one who changes the screens.
+  static void Function({String? initialCode})? onOpenMeeting;
 
-  static Future<void> showMaglisEntry(
-    BuildContext context, {
-    String? initialCode,
-  }) async {
-    final override = onOpenMeetingOverride;
-    if (override != null) {
-      override(context, initialCode: initialCode);
-      return;
-    }
-    return MeetingScreen.open(context, initialCode: initialCode);
-  }
+  static void showMeeting({String? initialCode}) =>
+      onOpenMeeting?.call(initialCode: initialCode);
 
   static Future<void> showSurahPicker(
     BuildContext context, {

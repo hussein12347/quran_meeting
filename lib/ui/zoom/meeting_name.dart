@@ -116,13 +116,14 @@ class _NameDialogState extends State<_NameDialog> {
         ValueListenableBuilder(
           valueListenable: _name,
           builder: (context, _, _) => ZoomSolidButton(
-            backgroundColor: ZoomPalette.blue,
+            backgroundColor: context.colors.primary,
+            foregroundColor: context.colors.onPrimary,
             borderRadius: BorderRadius.circular(10),
             minHeight: 40,
             onPressed: _canSave ? _save : null,
             child: Text(
               l10n.save,
-              style: UiType.button(Colors.white, size: 14),
+              style: UiType.button(context.colors.onPrimary, size: 14),
             ),
           ),
         ),

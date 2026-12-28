@@ -8,9 +8,7 @@ import 'package:the_great_quran/core/app_state.dart';
 import 'package:the_great_quran/l10n/l10n.dart';
 import 'package:the_great_quran/ui/design/app_theme.dart';
 import 'package:the_great_quran/ui/feature_hints.dart';
-import 'package:the_great_quran/ui/meeting_screen.dart';
 import 'package:the_great_quran/ui/onboarding_screen.dart';
-import 'package:the_great_quran/ui/widgets/dialogs/app_guide_dialogs.dart';
 import 'package:the_great_quran/ui/widgets/dialogs/app_picker_dialogs.dart'
     show themeName;
 import 'package:the_great_quran/ui/widgets/dialogs/dialog_base.dart';
@@ -68,16 +66,20 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('the introduction ends on how a meeting goes', (tester) async {
+  testWidgets('the introduction shows a meeting, then reciting', (
+    tester,
+  ) async {
     await tester.pumpWidget(page(OnboardingScreen.showIfNeeded));
     await tester.tap(find.text('open'));
     await run(tester, 2);
-    for (int i = 0; i < 4; i++) {
-      await tester.tap(find.text('Next'));
-      await run(tester, 2);
-    }
+    await tester.tap(find.text('Next'));
+    await run(tester, 2);
     expect(find.byType(MeetingDemo), findsOneWidget);
     expect(find.text('One recites, everyone follows'), findsOneWidget);
+    await run(tester, 12);
+    await tester.tap(find.text('Next'));
+    await run(tester, 2);
+    expect(find.text(appL10n.introReciteBody), findsOneWidget);
     await run(tester, 12);
     await tester.tap(find.text(appL10n.introStart));
     await run(tester, 2);
@@ -197,20 +199,6 @@ void main() {
     hints.dismiss();
   });
 
-  testWidgets('the tip in the meeting sheet opens the explanation', (
-    tester,
-  ) async {
-    await tester.pumpWidget(page(MeetingScreen.open));
-    await tester.tap(find.text('open'));
-    await run(tester, 3);
-    await tester.tap(find.text('How it works'));
-    await run(tester, 14);
-    expect(find.byType(MaglisExplanationDialog), findsOneWidget);
-    await tester.tap(find.text('Got it'));
-    await run(tester, 2);
-    expect(find.byType(MaglisExplanationDialog), findsNothing);
-  });
-
   test('the guide lists every hint that floats over the page', () {
     // A new hint has to be put in one of the guide's sections.
     final listed = {
@@ -219,9 +207,7 @@ void main() {
     };
     expect(listed, {
       for (final hint in FeatureHint.values)
-        if (hint.place != HintPlace.surahSheet &&
-            hint.place != HintPlace.meetingSheet)
-          hint,
+        if (hint.place != HintPlace.surahSheet) hint,
     });
   });
 
@@ -263,19 +249,11 @@ void main() {
         for (final (name, open) in <(String, void Function(BuildContext))>[
           ('intro', OnboardingScreen.show),
           ('guide', FeatureGuideSheet.show),
-          ('meeting', MeetingScreen.open),
-          (
-            'explanation',
-            (context) => showDialog<void>(
-              context: context,
-              builder: (_) => const MaglisExplanationDialog(),
-            ),
-          ),
         ]) {
           await tester.pumpWidget(page(open));
           await tester.tap(find.text('open'));
           await run(tester, 2);
-          for (int i = 0; i < (name == 'intro' ? 4 : 0); i++) {
+          for (int i = 0; i < (name == 'intro' ? 2 : 0); i++) {
             await tester.tap(find.text(appL10n.next));
             await run(tester, 2);
             expect(tester.takeException(), isNull, reason: '$name $language');

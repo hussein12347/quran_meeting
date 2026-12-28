@@ -4,14 +4,14 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
 import '../../maglis/maglis.dart';
+import '../design/system_bars.dart';
 import '../design/ui_style.dart';
 import 'person_picture.dart';
 import 'video_toggle.dart';
 import 'zoom_palette.dart';
 import 'zoom_sheet_chrome.dart';
 
-/// Authentic Zoom floating window shown over the open Mushaf during a live
-/// meeting. Shows the active speaker/reciter with quick Mute, Video, Collapse,
+/// The floating window over the open Mushaf during a meeting. Shows the active speaker/reciter with quick Mute, Video, Collapse,
 /// and Return (Hide Mushaf) controls, and snaps neatly to screen edges on drag.
 class ZoomPipOverlay extends StatefulWidget {
   final VoidCallback onExpand;
@@ -91,7 +91,10 @@ class _ZoomPipOverlayState extends State<ZoomPipOverlay> {
                 height: cardH,
                 onExpand: widget.onExpand,
                 onCollapse: () => setState(() => _collapsed = true),
-                onToggleMic: () => unawaited(maglis.toggleMic()),
+                onToggleMic: () {
+                  UiTouch.tick();
+                  unawaited(maglis.toggleMic());
+                },
                 onToggleVideo: () => unawaited(toggleVideoOrTell(context)),
                 onBringEveryone: widget.onBringEveryone,
               );
@@ -186,12 +189,12 @@ class _CollapsedPill extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(
-          color: ZoomPalette.chromeBar.withValues(alpha: 0.96),
+          color: ZoomPalette.barGlass,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: isReciting
                 ? ZoomPalette.speakingGreen
-                : Colors.white.withValues(alpha: 0.2),
+                : ZoomPalette.tileBorder,
             width: isReciting ? 1.8 : 1,
           ),
           boxShadow: [
@@ -217,13 +220,13 @@ class _CollapsedPill extends StatelessWidget {
             Icon(
               micMuted ? Icons.mic_off_rounded : Icons.videocam_rounded,
               size: 15,
-              color: micMuted ? ZoomPalette.mutedRed : Colors.white,
+              color: micMuted ? ZoomPalette.mutedRed : ZoomPalette.textPrimary,
             ),
             const SizedBox(width: 4),
             Text(
               '$count',
               style: const TextStyle(
-                color: Colors.white,
+                color: ZoomPalette.textPrimary,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
@@ -237,7 +240,7 @@ class _CollapsedPill extends StatelessWidget {
                 child: Icon(
                   Icons.open_in_full_rounded,
                   size: 15,
-                  color: ZoomPalette.blueBright,
+                  color: ZoomPalette.accent,
                   semanticLabel: context.l10n.dockBackToMeeting,
                 ),
               ),
@@ -251,7 +254,7 @@ class _CollapsedPill extends StatelessWidget {
                 child: Icon(
                   Icons.visibility_outlined,
                   size: 15,
-                  color: Colors.white70,
+                  color: ZoomPalette.textPrimary,
                   semanticLabel: context.l10n.dockShow,
                 ),
               ),
@@ -301,7 +304,7 @@ class _ExpandedPipCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: ZoomPalette.tileBg,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+          border: Border.all(color: ZoomPalette.tileBorder),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.5),
@@ -345,7 +348,7 @@ class _ExpandedPipCard extends StatelessWidget {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.62),
+                            color: ZoomPalette.scrim,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Row(
@@ -363,8 +366,8 @@ class _ExpandedPipCard extends StatelessWidget {
                               Text(
                                 '$count',
                                 style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
+                                  color: ZoomPalette.textPrimary,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -401,7 +404,7 @@ class _ExpandedPipCard extends StatelessWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.68),
+                          color: ZoomPalette.scrim,
                           borderRadius: BorderRadius.circular(5),
                         ),
                         child: Text(
@@ -409,8 +412,8 @@ class _ExpandedPipCard extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
+                            color: ZoomPalette.textPrimary,
+                            fontSize: 11,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -432,7 +435,7 @@ class _ExpandedPipCard extends StatelessWidget {
             // Zoom PiP quick controls: Hide Mushaf / Return + Mute + Video
             Container(
               height: 44,
-              color: ZoomPalette.chromeBar,
+              color: ZoomPalette.barBg,
               padding: const EdgeInsets.symmetric(horizontal: 2),
               child: Row(
                 children: [
@@ -449,7 +452,7 @@ class _ExpandedPipCard extends StatelessWidget {
                             children: [
                               const Icon(
                                 Icons.open_in_full_rounded,
-                                color: ZoomPalette.blueBright,
+                                color: ZoomPalette.accent,
                                 size: 13,
                               ),
                               const SizedBox(width: 4),
@@ -457,8 +460,8 @@ class _ExpandedPipCard extends StatelessWidget {
                                 context.l10n.roomReturn,
                                 textScaler: TextScaler.noScaling,
                                 style: UiType.display(
-                                  ZoomPalette.blueBright,
-                                  size: 11.5,
+                                  ZoomPalette.accent,
+                                  size: 12,
                                 ),
                               ),
                             ],
@@ -470,7 +473,7 @@ class _ExpandedPipCard extends StatelessWidget {
                   Container(
                     width: 1,
                     height: 16,
-                    color: Colors.white.withValues(alpha: 0.14),
+                    color: ZoomPalette.tileBorder,
                   ),
                   InkWell(
                     onTap: onToggleMic,
@@ -490,7 +493,7 @@ class _ExpandedPipCard extends StatelessWidget {
                             : context.l10n.meetingMute,
                         color: localMicMuted
                             ? ZoomPalette.mutedRed
-                            : Colors.white,
+                            : ZoomPalette.textPrimary,
                       ),
                     ),
                   ),
@@ -511,7 +514,7 @@ class _ExpandedPipCard extends StatelessWidget {
                             ? context.l10n.roomStopVideo
                             : context.l10n.roomStartVideo,
                         color: localVideoOn
-                            ? Colors.white
+                            ? ZoomPalette.textPrimary
                             : ZoomPalette.mutedRed,
                       ),
                     ),
@@ -538,11 +541,16 @@ class _CardButton extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(6, 6, 6, 18),
     child: Container(
       padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.62),
+      decoration: const BoxDecoration(
+        color: ZoomPalette.scrim,
         shape: BoxShape.circle,
       ),
-      child: Icon(icon, color: Colors.white, size: 14, semanticLabel: label),
+      child: Icon(
+        icon,
+        color: ZoomPalette.textPrimary,
+        size: 14,
+        semanticLabel: label,
+      ),
     ),
   );
 }

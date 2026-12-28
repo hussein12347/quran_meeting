@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,12 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:the_great_quran/core/app_state.dart';
 import 'package:the_great_quran/core/surah_names.dart';
 import 'package:the_great_quran/l10n/l10n.dart';
-import 'package:the_great_quran/maglis/network/maglis_config.dart';
-import 'package:the_great_quran/maglis/network/maglis_platform.dart';
 import 'package:the_great_quran/maglis/maglis_controller.dart';
 import 'package:the_great_quran/ui/design/app_theme.dart';
 import 'package:the_great_quran/ui/feature_hints.dart';
-import 'package:the_great_quran/ui/meeting_screen.dart';
 import 'package:the_great_quran/ui/onboarding_screen.dart';
 import 'package:the_great_quran/ui/splash_screen.dart';
 import 'package:the_great_quran/ui/widgets/dialogs/dialog_service.dart';
@@ -167,7 +162,7 @@ void main() {
       await tester.tap(find.text(AppLanguage.ar.nativeName));
       await tester.pumpAndSettle();
       expect(find.text('اجتماع القرآن'), findsOneWidget);
-      for (int i = 0; i < 4; i++) {
+      for (int i = 0; i < 2; i++) {
         await tester.tap(find.text('التالي'));
         // The recording waveform in the demo never settles.
         await tester.pump(const Duration(milliseconds: 400));
@@ -194,184 +189,24 @@ void main() {
   });
 
   group('meeting', () {
-    test('finds the code in links, invitations and any numerals', () {
-      for (final (raw, code) in [
-        ('49882', '49882'),
-        ('49 882', '49882'),
-        ('٤٩٨٨٢', '49882'),
-        ('۴۹۸۸۲', '49882'),
-        ('৪৯৮৮২', '49882'),
-        ('४९८८२', '49882'),
-        ('Join me, code: 49882.', '49882'),
-        ('', null),
-        ('1234', null),
-        ('123456', null),
-      ]) {
-        expect(extractMeetingCode(raw), code, reason: raw);
-      }
-    });
-
-    group('while the sheet is open', () {
+    group('who comes and goes', () {
       final maglis = MaglisController.instance;
-      late FakeNetwork net;
-
-      // Kept once loaded, on the clock of the test that loaded it.
-      setUp(MaglisConfig.forgetForTesting);
 
       MaglisActiveSession meeting() => MaglisActiveSession(
             roomCode: '49882',
             localPeerId: 'me',
-            net: net = FakeNetwork(),
+            net: FakeNetwork(),
             page: 1,
             cursor: (surah: 1, ayah: 1, word: null),
           );
 
       tearDown(() {
-        app.dismissBanner();
         maglis
           ..onPeerJoined = null
           ..onPeerLeft = null
           ..showSessionForTesting(null);
         MaglisController.now = () => DateTime.now().millisecondsSinceEpoch;
       });
-
-      testWidgets('it counts and tells who comes and goes', (tester) async {
-        final session = meeting();
-        maglis
-          ..onPeerJoined = app.showMaglisPeerJoinedBanner
-          ..onPeerLeft = app.showMaglisPeerLeftBanner
-          ..showSessionForTesting(session);
-        await tester.pumpWidget(page(MeetingScreen.open));
-        await tester.tap(find.text('open'));
-        await tester.pumpAndSettle();
-        expect(find.text('1/4'), findsOneWidget);
-        final code = tester.getTopLeft(find.text('49882'));
-
-        net.participantCount = 2;
-        maglis
-          ..peerJoinedForTesting()
-          ..showSessionForTesting(session);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-        final joined = find.text('Someone joined the meeting');
-        expect(find.text('2/4'), findsOneWidget);
-        expect(joined.hitTestable(), findsOneWidget);
-        expect(tester.getBottomLeft(joined).dy, lessThan(code.dy));
-        expect(tester.getTopLeft(find.text('49882')), code,
-            reason: 'the sheet itself stays where it is');
-
-        await tester.tap(joined);
-        await tester.pumpAndSettle();
-        expect(joined, findsNothing);
-
-        net.participantCount = 1;
-        maglis.peerLeftForTesting('other');
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-        expect(find.text('1/4'), findsOneWidget);
-        expect(
-          find.text('Someone left the meeting').hitTestable(),
-          findsOneWidget,
-        );
-        await tester.pump(const Duration(seconds: 4));
-        await tester.pumpAndSettle();
-        expect(find.text('Someone left the meeting'), findsNothing);
-      });
-
-      testWidgets('it warns of a weak connection', (tester) async {
-        final session = meeting();
-        maglis.showSessionForTesting(session);
-        await tester.pumpWidget(page(MeetingScreen.open));
-        await tester.tap(find.text('open'));
-        await tester.pumpAndSettle();
-        expect(find.text('Retry'), findsNothing);
-        net.hasTrouble = true;
-        maglis.showSessionForTesting(session);
-        await tester.pump();
-        expect(find.text('Retry'), findsOneWidget);
-      });
-
-      testWidgets('the link opened last replaces the one being tried', (
-        tester,
-      ) async {
-        final tried = <bool>[];
-        void follow() {
-          final isTrying = maglis.isJoining;
-          if (isTrying != (tried.lastOrNull ?? false)) tried.add(isTrying);
-        }
-
-        maglis.sessionListenable.addListener(follow);
-        addTearDown(() => maglis.sessionListenable.removeListener(follow));
-        Future<void> openLink(String code) async {
-          await tester.pumpWidget(
-            page((context) => MeetingScreen.open(context, initialCode: code)),
-          );
-          await tester.tap(find.text('open'));
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 500));
-        }
-
-        Future<void> close() async {
-          Navigator.of(tester.element(find.byType(MeetingScreen))).pop();
-          await tester.pump();
-          await tester.pump(const Duration(seconds: 1));
-        }
-
-        await openLink('00001');
-        expect(tried, [true]);
-        await close();
-        await openLink('00001');
-        expect(tried, [true], reason: 'the same one just goes on');
-        await close();
-        await openLink('00002');
-        expect(tried, [true, false, true]);
-
-        await tester.pump(const Duration(seconds: 10));
-        await tester.pumpAndSettle();
-        expect(maglis.isStarting, isFalse);
-      });
-
-      testWidgets('closed and opened again, it still knows it is starting', (
-        tester,
-      ) async {
-        int starts = 0;
-        final gate = Completer<void>();
-        maglis.onPrepareSession = () {
-          starts++;
-          return gate.future;
-        };
-        addTearDown(() => maglis.onPrepareSession = null);
-        await tester.pumpWidget(page(MeetingScreen.open));
-        Future<void> open() async {
-          await tester.tap(find.text('open'));
-          await tester.pump();
-          await tester.pump(const Duration(seconds: 1));
-        }
-
-        await open();
-        await tester.tap(find.text('New meeting'));
-        await tester.pump(const Duration(milliseconds: 100));
-        expect(maglis.isStarting, isTrue);
-        expect(starts, 1);
-        Navigator.of(tester.element(find.byType(MeetingScreen))).pop();
-        await tester.pump();
-        await tester.pump(const Duration(seconds: 1));
-        expect(find.byType(MeetingScreen), findsNothing);
-
-        await open();
-        expect(find.byType(CircularProgressIndicator), findsOneWidget);
-        expect(await maglis.startSession(), isFalse);
-        expect(starts, 1);
-
-        // Leaving meanwhile ends the start and opens the buttons again.
-        unawaited(maglis.leaveSession());
-        gate.complete();
-        await tester.pump(const Duration(seconds: 5));
-        await tester.pumpAndSettle();
-        expect(maglis.isStarting, isFalse);
-        expect(maglis.inSession, isFalse);
-        expect(find.byType(CircularProgressIndicator), findsNothing);
-      }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
       test('those already in the room are no news to who joins it', () {
         int time = 1000000, told = 0;
@@ -392,73 +227,6 @@ void main() {
       });
     });
 
-    testWidgets('live sheet keeps its four controls and the hide button', (
-      tester,
-    ) async {
-      final taps = <String>[];
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: MeetingSessionSheet(
-              onHide: () => taps.add('hide'),
-              onLeave: () async => taps.add('leave'),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final row = [
-        // Without a running meeting the mic is off, so its button turns it on.
-        for (final label in ['Unmute', 'Invite', 'Leave'])
-          tester.getCenter(find.text(label)),
-      ];
-      expect(row[0].dx < row[1].dx && row[1].dx < row[2].dx, isTrue);
-      expect(row[0].dy, row[2].dy);
-      await tester.tap(find.text('Hide'));
-      await tester.tap(find.text('Leave'));
-      await tester.pumpAndSettle();
-      expect(taps, ['hide', 'leave']);
-    });
-
-    testWidgets('the speaker is on, and its button stays the same when off', (
-      tester,
-    ) async {
-      for (final name in ['Event', 'Method']) {
-        final channel = MethodChannel('FlutterWebRTC.$name');
-        final messenger = tester.binding.defaultBinaryMessenger;
-        messenger.setMockMethodCallHandler(channel, (_) async => null);
-        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-      }
-      addTearDown(tester.view.reset);
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(320, 568);
-      for (final lang in AppLanguage.values) {
-        setLanguage(lang);
-        await tester.pumpWidget(
-          MaterialApp(
-            key: UniqueKey(),
-            home: Scaffold(
-              body: MeetingSessionSheet(onHide: () {}, onLeave: () async {}),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull, reason: lang.name);
-        final button = find.text(appL10n.meetingSpeaker);
-        for (final isOn in [true, false, true]) {
-          expect(MaglisPlatform.isSpeakerOn, isOn);
-          expect(button, findsOneWidget);
-          expect(find.byIcon(Icons.volume_up_outlined), findsOneWidget);
-          if (isOn && tester.any(find.byKey(const ValueKey('toast')))) {
-            fail('the lit button says it already');
-          }
-          await tester.tap(button);
-          await tester.pumpAndSettle();
-        }
-        await tester.tap(button);
-        await tester.pump(const Duration(seconds: 4));
-      }
-    });
   });
 
   group('bottom bar', () {
@@ -576,7 +344,7 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: InlineHint(
-              FeatureHint.startOrJoin,
+              FeatureHint.searchBySpeaking,
               key: UniqueKey(),
               padding: EdgeInsets.zero,
             ),
@@ -584,7 +352,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      return find.text(FeatureHint.startOrJoin.body(appL10n)).evaluate().isNotEmpty;
+      return find.text(FeatureHint.searchBySpeaking.body(appL10n)).evaluate().isNotEmpty;
     }
 
     for (int i = 0; i < 5; i++) {
@@ -732,7 +500,6 @@ void main() {
     final screens = <String, void Function(BuildContext)>{
       'settings': DialogService.showSettings,
       'guide': FeatureGuideSheet.show,
-      'meeting': MeetingScreen.open,
       'onboarding': OnboardingScreen.show,
       'tajweed': TajweedRulesDialog.show,
       'surahs': (context) => showModalBottomSheet<void>(

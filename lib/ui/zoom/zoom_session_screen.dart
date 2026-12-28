@@ -6,10 +6,11 @@ import 'package:flutter/services.dart';
 
 import '../../core/app_state.dart';
 import '../../core/highlighting_controller.dart';
-import '../../core/maglis_link_service.dart';
 import '../../l10n/l10n.dart';
 import '../../maglis/maglis.dart';
+import '../design/system_bars.dart';
 import '../design/ui_style.dart';
+import 'alone_stage.dart';
 import 'person_picture.dart';
 import 'room_door.dart';
 import 'video_toggle.dart';
@@ -18,14 +19,16 @@ import 'zoom_prejoin_sheets.dart' show meetingCodeText;
 import 'zoom_session_sheets.dart';
 import 'zoom_sheet_chrome.dart';
 
-/// Zoom Meeting window for Quran Meeting:
-/// - Warm eye-comfort dark stage with floating top & bottom bars
-/// - Tap stage to toggle chrome visibility, hold a person to pin them
-/// - Meeting title + elapsed clock + red End/Leave button
-/// - Two people on a phone: the other one large, we in a corner. Otherwise the
+/// The meeting, laid out like Zoom's window since its redesign of December 2025:
+/// - a dark stage between two bars, which a tap hides, and holding a person
+///   opens what can be done with them
+/// - above: making it small, the title with the code and the time, the camera
+///   and the speaker
+/// - below: Mute, Video, the Mushaf, Chat, More and Leave; everything else is
+///   under More, the list of people too
+/// - two people on a phone: the other one large, we in a corner. Otherwise the
 ///   gallery, or on request one person large (speaker view)
-/// - Zoom bottom toolbar with emerald Mushaf button in the Share slot
-/// - Zoom Desktop 3-zone toolbar on wide screens (>= 768px)
+/// - on wide screens (from 768 px) three zones like Zoom on a computer
 class ZoomSessionScreen extends StatefulWidget {
   final VoidCallback onOpenMushaf;
 
@@ -51,7 +54,6 @@ class ZoomSessionScreen extends StatefulWidget {
 class _ZoomSessionScreenState extends State<ZoomSessionScreen> {
   final _choices = _RoomChoices.instance;
   bool _chromeVisible = true;
-  bool _inviteDismissed = false;
   Timer? _autoHideTimer;
   static const _autoHideDelay = Duration(seconds: 5);
 
@@ -142,7 +144,7 @@ class _ZoomSessionScreenState extends State<ZoomSessionScreen> {
       IconData icon,
       String label,
       VoidCallback action, {
-      Color color = Colors.white,
+      Color color = ZoomPalette.textPrimary,
     }) => PopupMenuItem(
       value: action,
       child: Row(
@@ -226,12 +228,11 @@ class _ZoomSessionScreenState extends State<ZoomSessionScreen> {
       );
     }
     if (people.length < 2) {
-      return _AloneStage(
-        me: people.firstOrNull,
-        tile: _tile,
-        showInvite: !_inviteDismissed,
-        onDismissInvite: () => setState(() => _inviteDismissed = true),
-      );
+      final me = people.firstOrNull;
+      if (me == null) return const SizedBox.shrink();
+      return _choices.isInviteClosed
+          ? _tile(me)
+          : AloneStage(me: _tile(me), onClose: _choices.closeInvite);
     }
     if (!isSpeakerView) {
       return _GalleryStage(people, tile: _tile, isDesktopWide: isDesktopWide);
@@ -281,7 +282,10 @@ class _ZoomSessionScreenState extends State<ZoomSessionScreen> {
     final maglis = MaglisController.instance;
     final bool isDesktopWide = MediaQuery.sizeOf(context).width >= 768;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: SystemBars.style(
+        isDark: true,
+        below: _chromeVisible ? ZoomPalette.barBg : ZoomPalette.stageBg,
+      ),
       child: Material(
         color: ZoomPalette.stageBg,
         child: ListenableBuilder(
@@ -338,7 +342,10 @@ class _ZoomSessionScreenState extends State<ZoomSessionScreen> {
               child: Focus(
                 autofocus: true,
                 child: ColoredBox(
-                  color: ZoomPalette.stageBg,
+                  // Behind the system bars, too, as if ours went on there.
+                  color: _chromeVisible
+                      ? ZoomPalette.barBg
+                      : ZoomPalette.stageBg,
                   child: SafeArea(
                     child: Column(
                       children: [
@@ -348,7 +355,6 @@ class _ZoomSessionScreenState extends State<ZoomSessionScreen> {
                               ? CrossFadeState.showFirst
                               : CrossFadeState.showSecond,
                           firstChild: _ZoomTopBar(
-                            isDesktopWide: isDesktopWide,
                             isSpeakerView: isSpeakerView,
                             // On a phone it is under More, by its name.
                             onChangeView: isDesktopWide && canChangeView
@@ -437,9 +443,7 @@ class _ZoomSessionScreenState extends State<ZoomSessionScreen> {
                           firstChild: _ZoomToolbar(
                             isDesktopWide: isDesktopWide,
                             people: participants.length,
-                            alertCount:
-                                maglis.joinRequests.length +
-                                participants.where((p) => p.handRaised).length,
+                            alertCount: ZoomMoreSheet.alertCount,
                             onOpenMushaf: _openMushaf,
                             onMore: () => _openMore(
                               isSpeakerView: isSpeakerView,
@@ -481,6 +485,15 @@ class _RoomChoices extends ChangeNotifier {
 
   /// Whose open Mushaf we do not want to hear of any more.
   final Set<String> _closedMushafs = {};
+
+  bool _isInviteClosed = false;
+
+  /// Whether we would rather wait without being shown whom to call.
+  bool get isInviteClosed => _isInviteClosed;
+  void closeInvite() {
+    _isInviteClosed = true;
+    notifyListeners();
+  }
 
   AlignmentDirectional _corner = AlignmentDirectional.topEnd;
 
@@ -545,6 +558,7 @@ class _RoomChoices extends ChangeNotifier {
       _meeting = meeting;
       _pinnedId = _isSpeakerView = _viewBeforePin = null;
       _closedMushafs.clear();
+      _isInviteClosed = false;
       _corner = AlignmentDirectional.topEnd;
     }
     if (meeting == null) return;
@@ -560,7 +574,6 @@ class _RoomChoices extends ChangeNotifier {
 // ── Top Bar ──────────────────────────────────────────────────────────────────
 
 class _ZoomTopBar extends StatelessWidget {
-  final bool isDesktopWide;
   final bool isSpeakerView;
 
   /// Null where there is nothing to choose.
@@ -571,7 +584,6 @@ class _ZoomTopBar extends StatelessWidget {
   final VoidCallback onHide;
 
   const _ZoomTopBar({
-    required this.isDesktopWide,
     required this.isSpeakerView,
     required this.onChangeView,
     required this.isMinimize,
@@ -583,11 +595,10 @@ class _ZoomTopBar extends StatelessWidget {
     final maglis = MaglisController.instance;
     final l10n = context.l10n;
     final bool isSpeakerOn = MaglisPlatform.isSpeakerOn;
-    final bool showFlip = maglis.isVideoOn;
 
     return Container(
       color: ZoomPalette.barBg,
-      padding: const EdgeInsetsDirectional.fromSTEB(2, 2, 10, 2),
+      padding: const EdgeInsetsDirectional.fromSTEB(2, 2, 6, 2),
       child: Row(
         children: [
           _BarIcon(
@@ -595,25 +606,12 @@ class _ZoomTopBar extends StatelessWidget {
             label: isMinimize
                 ? l10n.downloadMinimize
                 : l10n.meetingGuideHideTitle,
-            size: 26,
+            size: 28,
             onTap: onHide,
           ),
-          _BarIcon(
-            isSpeakerOn ? Icons.volume_up_rounded : Icons.hearing_rounded,
-            label: isSpeakerOn ? l10n.meetingSpeaker : l10n.roomEarpiece,
-            size: 22,
-            onTap: () => unawaited(MaglisPlatform.setUserSpeaker(!isSpeakerOn)),
-          ),
-          if (showFlip)
-            _BarIcon(
-              Icons.cameraswitch_rounded,
-              label: l10n.roomFlipCamera,
-              size: 21,
-              onTap: () => unawaited(maglis.flipCamera()),
-            ),
           Expanded(
             child: InkWell(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(UiRadius.xs),
               onTap: () => showZoomMeetingInfoSheet(context),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
@@ -625,20 +623,18 @@ class _ZoomTopBar extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(
-                            maglis.asksBeforeJoin
-                                ? Icons.verified_user_rounded
-                                : Icons.shield_outlined,
-                            color: maglis.asksBeforeJoin
-                                ? ZoomPalette.shieldGreen
-                                : ZoomPalette.textSecondary,
-                            size: 14,
-                          ),
-                          const SizedBox(width: 4),
+                          if (maglis.asksBeforeJoin) ...[
+                            const Icon(
+                              Icons.verified_user_rounded,
+                              color: ZoomPalette.speakingGreen,
+                              size: 15,
+                            ),
+                            const SizedBox(width: 4),
+                          ],
                           Flexible(
                             child: Text(
                               maglis.meetingTitle.isEmpty
@@ -650,8 +646,8 @@ class _ZoomTopBar extends StatelessWidget {
                                 context,
                               ).clamp(maxScaleFactor: 1.35),
                               style: UiType.display(
-                                Colors.white,
-                                size: 14,
+                                ZoomPalette.textPrimary,
+                                size: 15.5,
                                 weight: FontWeight.w600,
                               ),
                             ),
@@ -659,7 +655,7 @@ class _ZoomTopBar extends StatelessWidget {
                           const Icon(
                             Icons.keyboard_arrow_down_rounded,
                             color: ZoomPalette.textSecondary,
-                            size: 16,
+                            size: 18,
                           ),
                         ],
                       ),
@@ -670,6 +666,17 @@ class _ZoomTopBar extends StatelessWidget {
               ),
             ),
           ),
+          if (maglis.isVideoOn)
+            _BarIcon(
+              Icons.cameraswitch_rounded,
+              label: l10n.roomFlipCamera,
+              onTap: () => unawaited(maglis.flipCamera()),
+            ),
+          _BarIcon(
+            isSpeakerOn ? Icons.volume_up_rounded : Icons.hearing_rounded,
+            label: isSpeakerOn ? l10n.meetingSpeaker : l10n.roomEarpiece,
+            onTap: () => unawaited(MaglisPlatform.setUserSpeaker(!isSpeakerOn)),
+          ),
           if (onChangeView case final onChangeView?)
             _BarIcon(
               isSpeakerView
@@ -679,11 +686,6 @@ class _ZoomTopBar extends StatelessWidget {
                   ? l10n.roomGalleryView
                   : l10n.roomSpeakerView,
               onTap: onChangeView,
-            ),
-          if (!isDesktopWide)
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 78),
-              child: const _EndButton(),
             ),
         ],
       ),
@@ -702,7 +704,7 @@ class _BarIcon extends StatelessWidget {
   const _BarIcon(
     this.icon, {
     required this.label,
-    this.color = Colors.white,
+    this.color = ZoomPalette.textPrimary,
     this.size = 22,
     required this.onTap,
   });
@@ -719,14 +721,12 @@ class _BarIcon extends StatelessWidget {
 
 /// A crisp solid Zoom button with a 48px accessible hit target.
 class _SmallButton extends StatelessWidget {
-  final IconData? icon;
   final String label;
   final Color color;
   final VoidCallback onTap;
 
   const _SmallButton(
     this.label, {
-    this.icon,
     required this.color,
     required this.onTap,
   });
@@ -737,7 +737,7 @@ class _SmallButton extends StatelessWidget {
     child: Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(UiRadius.pill),
         onTap: onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
@@ -749,28 +749,19 @@ class _SmallButton extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14),
               decoration: BoxDecoration(
                 color: color,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(UiRadius.pill),
               ),
               child: Center(
                 widthFactor: 1,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (icon case final icon?) ...[
-                        Icon(icon, size: 15, color: Colors.white),
-                        const SizedBox(width: 6),
-                      ],
-                      Text(
-                        label,
-                        maxLines: 1,
-                        textScaler: MediaQuery.textScalerOf(
-                          context,
-                        ).clamp(maxScaleFactor: 1.2),
-                        style: UiType.button(Colors.white, size: 13.5),
-                      ),
-                    ],
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    textScaler: MediaQuery.textScalerOf(
+                      context,
+                    ).clamp(maxScaleFactor: 1.2),
+                    style: UiType.button(ZoomPalette.inkOn(color), size: 13.5),
                   ),
                 ),
               ),
@@ -782,25 +773,19 @@ class _SmallButton extends StatelessWidget {
   );
 }
 
-class _EndButton extends StatelessWidget {
-  const _EndButton();
-
-  @override
-  Widget build(BuildContext context) {
-    final maglis = MaglisController.instance;
-    final l10n = context.l10n;
-    return _SmallButton(
-      maglis.isHost ? l10n.roomEnd : l10n.leave,
-      color: ZoomPalette.endRed,
-      onTap: () => ZoomEndLeaveSheet.show(
-        context,
-        onLeave: () => unawaited(maglis.leaveSession()),
-        onEndForAll: maglis.isHost
-            ? () => unawaited(maglis.endMeetingForAll())
-            : null,
-      ),
-    );
-  }
+/// Asks how we want to go, as the host can end the meeting for everyone.
+void _openLeaving(BuildContext context) {
+  UiTouch.tick();
+  final maglis = MaglisController.instance;
+  unawaited(
+    ZoomEndLeaveSheet.show(
+      context,
+      onLeave: () => unawaited(maglis.leaveSession()),
+      onEndForAll: maglis.isHost
+          ? () => unawaited(maglis.endMeetingForAll())
+          : null,
+    ),
+  );
 }
 
 /// Meeting code and elapsed duration, like "49 882  ·  00:12".
@@ -850,6 +835,7 @@ class _ElapsedState extends State<_Elapsed> {
     // Somebody reads the code to a friend from here: it is never cut off.
     return FittedBox(
       fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
       child: Text(
         '$code  ·  ${l10n.digits(clock)}',
         textDirection: TextDirection.ltr,
@@ -859,8 +845,8 @@ class _ElapsedState extends State<_Elapsed> {
         ).clamp(maxScaleFactor: 1.2),
         style: UiType.body(
           ZoomPalette.textSecondary,
-          size: 11.5,
-          height: 1.25,
+          size: 12.5,
+          height: 1.3,
         ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
       ),
     );
@@ -877,18 +863,22 @@ class _LocalSharingBar extends StatelessWidget {
     final l10n = context.l10n;
     return Container(
       constraints: const BoxConstraints(minHeight: 44),
-      color: ZoomPalette.mushafTealDeep,
+      color: ZoomPalette.deepGreen,
       padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 8, 4),
       child: Row(
         children: [
-          const Icon(Icons.screen_share_rounded, color: Colors.white, size: 18),
+          const Icon(
+            Icons.screen_share_rounded,
+            color: Colors.white,
+            size: 18,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               l10n.roomYouSharing,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: UiType.display(Colors.white, size: 13),
+              style: UiType.display(Colors.white, size: 13.5),
             ),
           ),
           const SizedBox(width: 8),
@@ -896,7 +886,7 @@ class _LocalSharingBar extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 140),
             child: _SmallButton(
               l10n.roomStopShare,
-              color: ZoomPalette.endRed,
+              color: ZoomPalette.controlFill,
               onTap: onStop,
             ),
           ),
@@ -929,7 +919,7 @@ class _TroubleBar extends StatelessWidget {
           Expanded(
             child: Text(
               context.l10n.meetingReconnecting,
-              style: UiType.display(ZoomPalette.handAmber, size: 12.5),
+              style: UiType.display(ZoomPalette.handAmber, size: 13),
             ),
           ),
           const Icon(
@@ -962,7 +952,7 @@ class _MushafBar extends StatelessWidget {
         children: [
           const Icon(
             Icons.menu_book_rounded,
-            color: ZoomPalette.mushafTeal,
+            color: ZoomPalette.mushaf,
             size: 19,
           ),
           const SizedBox(width: 8),
@@ -976,7 +966,7 @@ class _MushafBar extends StatelessWidget {
                 textScaler: MediaQuery.textScalerOf(
                   context,
                 ).clamp(maxScaleFactor: 1.2),
-                style: UiType.body(Colors.white, size: 13.5, height: 1.25),
+                style: UiType.body(ZoomPalette.textPrimary, size: 13.5, height: 1.25),
               ),
             ),
           ),
@@ -985,7 +975,7 @@ class _MushafBar extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 92),
             child: _SmallButton(
               l10n.roomOpen,
-              color: ZoomPalette.blue,
+              color: ZoomPalette.accent,
               onTap: onOpen,
             ),
           ),
@@ -1017,7 +1007,7 @@ class _SharedScreen extends StatelessWidget {
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(12),
     child: ColoredBox(
-      color: Colors.black,
+      color: ZoomPalette.tileBg,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -1178,6 +1168,7 @@ class _CornerPictureState extends State<_CornerPicture> {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(10),
+                  // It may lie on a picture as dark as itself.
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.5),
@@ -1268,152 +1259,6 @@ class _GalleryStage extends StatelessWidget {
   );
 }
 
-/// Full-bleed self tile matching real Zoom Workplace when waiting alone:
-/// pure black stage, centered rounded-square initial avatar, tiny name tag.
-/// Invite is accessed cleanly inside Participants & More.
-class _AloneStage extends StatelessWidget {
-  final MaglisParticipant? me;
-  final _TileBuilder tile;
-  final bool showInvite;
-  final VoidCallback onDismissInvite;
-
-  const _AloneStage({
-    required this.me,
-    required this.tile,
-    required this.showInvite,
-    required this.onDismissInvite,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return me == null ? const SizedBox.shrink() : tile(me!);
-  }
-}
-
-class _CompactInvitePill extends StatefulWidget {
-  final VoidCallback onDismiss;
-
-  const _CompactInvitePill({required this.onDismiss});
-
-  @override
-  State<_CompactInvitePill> createState() => _CompactInvitePillState();
-}
-
-class _CompactInvitePillState extends State<_CompactInvitePill> {
-  bool _copied = false;
-
-  Future<void> _copy(String url) async {
-    await Clipboard.setData(ClipboardData(text: url));
-    if (mounted) setState(() => _copied = true);
-    Future<void>.delayed(const Duration(seconds: 2), () {
-      if (mounted) setState(() => _copied = false);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final maglis = MaglisController.instance;
-    final url = MaglisLinkService.formatUrl(maglis.roomCode);
-    final displayHost = url.split('//').last;
-
-    return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 2, 4),
-      decoration: BoxDecoration(
-        color: ZoomPalette.barBg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: InkWell(
-              onTap: () => _copy(url),
-              borderRadius: BorderRadius.circular(12),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 4, 4),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.roomAloneTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textScaler: MediaQuery.textScalerOf(
-                          context,
-                        ).clamp(maxScaleFactor: 1.3),
-                        style: UiType.display(Colors.white, size: 12.5),
-                      ),
-                      const SizedBox(height: 1),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              _copied ? l10n.meetingLinkCopied : displayHost,
-                              textDirection: _copied
-                                  ? null
-                                  : TextDirection.ltr,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textScaler: MediaQuery.textScalerOf(
-                                context,
-                              ).clamp(maxScaleFactor: 1.3),
-                              style: UiType.body(
-                                _copied
-                                    ? ZoomPalette.speakingGreen
-                                    : ZoomPalette.blueBright,
-                                size: 11.5,
-                                height: 1.2,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 5),
-                          Icon(
-                            _copied ? Icons.check_rounded : Icons.copy_rounded,
-                            size: 13,
-                            color: _copied
-                                ? ZoomPalette.speakingGreen
-                                : ZoomPalette.blueBright,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 132),
-            child: _SmallButton(
-              l10n.meetingInvite,
-              icon: Icons.person_add_alt_1_rounded,
-              color: ZoomPalette.blue,
-              onTap: () => shareZoomInvite(
-                code: maglis.roomCode,
-                title: maglis.meetingTitle,
-              ),
-            ),
-          ),
-          _BarIcon(
-            Icons.close_rounded,
-            label: l10n.close,
-            color: ZoomPalette.textSecondary,
-            size: 18,
-            onTap: widget.onDismiss,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 // ── Video Tile ───────────────────────────────────────────────────────────────
 
 class _Tag extends StatelessWidget {
@@ -1424,7 +1269,7 @@ class _Tag extends StatelessWidget {
 
   const _Tag({
     this.icon,
-    this.iconColor = Colors.white,
+    this.iconColor = ZoomPalette.textPrimary,
     required this.text,
     this.isSmall = false,
   });
@@ -1432,12 +1277,12 @@ class _Tag extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: EdgeInsets.symmetric(
-      horizontal: isSmall ? 5 : 7,
-      vertical: isSmall ? 2 : 3,
+      horizontal: isSmall ? 7 : 10,
+      vertical: isSmall ? 3 : 4,
     ),
     decoration: BoxDecoration(
-      color: const Color(0x9E000000),
-      borderRadius: BorderRadius.circular(isSmall ? 4 : 6),
+      color: ZoomPalette.scrim,
+      borderRadius: BorderRadius.circular(UiRadius.pill),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -1455,8 +1300,8 @@ class _Tag extends StatelessWidget {
               context,
             ).clamp(maxScaleFactor: 1.3),
             style: UiType.display(
-              Colors.white,
-              size: isSmall ? 10.5 : 12,
+              ZoomPalette.textPrimary,
+              size: isSmall ? 11.5 : 13,
               weight: FontWeight.w500,
             ),
           ),
@@ -1528,7 +1373,7 @@ class _VideoTileState extends State<_VideoTile> {
     final isPinned = widget.isPinned;
     final l10n = context.l10n;
     final double inset = isSmall ? 5 : 8;
-    final double radius = isSmall ? 6 : 10;
+    final double radius = isSmall ? 10 : 14;
 
     void openMenu(Offset at) {
       // A screen reader presses without a place.
@@ -1548,7 +1393,7 @@ class _VideoTileState extends State<_VideoTile> {
           onSecondaryTapUp: (details) => openMenu(details.globalPosition),
           child: Container(
             decoration: BoxDecoration(
-              color: ZoomPalette.stageBg,
+              color: isSmall ? ZoomPalette.tileRaised : ZoomPalette.tileBg,
               borderRadius: BorderRadius.circular(radius),
             ),
             clipBehavior: Clip.antiAlias,
@@ -1593,7 +1438,7 @@ class _VideoTileState extends State<_VideoTile> {
                           child: Icon(
                             Icons.back_hand_rounded,
                             size: isSmall ? 12 : 15,
-                            color: Colors.black87,
+                            color: ZoomPalette.onAmber,
                           ),
                         ),
                       if (!p.isConnected && !p.isLocal)
@@ -1601,13 +1446,13 @@ class _VideoTileState extends State<_VideoTile> {
                           width: 24,
                           height: 24,
                           padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.62),
+                          decoration: const BoxDecoration(
+                            color: ZoomPalette.scrim,
                             shape: BoxShape.circle,
                           ),
                           child: const CircularProgressIndicator(
                             strokeWidth: 1.8,
-                            color: Colors.white70,
+                            color: ZoomPalette.textPrimary,
                           ),
                         )
                       else if (p.isPictureHeldBack)
@@ -1665,14 +1510,14 @@ class _PinMark extends StatelessWidget {
     padding: EdgeInsets.zero,
     icon: Container(
       padding: EdgeInsets.all(isSmall ? 5 : 7),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.62),
+      decoration: const BoxDecoration(
+        color: ZoomPalette.scrim,
         shape: BoxShape.circle,
       ),
       child: Icon(
         Icons.push_pin_rounded,
         size: isSmall ? 15 : 18,
-        color: Colors.white,
+        color: ZoomPalette.textPrimary,
       ),
     ),
   );
@@ -1726,8 +1571,8 @@ class _TileEdgeState extends State<_TileEdge> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(widget.radius),
           border: Border.all(
-            color: isGreen ? ZoomPalette.speakingGreen : Colors.transparent,
-            width: isGreen ? 3 : 0,
+            color: isGreen ? ZoomPalette.speakingGreen : ZoomPalette.tileBorder,
+            width: isGreen ? 2.5 : 1,
           ),
         ),
       ),
@@ -1824,7 +1669,7 @@ class _MessagePreviewState extends State<_MessagePreview> {
       color: ZoomPalette.barGlass,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        side: const BorderSide(color: ZoomPalette.tileBorder),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -1856,7 +1701,7 @@ class _MessagePreviewState extends State<_MessagePreview> {
                       message.text,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: UiType.body(Colors.white, size: 13.5, height: 1.3),
+                      style: UiType.body(ZoomPalette.textPrimary, size: 13.5, height: 1.3),
                     ),
                   ],
                 ),
@@ -1869,7 +1714,7 @@ class _MessagePreviewState extends State<_MessagePreview> {
   }
 }
 
-// ── Unified Toolbar (Mobile & Desktop 3-Zone) ────────────────────────────────
+// ── Toolbar ──────────────────────────────────────────────────────────────────
 
 class _ZoomToolbar extends StatelessWidget {
   final bool isDesktopWide;
@@ -1892,259 +1737,271 @@ class _ZoomToolbar extends StatelessWidget {
     final l10n = context.l10n;
     final bool isMuted = maglis.isMicMuted;
     final bool hasVideo = maglis.isVideoOn;
+    final bool isHandUp = maglis.handRaised;
     final int unread = maglis.unreadChatCount;
 
     final mute = _ZoomToolItem(
-      icon: isMuted ? Icons.mic_off_outlined : Icons.mic_none_rounded,
+      icon: isMuted ? Icons.mic_off_rounded : Icons.mic_none_rounded,
       label: isMuted ? l10n.meetingUnmute : l10n.meetingMute,
-      iconColor: isMuted ? ZoomPalette.mutedRed : Colors.white,
-      labelColor: isMuted ? ZoomPalette.mutedRed : Colors.white,
-      onTap: () => unawaited(maglis.toggleMic()),
+      color: isMuted ? ZoomPalette.mutedRed : ZoomPalette.textPrimary,
+      onTap: () {
+        UiTouch.tick();
+        unawaited(maglis.toggleMic());
+      },
     );
     final video = _ZoomToolItem(
       icon: hasVideo ? Icons.videocam_outlined : Icons.videocam_off_outlined,
-      label: hasVideo ? l10n.roomStopVideo : l10n.roomStartVideo,
-      iconColor: hasVideo ? Colors.white : ZoomPalette.mutedRed,
-      labelColor: hasVideo ? Colors.white : ZoomPalette.mutedRed,
+      label: l10n.roomVideo,
+      hint: hasVideo ? l10n.roomStopVideo : l10n.roomStartVideo,
+      color: hasVideo ? ZoomPalette.textPrimary : ZoomPalette.mutedRed,
       onTap: () => unawaited(toggleVideoOrTell(context)),
     );
     final mushaf = _ZoomToolItem(
       icon: Icons.menu_book_rounded,
       label: l10n.surahMushafView,
-      iconColor: ZoomPalette.mushafTeal,
-      labelColor: ZoomPalette.mushafTeal,
-      isShareSlot: true,
+      color: ZoomPalette.mushaf,
+      fill: ZoomPalette.mushaf,
       onTap: onOpenMushaf,
-    );
-    final participantsItem = _ZoomToolItem(
-      icon: Icons.people_outline_rounded,
-      label: l10n.roomPeople,
-      iconColor: Colors.white,
-      labelColor: Colors.white,
-      countText: l10n.digits(people),
-      alertDot: alertCount > 0,
-      onTap: () => ZoomParticipantsSheet.show(context),
     );
     final chat = _ZoomToolItem(
       icon: Icons.chat_bubble_outline_rounded,
       label: l10n.roomChat,
-      iconColor: Colors.white,
-      labelColor: Colors.white,
-      countText: unread > 0 ? l10n.digits(unread) : null,
-      isCountRed: true,
+      badge: unread > 0 ? l10n.digits(unread) : null,
       onTap: () => ZoomChatSheet.show(context),
     );
     final more = _ZoomToolItem(
-      icon: maglis.handRaised
+      icon: isHandUp && !isDesktopWide
           ? Icons.back_hand_rounded
           : Icons.more_horiz_rounded,
       label: l10n.homeMore,
-      iconColor: maglis.handRaised ? ZoomPalette.handAmber : Colors.white,
-      labelColor: maglis.handRaised ? ZoomPalette.handAmber : Colors.white,
+      color: isHandUp && !isDesktopWide
+          ? ZoomPalette.handAmber
+          : ZoomPalette.textPrimary,
+      // The list of people is in there.
+      hasAlert: alertCount > 0 && !isDesktopWide,
       onTap: onMore,
     );
 
+    if (!isDesktopWide) {
+      return Container(
+        color: ZoomPalette.barBg,
+        padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
+        child: Row(
+          children: [
+            mute,
+            video,
+            mushaf,
+            chat,
+            more,
+            _ZoomToolItem(
+              icon: Icons.close_rounded,
+              label: maglis.isHost ? l10n.roomEnd : l10n.leave,
+              color: ZoomPalette.mutedRed,
+              fill: ZoomPalette.endRed,
+              onTap: () => _openLeaving(context),
+            ),
+          ],
+        ),
+      );
+    }
     return Container(
       color: ZoomPalette.barBg,
-      padding: isDesktopWide
-          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 4)
-          : const EdgeInsets.fromLTRB(4, 3, 4, 3),
-      child: isDesktopWide
-          ? Row(
-              children: [
-                SizedBox(width: 170, child: Row(children: [mute, video])),
-                Expanded(
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 480),
-                      child: Row(
-                        children: [
-                          participantsItem,
-                          chat,
-                          mushaf,
-                          _ZoomToolItem(
-                            icon: Icons.back_hand_outlined,
-                            label: maglis.handRaised
-                                ? l10n.roomLowerHand
-                                : l10n.roomRaiseHand,
-                            iconColor: maglis.handRaised
-                                ? ZoomPalette.handAmber
-                                : Colors.white,
-                            labelColor: maglis.handRaised
-                                ? ZoomPalette.handAmber
-                                : ZoomPalette.textSecondary,
-                            onTap: maglis.toggleHandRaise,
-                          ),
-                          more,
-                        ],
-                      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Row(
+        children: [
+          SizedBox(width: 176, child: Row(children: [mute, video])),
+          Expanded(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Row(
+                  children: [
+                    _ZoomToolItem(
+                      icon: Icons.people_outline_rounded,
+                      label: l10n.roomPeople,
+                      count: l10n.digits(people),
+                      hasAlert: alertCount > 0,
+                      onTap: () => ZoomParticipantsSheet.show(context),
                     ),
-                  ),
+                    chat,
+                    mushaf,
+                    _ZoomToolItem(
+                      icon: isHandUp
+                          ? Icons.back_hand_rounded
+                          : Icons.back_hand_outlined,
+                      label: isHandUp ? l10n.roomLowerHand : l10n.roomRaiseHand,
+                      color: isHandUp
+                          ? ZoomPalette.handAmber
+                          : ZoomPalette.textPrimary,
+                      onTap: () {
+                        UiTouch.tick();
+                        maglis.toggleHandRaise();
+                      },
+                    ),
+                    more,
+                  ],
                 ),
-                const SizedBox(
-                  width: 112,
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: _EndButton(),
-                  ),
-                ),
-              ],
-            )
-          : Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [mute, video, mushaf, participantsItem, chat, more],
+              ),
             ),
+          ),
+          SizedBox(
+            width: 176,
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: _SmallButton(
+                maglis.isHost ? l10n.roomEnd : l10n.leave,
+                color: ZoomPalette.endRed,
+                onTap: () => _openLeaving(context),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
+/// A button of the toolbar: an icon and its name, which a color alone never
+/// replaces.
 class _ZoomToolItem extends StatelessWidget {
   final IconData icon;
   final String label;
-  final Color iconColor;
-  final Color labelColor;
-  final bool isShareSlot;
-  final String? countText;
-  final bool isCountRed;
-  final bool alertDot;
+
+  /// What a screen reader says, where [label] is too short for it.
+  final String? hint;
+  final Color color;
+
+  /// Behind the icon of the two buttons that stand out.
+  final Color? fill;
+
+  /// How many are new, or only how many there are.
+  final String? badge;
+  final String? count;
+  final bool hasAlert;
   final VoidCallback onTap;
 
   const _ZoomToolItem({
     required this.icon,
     required this.label,
-    this.iconColor = Colors.white,
-    this.labelColor = ZoomPalette.textSecondary,
-    this.isShareSlot = false,
-    this.countText,
-    this.isCountRed = false,
-    this.alertDot = false,
+    this.hint,
+    this.color = ZoomPalette.textPrimary,
+    this.fill,
+    this.badge,
+    this.count,
+    this.hasAlert = false,
     required this.onTap,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final Widget iconBox = isShareSlot
-        ? Container(
-            width: 30,
-            height: 26,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: ZoomPalette.mushafTeal,
-              borderRadius: BorderRadius.circular(7),
-            ),
-            child: Icon(icon, color: Colors.black, size: 17),
-          )
-        : SizedBox(
-            width: 28,
-            height: 26,
-            child: Center(child: Icon(icon, color: iconColor, size: 23)),
-          );
-
-    return Expanded(
-      child: Semantics(
-        button: true,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 52),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 1),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      iconBox,
-                      if (alertDot)
-                        PositionedDirectional(
-                          start: -4,
-                          top: -3,
-                          child: Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: ZoomPalette.handAmber,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: ZoomPalette.barBg,
-                                width: 1.5,
-                              ),
+  Widget build(BuildContext context) => Expanded(
+    child: Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(UiRadius.sm),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 28,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: fill,
+                        borderRadius: BorderRadius.circular(UiRadius.xs),
+                      ),
+                      child: fill == null
+                          ? Icon(icon, color: color, size: 25)
+                          : Icon(
+                              icon,
+                              color: ZoomPalette.inkOn(fill!),
+                              size: 20,
+                            ),
+                    ),
+                    if (hasAlert)
+                      const PositionedDirectional(
+                        end: 2,
+                        top: -1,
+                        child: AlertDot(),
+                      ),
+                    if (badge case final badge?)
+                      PositionedDirectional(
+                        end: -4,
+                        top: -4,
+                        child: Container(
+                          constraints: const BoxConstraints(minWidth: 17),
+                          height: 17,
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          decoration: BoxDecoration(
+                            color: ZoomPalette.endRed,
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Text(
+                            badge,
+                            textScaler: TextScaler.noScaling,
+                            style: UiType.display(
+                              Colors.white,
+                              size: 11,
+                              height: 1.0,
+                              weight: FontWeight.w700,
                             ),
                           ),
                         ),
-                      if (countText case final count?)
-                        PositionedDirectional(
-                          end: -8,
-                          top: -4,
-                          child: isCountRed
-                              ? Container(
-                                  constraints: const BoxConstraints(
-                                    minWidth: 16,
-                                  ),
-                                  height: 16,
-                                  alignment: Alignment.center,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: ZoomPalette.endRed,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    count,
-                                    textScaler: TextScaler.noScaling,
-                                    style: UiType.display(
-                                      Colors.white,
-                                      size: 10,
-                                      height: 1.0,
-                                      weight: FontWeight.w700,
-                                    ),
-                                  ),
-                                )
-                              : Text(
-                                  count,
-                                  textScaler: TextScaler.noScaling,
-                                  style: UiType.display(
-                                    ZoomPalette.textSecondary,
-                                    size: 10.5,
-                                    height: 1.0,
-                                    weight: FontWeight.w600,
-                                  ),
-                                ),
+                      ),
+                    if (count case final count?)
+                      PositionedDirectional(
+                        end: -5,
+                        top: -3,
+                        child: Text(
+                          count,
+                          textScaler: TextScaler.noScaling,
+                          style: UiType.display(
+                            ZoomPalette.textSecondary,
+                            size: 11.5,
+                            height: 1.0,
+                            weight: FontWeight.w600,
+                          ),
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 3),
-                  SizedBox(
-                    height: 14,
-                    width: double.infinity,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        textAlign: TextAlign.center,
-                        textScaler: MediaQuery.textScalerOf(
-                          context,
-                        ).clamp(maxScaleFactor: 1.1),
-                        style: UiType.body(
-                          labelColor,
-                          size: 10.5,
-                          height: 1.1,
-                          weight: FontWeight.w400,
-                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                SizedBox(
+                  height: 16,
+                  width: double.infinity,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      semanticsLabel: hint,
+                      maxLines: 1,
+                      textAlign: TextAlign.center,
+                      textScaler: MediaQuery.textScalerOf(
+                        context,
+                      ).clamp(maxScaleFactor: 1.15),
+                      style: UiType.body(
+                        color,
+                        size: 12,
+                        height: 1.2,
+                        weight: FontWeight.w500,
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }

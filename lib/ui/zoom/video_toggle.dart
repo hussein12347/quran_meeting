@@ -4,10 +4,14 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
 import '../../maglis/maglis_controller.dart';
+import '../design/system_bars.dart';
+import '../design/ui_style.dart';
+import 'zoom_palette.dart';
 
 /// Switches the camera on or off, and says so when none opens: a phone asks
 /// for permission only once, so the button would seem to do nothing.
 Future<void> toggleVideoOrTell(BuildContext context) async {
+  UiTouch.tick();
   final maglis = MaglisController.instance;
   // An overlay, as a room has no Scaffold that could show a SnackBar.
   final overlay = Overlay.maybeOf(context, rootOverlay: true);
@@ -42,7 +46,7 @@ class _Notice extends StatelessWidget {
         child: Semantics(
           liveRegion: true,
           child: Material(
-            color: Colors.black.withValues(alpha: 0.86),
+            color: ZoomPalette.controlFill,
             borderRadius: BorderRadius.circular(12),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -51,14 +55,18 @@ class _Notice extends StatelessWidget {
                 children: [
                   const Icon(
                     Icons.videocam_off_rounded,
-                    color: Colors.white,
+                    color: ZoomPalette.mutedRed,
                     size: 20,
                   ),
                   const SizedBox(width: 10),
                   Flexible(
                     child: Text(
                       text,
-                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                      style: UiType.body(
+                        ZoomPalette.textPrimary,
+                        size: 14,
+                        height: 1.35,
+                      ),
                     ),
                   ),
                 ],

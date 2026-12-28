@@ -119,15 +119,37 @@ class _ThemeSelectionDialogState extends State<ThemeSelectionDialog> {
       listenable: app.themeAndLanguageListenable,
       builder: (context, _) => AppDialog(
         title: context.l10n.settingsTheme,
-        content: _ChoiceRow(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            for (final theme in AppTheme.values)
-              _ChoiceCard(
-                label: themeName(context.l10n, theme),
-                selected: app.theme == theme,
-                onTap: () => _pick(theme),
-                child: _MiniMushaf(AppState.colorsOf(theme)),
+            _ChoiceRow(
+              children: [
+                for (final theme in AppTheme.values)
+                  _ChoiceCard(
+                    label: themeName(context.l10n, theme),
+                    selected: app.theme == theme,
+                    onTap: () => _pick(theme),
+                    child: _MiniMushaf(AppState.colorsOf(theme)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            // The device chooses between light and dark.
+            SwitchListTile.adaptive(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              secondary: Icon(
+                Icons.brightness_auto_outlined,
+                color: app.colors.textSecondary,
               ),
+              title: Text(
+                context.l10n.themeAutomatic,
+                style: UiType.body(app.colors.text, size: 15.5, height: 1.3),
+              ),
+              activeTrackColor: app.colors.primary,
+              value: app.followsDeviceTheme.value,
+              onChanged: (isOn) =>
+                  isOn ? app.followDeviceTheme() : app.setTheme(app.theme),
+            ),
           ],
         ),
         primaryAction: widget.showDoneAction

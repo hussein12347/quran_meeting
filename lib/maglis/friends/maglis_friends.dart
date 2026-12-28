@@ -96,6 +96,9 @@ class MaglisFriends extends ChangeNotifier {
   FriendCall? _call;
   Timer? _callTimer;
 
+  /// Whether the meeting goes on without the one we are calling.
+  bool _staysHere = false;
+
   /// What we said to calls, as they ring until they have heard it.
   final Map<String, (String type, Map<String, dynamic> more)> _answers = {};
 
@@ -429,9 +432,12 @@ class MaglisFriends extends ChangeNotifier {
   // ── Calling ───────────────────────────────────────────────────────────────
 
   /// Rings [friend] until they answer. We are in the meeting already, so that
-  /// they find it as soon as they accept.
-  void ring(MaglisFriend friend) {
-    if (_maglis.inSession) _ring(friend, _maglis.roomCode);
+  /// they find it as soon as they accept. If nobody comes, a meeting that was
+  /// only opened for them ends; one that was there before [staysHere].
+  void ring(MaglisFriend friend, {bool staysHere = false}) {
+    if (!_maglis.inSession || !_isReady || _call != null) return;
+    _staysHere = staysHere;
+    _ring(friend, _maglis.roomCode);
   }
 
   /// Asks [friend] until they let us into the meeting they are in.
@@ -600,6 +606,7 @@ class MaglisFriends extends ChangeNotifier {
   /// The meeting was only opened for them, unless somebody else came.
   void _leaveRoomOf(FriendCall call) {
     if (!call.asksToJoin &&
+        !_staysHere &&
         _maglis.roomCode == call.code &&
         _maglis.participantCount <= 1) {
       unawaited(_maglis.leaveSession());

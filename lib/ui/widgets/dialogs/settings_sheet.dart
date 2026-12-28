@@ -184,7 +184,12 @@ class _SettingsPageState extends State<SettingsPage> {
             barrierDismissible: true,
             allowDone: true,
           ),
-          trailing: _value(themeName(l10n, app.theme), c),
+          trailing: _value(
+            app.followsDeviceTheme.value
+                ? l10n.themeAutomatic
+                : themeName(l10n, app.theme),
+            c,
+          ),
         ),
         SettingTile(
           icon: Icons.language_rounded,

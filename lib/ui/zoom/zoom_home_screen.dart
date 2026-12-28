@@ -15,12 +15,13 @@ import 'meeting_name.dart';
 import 'zoom_list_row.dart';
 import 'zoom_palette.dart';
 import 'zoom_prejoin_sheets.dart';
+import 'zoom_sheet_chrome.dart' show MeetingAvatar;
 
-/// Minimal Zoom Meeting home screen for Quran Meeting:
-/// - Clean flat header (profile avatar + title)
-/// - 3 Zoom quick actions (New meeting, Join, Schedule) — no Mushaf button on home
-/// - Slim Personal Meeting ID card, Upcoming & Recent meetings
-/// - 3-tab bottom bar (Meetings, Friends, Settings)
+/// The start page, laid out like Zoom's:
+/// - a flat header with our picture and the name of the page
+/// - three ways into a meeting (New meeting, Join, Schedule), and no Mushaf
+/// - the next meetings, and the last ones
+/// - a bar with Meetings, Friends and Settings
 class ZoomHomeScreen extends StatefulWidget {
   final VoidCallback onOpenMushaf;
   final VoidCallback onOpenActiveSession;
@@ -284,8 +285,9 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
     if (maglis.participantCount >= 4) {
       return _toast(context.l10n.meetingFullMax);
     }
-    if (!maglis.inSession) await _startNewMeeting();
-    friends.ring(friend);
+    final bool isMeetingOpen = maglis.inSession;
+    if (!isMeetingOpen) await _startNewMeeting();
+    friends.ring(friend, staysHere: isMeetingOpen);
   }
 
   /// Asks a friend to let us into the meeting they are in.
@@ -328,6 +330,14 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
         backgroundColor: c.bg,
         body: Stack(
           children: [
+            // The header goes on behind the clock of the phone.
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: MediaQuery.paddingOf(context).top,
+              child: ColoredBox(color: c.surface),
+            ),
             ListenableBuilder(
               listenable: Listenable.merge([
                 MeetingStore.instance,
@@ -414,7 +424,7 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
                   alignment: Alignment.topCenter,
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(36, 32, 32, 32),
-                    child: _buildZoomQuickActions(context, c),
+                    child: _buildZoomQuickActions(context),
                   ),
                 ),
               ),
@@ -441,7 +451,7 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
                   bottom: BorderSide(color: c.hairline, width: 0.7),
                 ),
               ),
-              child: _buildZoomQuickActions(context, c),
+              child: _buildZoomQuickActions(context),
             ),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: side),
@@ -456,47 +466,25 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
     );
   }
 
-  Widget _buildZoomQuickActions(BuildContext context, ZoomSurfaceColors c) {
+  Widget _buildZoomQuickActions(BuildContext context) {
     final l10n = context.l10n;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _ZoomActionTile(
           label: l10n.meetingNew,
-          color: ZoomPalette.orange,
-          icon: const Icon(
-            Icons.videocam_rounded,
-            color: Colors.white,
-            size: 28,
-          ),
+          icon: Icons.videocam_rounded,
+          isMain: true,
           onTap: _onTapNewMeeting,
         ),
         _ZoomActionTile(
           label: l10n.meetingJoin,
-          color: ZoomPalette.blue,
-          icon: Container(
-            width: 27,
-            height: 27,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(
-              Icons.add_rounded,
-              color: ZoomPalette.blue,
-              size: 21,
-            ),
-          ),
+          icon: Icons.add_rounded,
           onTap: () => _openJoin(),
         ),
         _ZoomActionTile(
           label: l10n.homeSchedule,
-          color: ZoomPalette.blue,
-          icon: const Icon(
-            Icons.calendar_today_rounded,
-            color: Colors.white,
-            size: 23,
-          ),
+          icon: Icons.calendar_today_rounded,
           onTap: _onTapSchedule,
         ),
       ],
@@ -514,11 +502,7 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
       return const [];
     }
     return [
-      _SectionHeader(
-        title: l10n.homeUpcoming,
-        action: l10n.homeSchedule,
-        onAction: _onTapSchedule,
-      ),
+      _SectionHeader(title: l10n.homeUpcoming),
       if (items.isEmpty)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -527,7 +511,6 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
             decoration: BoxDecoration(
               color: c.card,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: c.hairline),
             ),
             child: Row(
               children: [
@@ -535,7 +518,7 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: c.accent.withValues(alpha: c.isDark ? 0.16 : 0.09),
+                    color: c.tint,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
@@ -620,14 +603,13 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: (item.isHost ? ZoomPalette.orange : ZoomPalette.blue)
-                  .withValues(alpha: c.isDark ? 0.18 : 0.10),
+              color: c.tint,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
               item.isHost ? Icons.videocam_rounded : Icons.login_rounded,
               size: 20,
-              color: item.isHost ? ZoomPalette.orange : ZoomPalette.blue,
+              color: c.accent,
             ),
           ),
           title: item.title,
@@ -732,7 +714,7 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
                       constraints: const BoxConstraints(maxWidth: 170),
                       child: TextButton(
                         style: TextButton.styleFrom(
-                          foregroundColor: ZoomPalette.endRed,
+                          foregroundColor: c.red,
                           minimumSize: const Size(48, 48),
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                         ),
@@ -742,19 +724,16 @@ class _ZoomHomeScreenState extends State<ZoomHomeScreen> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.delete_sweep_rounded,
                                 size: 18,
-                                color: ZoomPalette.endRed,
+                                color: c.red,
                               ),
                               const SizedBox(width: 6),
                               Text(
                                 l10n.homeClearHistory,
                                 maxLines: 1,
-                                style: UiType.display(
-                                  ZoomPalette.endRed,
-                                  size: 13,
-                                ),
+                                style: UiType.display(c.red, size: 13),
                               ),
                             ],
                           ),
@@ -828,7 +807,7 @@ class _ZoomHeader extends StatelessWidget {
     final l10n = context.l10n;
     final name = MeetingStore.instance.displayName;
     return Container(
-      height: 52,
+      height: 56,
       decoration: BoxDecoration(
         color: c.surface,
         border: Border(bottom: BorderSide(color: c.hairline, width: 0.7)),
@@ -844,31 +823,18 @@ class _ZoomHeader extends StatelessWidget {
               onPressed: onProfile,
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               padding: EdgeInsets.zero,
-              icon: Container(
-                width: 32,
-                height: 32,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: name.isEmpty
-                      ? (c.isDark ? const Color(0xFF4A5A64) : c.card)
-                      : ZoomPalette.avatarColorFor(name),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: name.isEmpty ? c.hairline : Colors.transparent,
-                  ),
-                ),
-                child: name.isEmpty
-                    ? Icon(Icons.person_rounded, size: 18, color: c.sub)
-                    : Text(
-                        ZoomPalette.initialsOf(name),
-                        textScaler: TextScaler.noScaling,
-                        style: UiType.display(
-                          Colors.white,
-                          size: 13.5,
-                          weight: FontWeight.w600,
-                        ),
+              icon: name.isEmpty
+                  ? Container(
+                      width: 34,
+                      height: 34,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: c.card,
+                        borderRadius: BorderRadius.circular(UiRadius.xs),
                       ),
-              ),
+                      child: Icon(Icons.person_rounded, size: 20, color: c.sub),
+                    )
+                  : MeetingAvatar(id: '', name: name, radius: 17),
             ),
           const SizedBox(width: 4),
           Expanded(
@@ -917,7 +883,7 @@ class _ZoomBottomNav extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 54,
+          height: 64,
           child: Row(
             children: [
               for (final (i, (icon, activeIcon, label)) in items.indexed)
@@ -930,16 +896,28 @@ class _ZoomBottomNav extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(
-                            selectedIndex == i ? activeIcon : icon,
-                            size: 23,
-                            color: selectedIndex == i
-                                ? (c.isDark ? Colors.white : c.accent)
-                                : c.sub,
+                          // The place we are at is a shape, not only a color.
+                          AnimatedContainer(
+                            duration: UiMotion.fast,
+                            width: 56,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: selectedIndex == i
+                                  ? c.tint
+                                  : c.tint.withValues(alpha: 0),
+                              borderRadius: BorderRadius.circular(
+                                UiRadius.pill,
+                              ),
+                            ),
+                            child: Icon(
+                              selectedIndex == i ? activeIcon : icon,
+                              size: 23,
+                              color: selectedIndex == i ? c.accent : c.sub,
+                            ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 4),
                           SizedBox(
-                            height: 13,
+                            height: 16,
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
@@ -949,13 +927,11 @@ class _ZoomBottomNav extends StatelessWidget {
                                   context,
                                 ).clamp(maxScaleFactor: 1.2),
                                 style: UiType.display(
-                                  selectedIndex == i
-                                      ? (c.isDark ? Colors.white : c.accent)
-                                      : c.sub,
-                                  size: 10.5,
+                                  selectedIndex == i ? c.accent : c.sub,
+                                  size: 12,
                                   weight: selectedIndex == i
                                       ? FontWeight.w600
-                                      : FontWeight.w400,
+                                      : FontWeight.w500,
                                 ),
                               ),
                             ),
@@ -980,7 +956,7 @@ class _OngoingBar extends StatelessWidget {
 
   const _OngoingBar({required this.onTap});
 
-  static const Color _ink = Color(0xFF042B16);
+  static const Color _ink = ZoomPalette.onGreen;
 
   @override
   Widget build(BuildContext context) {
@@ -1080,16 +1056,18 @@ class _EmptyUpcomingNotice extends StatelessWidget {
 
 // ── Action Tiles ─────────────────────────────────────────────────────────────
 
+/// One of the three ways into a meeting. Only the main one is filled, so that
+/// the eye has one place to go to.
 class _ZoomActionTile extends StatelessWidget {
   final String label;
-  final Color color;
-  final Widget icon;
+  final IconData icon;
+  final bool isMain;
   final VoidCallback onTap;
 
   const _ZoomActionTile({
     required this.label,
-    required this.color,
     required this.icon,
+    this.isMain = false,
     required this.onTap,
   });
 
@@ -1101,24 +1079,28 @@ class _ZoomActionTile extends StatelessWidget {
         button: true,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(UiRadius.lg),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
             child: Column(
               children: [
                 Container(
-                  width: 58,
-                  height: 58,
+                  width: 62,
+                  height: 62,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(16),
+                    color: isMain ? c.accent : c.tint,
+                    borderRadius: BorderRadius.circular(20),
                   ),
-                  child: icon,
+                  child: Icon(
+                    icon,
+                    size: 28,
+                    color: isMain ? c.onAccent : c.accent,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 SizedBox(
-                  height: 17,
+                  height: 18,
                   width: double.infinity,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
@@ -1131,7 +1113,7 @@ class _ZoomActionTile extends StatelessWidget {
                       ).clamp(maxScaleFactor: 1.2),
                       style: UiType.body(
                         c.text,
-                        size: 12,
+                        size: 13,
                         weight: FontWeight.w500,
                         height: 1.2,
                       ),
@@ -1150,13 +1132,13 @@ class _ZoomActionTile extends StatelessWidget {
 class _SectionHeader extends StatelessWidget {
   final String title;
   final String? action;
-  final IconData actionIcon;
+  final IconData? actionIcon;
   final VoidCallback? onAction;
 
   const _SectionHeader({
     required this.title,
     this.action,
-    this.actionIcon = Icons.add_rounded,
+    this.actionIcon,
     this.onAction,
   });
 
@@ -1167,12 +1149,14 @@ class _SectionHeader extends StatelessWidget {
       padding: const EdgeInsets.only(top: 4, bottom: 4),
       child: Row(
         children: [
+          // As high as one with a button.
+          const SizedBox(height: 48),
           Expanded(
             child: Text(
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: UiType.display(c.sub, size: 13, weight: FontWeight.w600),
+              style: UiType.display(c.sub, size: 14, weight: FontWeight.w600),
             ),
           ),
           if (action case final action?)
@@ -1191,8 +1175,10 @@ class _SectionHeader extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(actionIcon, size: 17, color: c.accent),
-                      const SizedBox(width: 4),
+                      if (actionIcon case final icon?) ...[
+                        Icon(icon, size: 17, color: c.accent),
+                        const SizedBox(width: 4),
+                      ],
                       Text(
                         action,
                         maxLines: 1,
@@ -1223,7 +1209,7 @@ class _DateBadge extends StatelessWidget {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: c.bg,
+          color: c.card,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Icon(Icons.event_busy_rounded, color: c.sub, size: 19),
@@ -1235,16 +1221,14 @@ class _DateBadge extends StatelessWidget {
       height: 40,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: isToday
-            ? ZoomPalette.blue
-            : ZoomPalette.blue.withValues(alpha: c.isDark ? 0.18 : 0.10),
+        color: isToday ? c.accent : c.tint,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
         context.l10n.digits(day.day),
         textScaler: TextScaler.noScaling,
         style: UiType.number(
-          isToday ? Colors.white : c.accent,
+          isToday ? c.onAccent : c.accent,
           size: 17,
           letterSpacing: 0,
         ),

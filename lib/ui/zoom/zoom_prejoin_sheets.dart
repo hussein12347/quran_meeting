@@ -120,13 +120,7 @@ class _Preview extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
       child: Container(
         height: height,
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(0, -0.3),
-            radius: 1.2,
-            colors: [ZoomPalette.stageElevated, ZoomPalette.stageBg],
-          ),
-        ),
+        color: ZoomPalette.tileBg,
         child: ListenableBuilder(
           listenable: Listenable.merge([devices, name]),
           builder: (context, _) {
@@ -156,25 +150,22 @@ class _Preview extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          CircleAvatar(
-                            radius: 34,
-                            backgroundColor: person.isEmpty
-                                ? ZoomPalette.controlFill
-                                : ZoomPalette.avatarColorFor(person),
-                            child: person.isEmpty
-                                ? const Icon(
-                                    Icons.person_rounded,
-                                    color: Colors.white,
-                                    size: 38,
-                                  )
-                                : Text(
-                                    ZoomPalette.initialsOf(person),
-                                    style: UiType.display(
-                                      Colors.white,
-                                      size: 24,
-                                    ),
-                                  ),
-                          ),
+                          if (person.isEmpty)
+                            Container(
+                              width: 72,
+                              height: 72,
+                              decoration: BoxDecoration(
+                                color: ZoomPalette.controlFill,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: const Icon(
+                                Icons.person_rounded,
+                                color: ZoomPalette.textSecondary,
+                                size: 40,
+                              ),
+                            )
+                          else
+                            MeetingAvatar(id: '', name: person, radius: 36),
                           if (note != null) ...[
                             const SizedBox(height: 10),
                             Text(
@@ -272,11 +263,13 @@ class _DeviceButton extends StatelessWidget {
       backgroundColor: isOff
           ? ZoomPalette.barGlass
           : ZoomPalette.controlFill.withValues(alpha: 0.88),
-      foregroundColor: isOff ? ZoomPalette.mutedRed : Colors.white,
+      foregroundColor: isOff
+          ? ZoomPalette.mutedRed
+          : ZoomPalette.textPrimary,
       side: BorderSide(
         color: isOff
             ? ZoomPalette.mutedRed.withValues(alpha: 0.45)
-            : Colors.white.withValues(alpha: 0.14),
+            : ZoomPalette.tileBorder,
       ),
       fixedSize: const Size.square(58),
     ),

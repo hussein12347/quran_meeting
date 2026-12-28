@@ -3,68 +3,89 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/app_state.dart';
 import '../../meeting/meeting_store.dart';
 import '../design/ui_style.dart';
 
-/// Authentic Zoom Workplace palette tokens.
+/// The colors of the meeting window. It stays dark in every app theme, so that
+/// faces stand out: a soft charcoal like Zoom's own since its redesign of
+/// December 2025, not black, and no ink is pure white. Every ink keeps at least
+/// 4.5:1 on every surface here, which `theme_comfort_test.dart` checks.
 ///
-/// The active meeting window stays dark in every app theme so video feeds and
-/// the green active-speaker outline stay crisp and unmistakable, matching the
-/// clean charcoal/black canvas of Zoom Meeting.
+/// Each hue has one meaning, as on the page of the Mushaf: green is a voice or
+/// the Mushaf, amber a raised hand or trouble, red off or leaving, and blue
+/// whatever else can be pressed.
 abstract final class ZoomPalette {
-  // Brand & quick-action colors (authentic Zoom Workplace from video frames)
-  static const Color blue = Color(0xFF0B5CFF);
+  // Surfaces, from the back to the front.
+  static const Color stageBg = Color(0xFF14161A);
+  static const Color barBg = Color(0xFF1B1E23);
+  static const Color barGlass = Color(0xF51B1E23);
+  static const Color tileBg = Color(0xFF22262D);
+  static const Color controlFill = Color(0xFF2A2E36);
 
-  /// Links and subtle controls on dark meeting surfaces.
-  static const Color blueBright = Color(0xFF4A8FFF);
-  static const Color orange = Color(0xFFFF742E);
-  static const Color orangeDeep = Color(0xFFE05C1B);
+  /// A small tile, which may lie on a large one.
+  static const Color tileRaised = Color(0xFF2B3038);
+  static const Color tileBorder = Color(0xFF343A44);
+  static const Color hairline = Color(0x1FE6E9EF);
 
-  /// Zoom's iconic bright green Share slot — repurposed for the Mushaf button.
-  static const Color mushafTeal = Color(0xFF23D959);
-  static const Color mushafTealDeep = Color(0xFF15A847);
+  /// Behind a name or a mark on a picture, whatever the picture shows.
+  static const Color scrim = Color(0xB3101216);
 
-  static const Color endRed = Color(0xFFE02828);
-  static const Color mutedRed = Color(0xFFFF453A);
-  static const Color speakingGreen = Color(0xFF30D158);
-  static const Color shieldGreen = Color(0xFF30D158);
-  static const Color handAmber = Color(0xFFFFCC00);
+  // Inks.
+  static const Color textPrimary = Color(0xFFE6E9EF);
+  static const Color textSecondary = Color(0xFFA3ABB8);
 
-  // Crisp authentic Zoom Workplace pure-black surfaces.
-  static const Color stageBg = Color(0xFF000000);
-  static const Color stageElevated = Color(0xFF111113);
-  static const Color barBg = Color(0xFF000000);
-  static const Color barGlass = Color(0xF00E0E10);
-  static const Color controlFill = Color(0xFF1C1C1F);
-  static const Color controlMutedFill = Color(0x33FF453A);
+  /// Links and the main buttons, with [onAccent] on them.
+  static const Color accent = Color(0xFF8AB4F8);
+  static const Color onAccent = Color(0xFF0B2348);
 
-  // Legacy aliases kept for locked widgets/tests outside the editable set.
-  static const Color chromeBar = barBg;
-  static const Color tileBg = stageElevated;
-  static const Color tileBorder = Color(0xFF2C2C2E);
-  static const Color pillBg = controlFill;
+  static const Color mushaf = Color(0xFF5CC98B);
+  static const Color speakingGreen = Color(0xFF4CC38A);
 
-  static const Color textPrimary = Color(0xFFFFFFFF);
-  static const Color textSecondary = Color(0xFFAEAEB2);
+  /// On [mushaf] and on [speakingGreen].
+  static const Color onGreen = Color(0xFF0C2417);
 
-  // Each participant keeps a deterministic avatar color.
-  static const List<Color> _avatarColors = [
-    Color(0xFF2B7CE9),
-    Color(0xFF16A36D),
-    Color(0xFF8B5CF6),
-    Color(0xFFEC4899),
-    Color(0xFFF59E0B),
-    Color(0xFF0D9488),
-    Color(0xFF6366F1),
-    Color(0xFFEF4444),
+  static const Color handAmber = Color(0xFFF0C060);
+  static const Color onAmber = Color(0xFF2A1D00);
+
+  /// The microphone or the camera is off, or something cannot be undone.
+  static const Color mutedRed = Color(0xFFF28B82);
+
+  // Fills for a white ink.
+  static const Color endRed = Color(0xFFD13B3B);
+  static const Color deepGreen = Color(0xFF23774F);
+  static const Color deepAmber = Color(0xFF9A5B12);
+
+  /// What is written on one of the fills above.
+  static Color inkOn(Color fill) => switch (fill) {
+    accent => onAccent,
+    mushaf || speakingGreen => onGreen,
+    handAmber => onAmber,
+    endRed || deepGreen || deepAmber => Colors.white,
+    _ => textPrimary,
+  };
+
+  /// Calm enough for a whole tile, and readable with white initials.
+  static const List<Color> avatarColors = [
+    Color(0xFF3E6FB5),
+    Color(0xFF2F7D5B),
+    Color(0xFF7560B0),
+    Color(0xFFA65278),
+    Color(0xFF8F6A24),
+    Color(0xFF2B7A80),
+    Color(0xFF5A66B0),
+    Color(0xFFA8544A),
   ];
 
-  static Color avatarColorFor(String id) {
+  /// The same for one person on every screen. It follows the name, as the ID is
+  /// a new one in every meeting, and the ID only of those who gave no name.
+  static Color avatarColorFor({required String id, required String name}) {
+    final cleaned = name.trim().toLowerCase();
     var hash = 0;
-    for (final unit in id.codeUnits) {
+    for (final unit in (cleaned.isEmpty ? id : cleaned).codeUnits) {
       hash = (hash * 31 + unit) & 0x7FFFFFFF;
     }
-    return _avatarColors[hash % _avatarColors.length];
+    return avatarColors[hash % avatarColors.length];
   }
 
   static String initialsOf(String name) {
@@ -82,11 +103,13 @@ abstract final class ZoomPalette {
 }
 
 /// Solid flat button unaffected by `AppThemeBuilder.filledButtonTheme`'s
-/// gradient `backgroundBuilder`, so Zoom Red / Blue / Dark buttons always show
-/// their true solid color.
+/// gradient `backgroundBuilder`, so a red, blue or dark button always shows its
+/// true solid color.
 class ZoomSolidButton extends StatelessWidget {
   final Color backgroundColor;
-  final Color foregroundColor;
+
+  /// White or nearly black where it is not given, whichever reads better.
+  final Color? foregroundColor;
   final Color? disabledBackgroundColor;
   final Color? disabledForegroundColor;
   final BorderRadiusGeometry borderRadius;
@@ -98,7 +121,7 @@ class ZoomSolidButton extends StatelessWidget {
   const ZoomSolidButton({
     super.key,
     required this.backgroundColor,
-    this.foregroundColor = Colors.white,
+    this.foregroundColor,
     this.disabledBackgroundColor,
     this.disabledForegroundColor,
     this.borderRadius = const BorderRadius.all(Radius.circular(10)),
@@ -114,9 +137,10 @@ class ZoomSolidButton extends StatelessWidget {
     final Color bg = enabled
         ? backgroundColor
         : (disabledBackgroundColor ?? backgroundColor.withValues(alpha: 0.4));
+    final Color ink = foregroundColor ?? UiStyleInk.on(backgroundColor);
     final Color fg = enabled
-        ? foregroundColor
-        : (disabledForegroundColor ?? foregroundColor.withValues(alpha: 0.6));
+        ? ink
+        : (disabledForegroundColor ?? ink.withValues(alpha: 0.6));
     return Material(
       color: bg,
       borderRadius: borderRadius,
@@ -145,7 +169,8 @@ class ZoomSolidButton extends StatelessWidget {
   }
 }
 
-/// Light/Sepia/Dark surface colors used on the Zoom Home & Pre-join sheets.
+/// The colors of the start page and of the sheets before a meeting: those of
+/// the app theme, under the names these pages use.
 class ZoomSurfaceColors {
   final Color bg;
   final Color surface;
@@ -153,61 +178,37 @@ class ZoomSurfaceColors {
   final Color text;
   final Color sub;
   final Color accent;
+  final Color onAccent;
+
+  /// Behind a quiet button or an icon in [accent].
+  final Color tint;
+  final Color green;
+  final Color red;
   final Color hairline;
-  final bool isDark;
 
-  const ZoomSurfaceColors({
-    required this.bg,
-    required this.surface,
-    required this.card,
-    required this.text,
-    required this.sub,
-    required this.accent,
-    required this.hairline,
-    required this.isDark,
-  });
+  ZoomSurfaceColors._(ThemeColors c, AppTheme theme)
+    : bg = c.bg,
+      surface = c.surface,
+      card = c.surfaceHigh,
+      text = c.text,
+      sub = c.muted,
+      accent = c.primary,
+      onAccent = c.onPrimary,
+      tint = Color.alphaBlend(
+        switch (theme) {
+          AppTheme.white => c.primary.withValues(alpha: 0.12),
+          // Blue on warm paper makes a grey that looks switched off.
+          AppTheme.sepia => c.text.withValues(alpha: 0.10),
+          AppTheme.black => c.primary.withValues(alpha: 0.18),
+        },
+        c.bg,
+      ),
+      green = c.green,
+      red = c.red,
+      hairline = c.border;
 
-  static ZoomSurfaceColors of(BuildContext context) {
-    final c = context.colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    // Warm eye-comfort neutral canvases for light mode, while harmoniously
-    // honoring Sepia & Dark app themes.
-    final isSepia = !isDark && c.bg.r > 0.9 && c.bg.b < 0.9;
-    if (isSepia) {
-      return ZoomSurfaceColors(
-        bg: c.bg,
-        surface: c.surface,
-        card: c.surfaceHigh,
-        text: c.text,
-        sub: c.muted,
-        accent: ZoomPalette.blue,
-        hairline: c.border,
-        isDark: false,
-      );
-    }
-    if (isDark) {
-      return const ZoomSurfaceColors(
-        bg: Color(0xFF000000),
-        surface: Color(0xFF000000),
-        card: Color(0xFF161618),
-        text: Color(0xFFFFFFFF),
-        sub: Color(0xFF8E8E93),
-        accent: ZoomPalette.blueBright,
-        hairline: Color(0xFF1F1F22),
-        isDark: true,
-      );
-    }
-    return const ZoomSurfaceColors(
-      bg: Color(0xFFFFFFFF),
-      surface: Color(0xFFFFFFFF),
-      card: Color(0xFFF5F5F7),
-      text: Color(0xFF111111),
-      sub: Color(0xFF6E6E73),
-      accent: ZoomPalette.blue,
-      hairline: Color(0xFFE5E5EA),
-      isDark: false,
-    );
-  }
+  static ZoomSurfaceColors of(BuildContext context) =>
+      ZoomSurfaceColors._(context.colors, AppState.instance.theme);
 }
 
 /// Sends the invitation with the share sheet of the device.

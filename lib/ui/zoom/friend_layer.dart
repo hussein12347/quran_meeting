@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
 import '../../maglis/maglis.dart';
+import '../design/system_bars.dart';
 import 'room_door.dart';
 import 'zoom_palette.dart';
 import 'zoom_sheet_chrome.dart';
@@ -32,6 +33,7 @@ class FriendLayer extends StatelessWidget {
             avatar: MeetingAvatar(
               id: friend.id,
               name: friend.shortTitle,
+              colorName: friend.name,
               radius: 20,
             ),
             text: switch (call?.state) {
@@ -70,7 +72,7 @@ class FriendLayer extends StatelessWidget {
                       _CallButton(
                         label: l10n.friendAccept,
                         icon: Icons.call_rounded,
-                        color: ZoomPalette.mushafTealDeep,
+                        color: ZoomPalette.deepGreen,
                         onPressed: () => unawaited(friends.accept()),
                       ),
                     ],
@@ -98,7 +100,10 @@ class _CallButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
     tooltip: label,
-    onPressed: onPressed,
+    onPressed: () {
+      UiTouch.tick();
+      onPressed();
+    },
     style: IconButton.styleFrom(
       backgroundColor: color,
       foregroundColor: Colors.white,
@@ -133,7 +138,7 @@ class AddFriendButton extends StatelessWidget {
             isAsked
                 ? Icons.hourglass_top_rounded
                 : Icons.person_add_alt_1_rounded,
-            color: isAsked ? ZoomPalette.textSecondary : ZoomPalette.blueBright,
+            color: isAsked ? ZoomPalette.textSecondary : ZoomPalette.accent,
             size: 21,
           ),
         );

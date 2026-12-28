@@ -17,6 +17,7 @@ import 'core/app_state.dart';
 import 'core/platform_utils.dart';
 import 'l10n/l10n.dart';
 import 'ui/design/app_theme.dart';
+import 'ui/design/system_bars.dart';
 import 'ui/zoom/friend_layer.dart';
 
 void main([List<String> args = const []]) {
@@ -29,18 +30,7 @@ void main([List<String> args = const []]) {
         debugPrint = (String? message, {int? wrapWidth}) {};
       }
 
-      if (!PlatformCapabilities.isWeb) {
-        // Transparent system bars for immersive experience
-        SystemChrome.setSystemUIOverlayStyle(
-          const SystemUiOverlayStyle(
-            statusBarColor: Colors.transparent,
-            systemNavigationBarColor: Colors.transparent,
-          ),
-        );
-        unawaited(
-          SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
-        );
-      }
+      SystemBars.show();
 
       await AppState.instance.load();
       runApp(const QuranApp());
@@ -135,7 +125,10 @@ class QuranApp extends StatelessWidget {
                 ),
               );
             }
-            return appWidget;
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemBars.style(isDark: isDark, below: c.surface),
+              child: appWidget,
+            );
           },
           home: const RecitationOrchestrator(),
         );

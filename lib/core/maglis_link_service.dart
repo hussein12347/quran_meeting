@@ -162,7 +162,7 @@ class MaglisLinkService {
           Navigator.of(ctx, rootNavigator: true).pop();
         } catch (_) {}
       }
-      DialogService.showMaglisEntry(ctx, initialCode: code);
+      DialogService.showMeeting(initialCode: code);
     });
   }
 

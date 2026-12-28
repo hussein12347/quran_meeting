@@ -286,7 +286,7 @@ class _TrackingScreenState extends State<TrackingScreen>
 
   void _openMeeting() {
     unawaited(FeatureHints.instance.used(FeatureHint.meeting));
-    unawaited(DialogService.showMaglisEntry(context));
+    DialogService.showMeeting();
   }
 
   void _openTajweed() {

@@ -12,7 +12,6 @@ import 'package:the_great_quran/ui/design/app_theme.dart';
 import 'package:the_great_quran/ui/design/ui_style.dart';
 import 'package:the_great_quran/ui/feature_hints.dart';
 import 'package:the_great_quran/ui/hint_pointer.dart';
-import 'package:the_great_quran/ui/meeting_screen.dart';
 import 'package:the_great_quran/ui/onboarding_screen.dart';
 import 'package:the_great_quran/ui/widgets/dialogs/dialog_service.dart';
 import 'package:the_great_quran/ui/widgets/meeting_guide.dart';
@@ -291,7 +290,6 @@ void main() {
             onPick: (_, {ayah}) {},
           ),
         ),
-        (FeatureHint.startOrJoin, MeetingScreen.open),
       ]) {
         await tester.pumpWidget(
           host(
@@ -310,25 +308,12 @@ void main() {
         expectInline(hint);
         await shoot(tester, 'sheet_${lang.name}_${hint.name}');
       }
-      await tester.pumpWidget(
-        host(
-          Scaffold(
-            body: Center(
-              child: MeetingSessionSheet(onHide: () {}, onLeave: () async {}),
-            ),
-          ),
-        ),
-      );
-      await settle(tester);
-      expectInline(FeatureHint.inRoom);
-      await shoot(tester, 'sheet_${lang.name}_inRoom');
-
       await tester.pumpWidget(host(const OnboardingScreen()));
       await settle(tester, 4);
-      for (final page in [1, 2, 3]) {
+      for (final page in [1, 2]) {
         await tester.tap(find.text(appL10n.next));
         await settle(tester, 6);
-        note(tester);
+        if (page == 2) note(tester); // Where to press to recite.
         await shoot(tester, 'intro_${lang.name}_${page}a');
         await settle(tester, 90);
         await shoot(tester, 'intro_${lang.name}_${page}b');

@@ -25,6 +25,7 @@ import '../mushaf/web/mushaf_web_storage.dart'
 import '../ui/feature_hints.dart';
 import '../ui/onboarding_screen.dart';
 import '../ui/design/ui_style.dart';
+import '../ui/design/system_bars.dart';
 import '../ui/splash_screen.dart';
 import '../ui/tracking_screen.dart';
 import '../ui/widgets/app_banner.dart';
@@ -358,7 +359,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
       setState(() => _pendingJoinCode = code);
       _open(_AppSurface.home);
     };
-    DialogService.onOpenMeetingOverride = (_, {String? initialCode}) {
+    DialogService.onOpenMeeting = ({String? initialCode}) {
       if (!mounted) return;
       if (initialCode != null) setState(() => _pendingJoinCode = initialCode);
       _open(
@@ -543,6 +544,10 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
       AppState.instance.onDeviceLanguageChanged();
 
   @override
+  void didChangePlatformBrightness() =>
+      AppState.instance.onDeviceBrightnessChanged();
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     MaglisFriends.instance.isAppVisible = !_isInBackground;
     if (_isInBackground) {
@@ -556,9 +561,8 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     }
 
     if (state == AppLifecycleState.resumed) {
-      if (PlatformCapabilities.isMobile) {
-        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-      }
+      // Android shows them again after a question or the notifications.
+      if (_surface == _AppSurface.mushaf) SystemBars.hide();
       _maglisLifecycle.onResumed();
     } else if (state == AppLifecycleState.paused &&
         !PlatformCapabilities.isWeb &&
@@ -770,7 +774,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     AppState.instance.modeNotifier.removeListener(_onAppModeChanged);
     _handsFree?.dispose();
     MaglisLinkService.instance.onJoinCodeRequested = null;
-    DialogService.onOpenMeetingOverride = null;
+    DialogService.onOpenMeeting = null;
     MaglisLinkService.instance.dispose();
     _maglisLifecycle.dispose();
     unawaited(MaglisController.instance.leaveSession());
@@ -1356,6 +1360,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     final bool closesMushaf =
         _surface == _AppSurface.mushaf && !MaglisController.instance.inSession;
     setState(() => _surface = surface);
+    surface == _AppSurface.mushaf ? SystemBars.hide() : SystemBars.show();
     _tellMushafPage();
     if (surface == _AppSurface.mushaf) {
       unawaited(_startMushaf());
@@ -1688,7 +1693,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
               // Above the bar at the bottom, and in the meeting also above a
               // message that has just come in.
               clearance: switch (_surface) {
-                _AppSurface.home => 70,
+                _AppSurface.home => 80,
                 _AppSurface.session => 156,
                 _AppSurface.mushaf => 78 + (labels ? DockLabels.lift : 0),
               },

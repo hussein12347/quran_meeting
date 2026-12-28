@@ -522,6 +522,34 @@ void main() {
       });
     });
 
+    test('from a meeting that was open before leaves it open', () {
+      for (final how in ['declined', 'given up', 'not answered']) {
+        world((world) {
+          final (a, b) = pair(world);
+          a.goInto('49882');
+          a.friends.ring(a.friend(b), staysHere: true);
+          world.settle();
+          expect(b.state, 'ringingHere', reason: how);
+          switch (how) {
+            case 'declined':
+              b.friends.hangUp();
+            case 'given up':
+              a.friends.hangUp();
+          }
+          world.settle(60000);
+          expect(a.friends.call, isNull, reason: how);
+          expect(a.maglis.inSession, isTrue, reason: how);
+
+          // The next one is a meeting that was only opened for them.
+          a.call(b, code: '11111');
+          world.settle();
+          b.friends.hangUp();
+          world.settle();
+          expect(a.maglis.inSession, isFalse, reason: how);
+        });
+      }
+    });
+
     test('that nobody answers ends by itself on both sides', () {
       world((world) {
         final (a, b) = pair(world);

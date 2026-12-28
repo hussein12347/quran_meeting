@@ -53,7 +53,7 @@ class ZoomSheetFrame extends StatelessWidget {
 class ZoomSheetHandle extends StatelessWidget {
   final Color color;
 
-  const ZoomSheetHandle({super.key, this.color = Colors.white24});
+  const ZoomSheetHandle({super.key, this.color = ZoomPalette.tileBorder});
 
   @override
   Widget build(BuildContext context) => Center(
@@ -120,18 +120,22 @@ extension MeetingName on MaglisParticipant {
       : l10n.roomGuest;
 }
 
-/// A person without a picture: rounded-square Zoom initial avatar matching
-/// Zoom Workplace (`D`), or a figure when there is no name.
+/// A person without a picture: their initials on a rounded square, like Zoom, or
+/// a figure when there is no name.
 class MeetingAvatar extends StatelessWidget {
   final String id;
   final String name;
   final double radius;
+
+  /// What they call themselves, where [name] is only our name for them.
+  final String? colorName;
 
   const MeetingAvatar({
     super.key,
     required this.id,
     required this.name,
     required this.radius,
+    this.colorName,
   });
 
   @override
@@ -142,7 +146,7 @@ class MeetingAvatar extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: ZoomPalette.avatarColorFor(id),
+        color: ZoomPalette.avatarColorFor(id: id, name: colorName ?? name),
         borderRadius: BorderRadius.circular((size * 0.22).clamp(6, 20)),
       ),
       child: name.trim().isEmpty
@@ -160,40 +164,18 @@ class MeetingAvatar extends StatelessWidget {
   }
 }
 
-/// A round switch for the microphone or the camera. Dark Zoom style: crisp red
-/// icon on a soft red-tinted control when off, white icon on neutral fill when
-/// on.
-class MeetingRoundButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool isOff;
-  final VoidCallback? onTap;
-
-  const MeetingRoundButton({
-    super.key,
-    required this.icon,
-    required this.label,
-    this.isOff = false,
-    required this.onTap,
-  });
+/// Somebody is waiting for something in here.
+class AlertDot extends StatelessWidget {
+  const AlertDot({super.key});
 
   @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: label,
-    onPressed: onTap,
-    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-    style: IconButton.styleFrom(
-      backgroundColor: isOff
-          ? ZoomPalette.controlMutedFill
-          : ZoomPalette.controlFill,
-      foregroundColor: isOff ? ZoomPalette.mutedRed : Colors.white,
-      side: BorderSide(
-        color: isOff
-            ? ZoomPalette.mutedRed.withValues(alpha: 0.35)
-            : Colors.white.withValues(alpha: 0.10),
-      ),
-      fixedSize: const Size.square(50),
+  Widget build(BuildContext context) => Container(
+    width: 11,
+    height: 11,
+    decoration: BoxDecoration(
+      color: ZoomPalette.handAmber,
+      shape: BoxShape.circle,
+      border: Border.all(color: ZoomPalette.barBg, width: 2),
     ),
-    icon: Icon(icon, size: 24),
   );
 }

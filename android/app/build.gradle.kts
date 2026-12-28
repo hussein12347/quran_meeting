@@ -4,8 +4,8 @@ import java.util.Base64
 
 plugins {
     id("com.android.application")
+    // Brings Kotlin too.
     id("dev.flutter.flutter-gradle-plugin")
-    id("org.jetbrains.kotlin.android")
 }
 
 android {

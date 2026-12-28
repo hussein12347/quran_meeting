@@ -49,7 +49,7 @@ class JoinRequestBar extends StatelessWidget {
                     child: Text(
                       '+${l10n.digits(extra)}',
                       textScaler: TextScaler.noScaling,
-                      style: UiType.display(Colors.black87, size: 9.5),
+                      style: UiType.display(ZoomPalette.onAmber, size: 10.5),
                     ),
                   ),
                 ),
@@ -103,7 +103,8 @@ class RoomCard extends StatelessWidget {
     ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 104),
       child: ZoomSolidButton(
-        backgroundColor: ZoomPalette.blue,
+        backgroundColor: ZoomPalette.accent,
+        foregroundColor: ZoomPalette.onAccent,
         borderRadius: BorderRadius.circular(999),
         minHeight: 48,
         padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -116,7 +117,7 @@ class RoomCard extends StatelessWidget {
             textScaler: MediaQuery.textScalerOf(
               context,
             ).clamp(maxScaleFactor: 1.2),
-            style: UiType.button(Colors.white, size: 13.5),
+            style: UiType.button(ZoomPalette.onAccent, size: 13.5),
           ),
         ),
       ),
@@ -135,10 +136,10 @@ class RoomCard extends StatelessWidget {
             color: ZoomPalette.barBg,
             elevation: 10,
             shadowColor: Colors.black.withValues(alpha: 0.45),
-            // Otherwise it has no edge on a black page.
+            // Otherwise it has no edge on a dark page.
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
-              side: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+              side: const BorderSide(color: ZoomPalette.tileBorder),
             ),
             clipBehavior: Clip.antiAlias,
             child: Padding(
@@ -224,7 +225,7 @@ class AskBeforeJoinTile extends StatelessWidget {
       color: ZoomPalette.controlFill,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
+        side: const BorderSide(color: ZoomPalette.tileBorder),
       ),
       clipBehavior: Clip.antiAlias,
       child: MergeSemantics(
@@ -255,8 +256,9 @@ class AskBeforeJoinTile extends StatelessWidget {
               ),
               Switch(
                 value: MaglisController.instance.asksBeforeJoin,
-                activeTrackColor: ZoomPalette.blue,
-                inactiveTrackColor: Colors.white.withValues(alpha: 0.14),
+                activeTrackColor: ZoomPalette.accent,
+                activeThumbColor: ZoomPalette.onAccent,
+                inactiveTrackColor: ZoomPalette.tileBorder,
                 inactiveThumbColor: ZoomPalette.textSecondary,
                 onChanged: MaglisController.instance.setAskBeforeJoin,
               ),
