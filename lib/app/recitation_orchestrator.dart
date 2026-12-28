@@ -13,7 +13,6 @@ import '../core/app_audio_processor.dart';
 import '../core/app_state.dart';
 import '../core/highlighting_controller.dart';
 import '../core/maglis_link_service.dart';
-import '../core/mistake_log.dart';
 import '../core/platform_utils.dart';
 import '../engine/recitation_engine.dart';
 import '../l10n/l10n.dart';
@@ -183,8 +182,7 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
   /// The engine found that it cannot run on this device.
   bool _isEngineUnsupported = false;
 
-  /// Without this no hint speaks of reciting, and the record button says why it
-  /// cannot record.
+  /// Without this nothing speaks of reciting, and the buttons for it are gone.
   bool get _canRecite => _isEngineConfigured && !_isEngineUnsupported;
 
   static bool _isLifecycleError(Object err) =>
@@ -652,18 +650,9 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
     }
   }
 
-  /// Shows a verdict, to the others in a meeting too. Only a recitation alone
-  /// keeps a list of its mistakes.
-  void _show(WordJudged e) {
-    _maglisBroadcaster!.judge(e, isFinishing: _isFinishingTake);
-    final bool isSolo = !MaglisController.instance.inSession;
-    if (isSolo) MistakeLog.instance.add(e);
-    if (e.verdict == WordEvaluationVerdict.correct) return;
-    final hints = FeatureHints.instance;
-    if (isSolo && hints.isNeeded(FeatureHint.mistakes)) {
-      hints.suggest(FeatureHint.mistakes);
-    }
-  }
+  /// Shows a verdict, to the others in a meeting too.
+  void _show(WordJudged e) =>
+      _maglisBroadcaster!.judge(e, isFinishing: _isFinishingTake);
 
   void _onWordVerdict(WordJudged e) {
     _show(e);
@@ -1231,7 +1220,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
                   surah,
             );
           }
-          MistakeLog.instance.clear();
           _setRecording(true);
           _handsFree!.sync();
           await _startAudioRecordingStream();
@@ -1246,21 +1234,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
       _isStartingRecording = false;
       _recordCancelRequested = false;
     }
-  }
-
-  /// Recites [ayah] again from its first word, at once.
-  void _reciteAgain(int surah, int ayah) {
-    if (_isRecording) {
-      _startTargetTracking(
-        surah: surah,
-        ayah: ayah,
-        page: AppState.instance.currentMushafPage.value,
-      );
-      return;
-    }
-    _ctrl!.selectCoordinate(surah, ayah);
-    MushafProvider.instance.syncPositionAndPage(surah, ayah);
-    unawaited(_toggleRecord());
   }
 
   void _stopRecordingForRemoteClaim() {
@@ -1608,7 +1581,6 @@ class _RecitationOrchestratorState extends State<RecitationOrchestrator>
             onVoiceSearchToggle: _toggleVoiceSearch,
             onVoiceSearchCancel: () =>
                 unawaited(_stopVoiceSearch(isCancelled: true)),
-            onReciteAgain: _reciteAgain,
             isVoiceSearchLoading: _voiceSearchLoadingNotifier,
             onVoiceSearchHoldChanged: _onVoiceSearchHoldChanged,
             onSelectVoiceCandidate: (surah, ayah) {

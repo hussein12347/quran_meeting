@@ -19,7 +19,7 @@
 
 **Quran Meeting** (`the_great_quran`) is a cross-platform Flutter app built for live Quran recitation circles (*Maglis*). Participants join with a **5-digit room code** or link (`https://natlu.pages.dev/<code>` / `natlu://maglis/<code>`) over a **4-person full-mesh WebRTC** session with no media server in the middle. Voice, camera video, screen sharing, chat, and word-level Mushaf recitation highlights travel directly between peers.
 
-Inside a meeting—or solo—the app renders an offline **vector Mushaf** (`qvp_flutter`) powered by a single-source-of-truth highlighting engine (`HighlightingController`) backed by real-time AI recitation tracking (`quran_tarteel` / TajweedFormer), Hifz (Hide Verse) masking, mistake logging, and synced audio playback.
+Inside a meeting—or solo—the app renders an offline **vector Mushaf** (`qvp_flutter`) powered by a single-source-of-truth highlighting engine (`HighlightingController`) backed by real-time AI recitation tracking (`quran_tarteel` / TajweedFormer), Hifz (Hide Verse) masking, and synced audio playback.
 
 ---
 
@@ -50,7 +50,7 @@ Inside a meeting—or solo—the app renders an offline **vector Mushaf** (`qvp_
 - **Single source of truth (`HighlightStore` / `HighlightingController`)**: Flat `O(1)` bit-packed `QuranCoordinate.packWordKey` store unifying local ASR verdicts, remote Maglis highlights, and audio playback tracking.
 - **AI recitation engine (`TarteelRecitationEngine`)**: Wraps `quran_tarteel` with real-time scoring, Tajweed warnings, voice search, and **Hands-Free Mode** (`HandsFreeMode`) that arms page-anchor detection when recording without a selected ayah.
 - **On demand**: Neither the page engine nor the recitation engine runs at app start. The Mushaf button starts both, they stay for the rest of the meeting, and leaving it ends them (`RecitationOrchestrator`).
-- **Hifz & Mistake Log**: Hide Verse mode masks unrecited words using native vector invisible ink while highlighting the selected ayah and awaited word cursor box. `MistakeLog` tracks the current solo take in Mushaf order (`SplayTreeMap`) and removes a word as soon as it is recited correctly.
+- **Hifz**: Hide Verse mode masks unrecited words using native vector invisible ink while highlighting the selected ayah and awaited word cursor box.
 - **Meeting UX (`lib/ui/zoom/`)**: Zoom-inspired dark meeting stage (`ZoomSessionScreen`), speaker/gallery layout with hold-to-pin, floating `MeetingStrip` over the Mushaf, waiting room bar, in-meeting chat, participants & host controls, recurring schedule support (`once`, `weekly`, `monthly`, `yearlyDates`), Personal Meeting ID, and searchable history (`MeetingStore`).
 
 ---
@@ -69,7 +69,6 @@ lib/
 ├── core/
 │   ├── highlighting_controller.dart  # O(1) bit-packed HighlightStore & single state machine
 │   ├── maglis_link_service.dart      # App Links / deep link parsing (natlu.pages.dev, natlu://)
-│   ├── mistake_log.dart              # Ephemeral per-take mistake tracker in Mushaf order
 │   └── quran_coordinate.dart         # Packed (surah, ayah, word) keys & typography helpers
 ├── engine/                      # RecitationEngine interface & TarteelRecitationEngine
 ├── l10n/                        # 14 ARB localization files & generated delegates
@@ -92,7 +91,7 @@ lib/
 ├── mushaf/                      # qvp_flutter vector pages, MushafLive layers & tap zones
 └── ui/
     ├── zoom/                    # Home, pre-join, session stage, sheets, door & Mushaf strip
-    ├── widgets/                 # Banners, dialogs, tajweed rules, mistake log, voice search
+    ├── widgets/                 # Banners, dialogs, tajweed rules, voice search
     └── design/                  # Themes & visual tokens
 
 maglis_relay/                    # Cloudflare Worker Durable Object reserve relay & fleet config

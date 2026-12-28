@@ -842,7 +842,13 @@ void main() {
     await openPeople(tester);
     final mute = find.byTooltip('Mute');
     expect(mute, findsOneWidget, reason: 'not Umar, who is, and not us');
-    expect(find.byTooltip('Remove from meeting'), findsNWidgets(2));
+    expect(
+      find.descendant(
+        of: find.byType(ZoomParticipantsSheet),
+        matching: find.byTooltip('More'),
+      ),
+      findsNWidgets(2),
+    );
     await press(tester, mute);
     expect(net.actions.single.kind, MaglisHostActionKind.muteOne);
     expect(net.actions.single.target, 'yusuf');

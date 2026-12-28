@@ -19,10 +19,12 @@ enum ReciteKey {
 
 /// The unified meeting Mushaf action bar:
 /// - Right dock: Hide Verses, Tajweed Rules, Surah selector (with Voice Search),
-///   and the hero Recite / Stop mic button.
+///   and the hero Recite / Stop mic button. Only the surah selector where a
+///   recitation cannot be recognised.
 /// - Left dock: Return to Meeting / Meetings button (with live participant count
 ///   badge when in a session) and Leave Call button during an active session.
 class BottomActionBar extends StatelessWidget {
+  final bool canRecite;
   final bool isRecording;
   final bool isLoadingEngine;
   final ThemeColors c;
@@ -43,6 +45,7 @@ class BottomActionBar extends StatelessWidget {
 
   const BottomActionBar({
     super.key,
+    this.canRecite = true,
     required this.isRecording,
     this.isLoadingEngine = false,
     required this.c,
@@ -116,17 +119,18 @@ class BottomActionBar extends StatelessWidget {
                 (isNarrow ? 38.0 : 42.0) + labelRoom * labelT;
             final double gap = isNarrow ? 5.0 : 6.0;
 
-            final double rightDockWidth =
-                hPad +
-                borderW +
-                micWidth +
-                gap +
-                stdBtnWidth +
-                gap +
-                stdBtnWidth +
-                gap +
-                stdBtnWidth +
-                1.0;
+            final double rightDockWidth = !canRecite
+                ? (hPad * 2.0) + (borderW * 2.0) + stdBtnWidth
+                : hPad +
+                      borderW +
+                      micWidth +
+                      gap +
+                      stdBtnWidth +
+                      gap +
+                      stdBtnWidth +
+                      gap +
+                      stdBtnWidth +
+                      1.0;
 
             final double miniCloseW =
                 (isNarrow ? 32.0 : 36.0) + (isNarrow ? 4.0 : 8.0) * labelT;
@@ -184,7 +188,9 @@ class BottomActionBar extends StatelessWidget {
                             Container(
                               width: rightDockWidth,
                               height: dockHeight,
-                              margin: const EdgeInsets.only(right: rightTuck),
+                              margin: EdgeInsets.only(
+                                right: canRecite ? rightTuck : 0,
+                              ),
                               padding: const EdgeInsets.only(left: hPad),
                               decoration: BoxDecoration(
                                 color: pillBg,
@@ -200,8 +206,9 @@ class BottomActionBar extends StatelessWidget {
                                 child: Row(
                                   children: [
                                     SizedBox(
-                                      width:
-                                          micWidth - rightTuck - borderW + gap,
+                                      width: canRecite
+                                          ? micWidth - rightTuck - borderW + gap
+                                          : hPad,
                                     ),
                                     Expanded(
                                       child: SingleChildScrollView(
@@ -211,16 +218,18 @@ class BottomActionBar extends StatelessWidget {
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            ..._buildRecitationToolButtons(
-                                              isDark: isDark,
-                                              l10n: l10n,
-                                              width: stdBtnWidth,
-                                              height: btnHeight,
-                                              dockHeight: dockHeight,
-                                              labelT: labelT,
-                                              gap: gap,
-                                            ),
-                                            SizedBox(width: gap),
+                                            if (canRecite) ...[
+                                              ..._buildRecitationToolButtons(
+                                                isDark: isDark,
+                                                l10n: l10n,
+                                                width: stdBtnWidth,
+                                                height: btnHeight,
+                                                dockHeight: dockHeight,
+                                                labelT: labelT,
+                                                gap: gap,
+                                              ),
+                                              SizedBox(width: gap),
+                                            ],
                                             _buildActionButton(
                                               child: _EmptyMushafIcon(
                                                 size: 20.0,
@@ -249,18 +258,19 @@ class BottomActionBar extends StatelessWidget {
                             ),
 
                             // 2. Protruding Hero Record Key (Flush with right edge)
-                            Positioned(
-                              top: 0.0,
-                              bottom: 0.0,
-                              right: 0.0,
-                              child: _buildMicButton(
-                                width: micWidth,
-                                height: recHeight,
-                                isDark: isDark,
-                                labelT: labelT,
-                                l10n: l10n,
+                            if (canRecite)
+                              Positioned(
+                                top: 0.0,
+                                bottom: 0.0,
+                                right: 0.0,
+                                child: _buildMicButton(
+                                  width: micWidth,
+                                  height: recHeight,
+                                  isDark: isDark,
+                                  labelT: labelT,
+                                  l10n: l10n,
+                                ),
                               ),
-                            ),
                           ],
                         ),
                       ),

@@ -25,14 +25,13 @@ class TrackingScreen extends StatefulWidget {
   final QuranRepository repository;
 
   /// Whether a recitation can be recognised on this device. Without that no
-  /// hint speaks of it, and the record button says why it cannot record.
+  /// hint speaks of it, and the buttons for it are not there.
   final bool canRecite;
   final bool isRecording;
   final bool isVoiceSearching;
   final VoidCallback onToggleRecord;
   final VoidCallback onVoiceSearchToggle;
   final VoidCallback onVoiceSearchCancel;
-  final void Function(int surah, int ayah) onReciteAgain;
 
   /// The user asked to recite, and the engine is not ready yet.
   final bool isLoadingEngine;
@@ -59,7 +58,6 @@ class TrackingScreen extends StatefulWidget {
     required this.onToggleRecord,
     required this.onVoiceSearchToggle,
     required this.onVoiceSearchCancel,
-    required this.onReciteAgain,
     this.isLoadingEngine = false,
     this.isPreparingEngine = false,
     this.isVoiceSearchLoading,
@@ -154,6 +152,7 @@ class _TrackingScreenState extends State<TrackingScreen>
     super.didUpdateWidget(oldWidget);
     if (widget.canRecite != oldWidget.canRecite) {
       FeatureHints.instance.actions = _hintActions;
+      _mushafView = _buildMushafView(); // It may have hidden the verses.
     }
     if (widget.controller != oldWidget.controller) {
       oldWidget.controller.removeListener(_onControllerUpdate);
@@ -300,10 +299,10 @@ class _TrackingScreenState extends State<TrackingScreen>
       FeatureHint.recite: () => widget.onToggleRecord(),
       FeatureHint.voiceSearch: () => widget.onVoiceSearchToggle(),
       FeatureHint.tajweed: _openTajweed,
+      FeatureHint.hideVerses: AppState.instance.toggleBlurMode,
     },
     FeatureHint.meeting: _openMeeting,
     FeatureHint.invite: _openMeeting,
-    FeatureHint.hideVerses: AppState.instance.toggleBlurMode,
   };
 
   /// Asks before leaving, as the room does.
@@ -372,6 +371,7 @@ class _TrackingScreenState extends State<TrackingScreen>
 
                       return BottomActionBar(
                         key: const ValueKey('unified_dock_bar'),
+                        canRecite: widget.canRecite,
                         isRecording: widget.isRecording,
                         isLoadingEngine: widget.isLoadingEngine,
                         c: c,

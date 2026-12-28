@@ -311,18 +311,119 @@ void main() {
     expect(find.byType(BottomSheet), findsOneWidget);
   });
 
-  testWidgets('the meeting has a button for whoever is no friend', (
-    tester,
-  ) async {
-    sized(tester, const Size(320, 640));
-    meet();
-    await tester.pumpWidget(
-      host(const Scaffold(body: ZoomParticipantsSheet()), text: 1.4),
-    );
-    await settle(tester);
-    await shoot(tester, 'friend_add');
-    expect(find.byTooltip('Add friend'), findsOneWidget, reason: 'not for us');
-    expect(tester.takeException(), isNull);
+  group('in the list of people', () {
+    final bilal = MaglisFriend(id: 'b7', name: 'Bilal');
+    final button = find.byType(FriendButton);
+    Finder says(String label) =>
+        find.descendant(of: button, matching: find.text(label));
+
+    void none() => friends.showForTesting();
+    void asked() => friends.showForTesting(asked: {'b'});
+    void friend() =>
+        friends.showForTesting(friends: [bilal], besideUs: {bilal.id: 'b'});
+
+    testWidgets('one button adds a friend, waits, and unfriends', (
+      tester,
+    ) async {
+      sized(tester);
+      meet();
+      none();
+      await tester.pumpWidget(
+        host(const Scaffold(body: ZoomParticipantsSheet())),
+      );
+      await settle(tester);
+      await shoot(tester, 'friend_add');
+      expect(button, findsOneWidget, reason: 'not for us');
+      expect(says('Add friend'), findsOneWidget);
+
+      TextButton inner() => tester.widget(
+        find.descendant(of: button, matching: find.byType(TextButton)),
+      );
+      expect(inner().onPressed, isNotNull);
+      asked();
+      await settle(tester);
+      await shoot(tester, 'friend_asked');
+      expect(says('Request sent'), findsOneWidget);
+      expect(inner().onPressed, isNull, reason: 'once is enough');
+
+      friend();
+      await settle(tester);
+      await shoot(tester, 'friend_unfriend');
+      expect(button, findsOneWidget);
+      expect(says('Unfriend'), findsOneWidget);
+      for (final answer in ['Cancel', 'Unfriend']) {
+        await tester.tap(button);
+        await settle(tester);
+        await shoot(tester, 'friend_unfriend_ask');
+        expect(find.text(appL10n.friendRemoveAsk('Bilal')), findsOneWidget);
+        expect(friends.friends, hasLength(1));
+        await tester.tap(find.text(answer).last);
+        await settle(tester);
+      }
+      expect(friends.friends, isEmpty);
+      expect(says('Add friend'), findsOneWidget);
+    });
+
+    testWidgets('it is small, and what it says fits in every language', (
+      tester,
+    ) async {
+      sized(tester, const Size(320, 640));
+      final semantics = tester.ensureSemantics();
+      meet();
+      for (final language in AppLanguage.values) {
+        app.setLanguage(language);
+        for (final text in [1.0, 2.0]) {
+          await tester.pumpWidget(
+            host(const Scaffold(body: ZoomParticipantsSheet()), text: text),
+          );
+          for (final (name, show) in [
+            ('add', none),
+            ('asked', asked),
+            ('friend', friend),
+          ]) {
+            show();
+            await settle(tester);
+            final reason = '${language.name} $text $name';
+            expect(tester.takeException(), isNull, reason: reason);
+            final seen = tester.getRect(
+              find.descendant(of: button, matching: find.byType(Material)),
+            );
+            expect(seen.height, inInclusiveRange(28, 34), reason: reason);
+            expect(seen.width, lessThan(180), reason: reason);
+            // Nothing is cut off or made too small to read.
+            final label = find.descendant(
+              of: button,
+              matching: find.byType(Text),
+            );
+            final drawn = tester.getRect(label);
+            expect(seen.contains(drawn.topLeft), isTrue, reason: reason);
+            expect(
+              seen.contains(drawn.bottomRight - const Offset(.1, .1)),
+              isTrue,
+              reason: reason,
+            );
+            expect(
+              12.5 *
+                  text.clamp(1, 1.3) *
+                  drawn.height /
+                  tester.getSize(label).height,
+              greaterThan(10.5),
+              reason: reason,
+            );
+            // Below the name, which stays whole.
+            final who = tester.getRect(find.text('Bilal'));
+            expect(who.bottom, lessThanOrEqualTo(seen.top), reason: reason);
+            expect(tester.getSize(button).height, 48, reason: reason);
+            if (language.name case 'en' || 'ar' || 'de' || 'ru') {
+              await shoot(tester, 'friend_${name}_${language.name}_$text');
+            }
+          }
+          await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        }
+      }
+      semantics.dispose();
+    });
   });
 
   testWidgets('every card fits in every language, also with large text', (

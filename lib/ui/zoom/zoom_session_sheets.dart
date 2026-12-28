@@ -9,7 +9,7 @@ import '../../maglis/maglis.dart';
 import '../design/system_bars.dart';
 import '../design/ui_style.dart';
 import '../widgets/dialogs/dialog_base.dart';
-import 'friend_layer.dart' show AddFriendButton;
+import 'friend_layer.dart' show FriendButton;
 import 'meeting_name.dart';
 import 'room_door.dart';
 import 'zoom_palette.dart';
@@ -365,41 +365,68 @@ class _PersonRow extends StatelessWidget {
       color: p.micMuted ? ZoomPalette.mutedRed : ZoomPalette.textPrimary,
       size: 21,
     );
+    final name = Row(
+      children: [
+        Flexible(
+          child: Text(
+            roles.isEmpty
+                ? p.nameIn(l10n)
+                : '${p.nameIn(l10n)} (${roles.join(', ')})',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textScaler: MediaQuery.textScalerOf(
+              context,
+            ).clamp(maxScaleFactor: 1.4),
+            style: UiType.rowTitle(ZoomPalette.textPrimary),
+          ),
+        ),
+        if (p.isLocal) ...[
+          const SizedBox(width: 6),
+          Tooltip(
+            message: l10n.homeYourName,
+            child: const Icon(
+              Icons.edit_rounded,
+              color: ZoomPalette.accent,
+              size: 16,
+            ),
+          ),
+        ],
+      ],
+    );
+    // Below the name there is room for what the button says, in any language.
+    final double vertical = p.isLocal ? 8 : 0;
     final row = Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(16, 8, isUpToUs ? 6 : 16, 8),
+      padding: EdgeInsetsDirectional.fromSTEB(
+        16,
+        vertical,
+        isUpToUs ? 2 : 16,
+        vertical,
+      ),
       child: Row(
         children: [
           _PersonAvatar(person: p),
           const SizedBox(width: 12),
           Expanded(
-            child: Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    roles.isEmpty
-                        ? p.nameIn(l10n)
-                        : '${p.nameIn(l10n)} (${roles.join(', ')})',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textScaler: MediaQuery.textScalerOf(
-                      context,
-                    ).clamp(maxScaleFactor: 1.4),
-                    style: UiType.rowTitle(ZoomPalette.textPrimary),
+            child: p.isLocal
+                ? name
+                : Stack(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10, bottom: 42),
+                        child: name,
+                      ),
+                      PositionedDirectional(
+                        start: 0,
+                        end: 0,
+                        bottom: 0,
+                        height: FriendButton.height,
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: FriendButton(p),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                if (p.isLocal) ...[
-                  const SizedBox(width: 6),
-                  Tooltip(
-                    message: l10n.homeYourName,
-                    child: const Icon(
-                      Icons.edit_rounded,
-                      color: ZoomPalette.accent,
-                      size: 16,
-                    ),
-                  ),
-                ],
-              ],
-            ),
           ),
           if (p.handRaised) ...[
             const SizedBox(width: 4),
@@ -433,18 +460,42 @@ class _PersonRow extends StatelessWidget {
               ),
             ),
           ),
-          if (!p.isLocal) AddFriendButton(p),
+          // In words: as a picture it looked like the end of a friendship.
           if (isUpToUs)
-            IconButton(
-              tooltip: l10n.roomRemove,
-              constraints: _touch,
+            PopupMenuButton<VoidCallback>(
+              tooltip: l10n.homeMore,
+              color: ZoomPalette.controlFill,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(UiRadius.md),
+              ),
               padding: EdgeInsets.zero,
-              onPressed: () => unawaited(removeFromMeeting(context, p)),
               icon: const Icon(
-                Icons.person_remove_outlined,
+                Icons.more_vert_rounded,
                 color: ZoomPalette.textSecondary,
                 size: 20,
               ),
+              onSelected: (action) => action(),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: () => unawaited(removeFromMeeting(context, p)),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.logout_rounded,
+                        color: ZoomPalette.mutedRed,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 12),
+                      Flexible(
+                        child: Text(
+                          l10n.roomRemove,
+                          style: UiType.rowTitle(ZoomPalette.mutedRed),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
         ],
       ),

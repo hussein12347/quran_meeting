@@ -365,10 +365,11 @@ class AppState extends ChangeNotifier {
 
   /// Whether blur (memorization concealing) should actively conceal unrecited words.
   /// Strictly active inside an active recitation session (local recording or remote Maglis session).
+  /// Never where nothing can be recited: the button that shows the words again is not there.
   bool isBlurEffective({bool isRecording = false}) {
     final bool sessionActive =
         isRecording || (isMaglisSessionActive?.call() ?? false);
-    return isBlurMode && sessionActive;
+    return isBlurMode && sessionActive && canRecite();
   }
 
   void toggleBlurMode() async {

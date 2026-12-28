@@ -133,6 +133,10 @@ class MaglisFriends extends ChangeNotifier {
     List<MaglisFriend> friends = const [],
     Set<String> online = const {},
     Set<String> inMeeting = const {},
+
+    /// Those in our own meeting, with their peer ID there.
+    Map<String, String> besideUs = const {},
+    Set<String> asked = const {},
     List<FriendRequest> requests = const [],
     FriendCall? call,
   }) {
@@ -142,7 +146,11 @@ class MaglisFriends extends ChangeNotifier {
       ..addAll({for (final id in online) id: _beats});
     _marks
       ..clear()
-      ..addAll({for (final id in inMeeting) id: ''});
+      ..addAll({for (final id in inMeeting) id: ''})
+      ..addAll(besideUs.map((id, peer) => MapEntry(id, _markOf(peer))));
+    _asked
+      ..clear()
+      ..addAll({for (final peer in asked) peer: ''});
     _requests
       ..clear()
       ..addAll(requests);

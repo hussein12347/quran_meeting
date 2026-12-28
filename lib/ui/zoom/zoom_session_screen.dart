@@ -187,7 +187,7 @@ class _ZoomSessionScreenState extends State<ZoomSessionScreen> {
               () => maglis.muteParticipant(person.id),
             ),
           item(
-            Icons.person_remove_rounded,
+            Icons.logout_rounded,
             l10n.roomRemove,
             () => unawaited(removeFromMeeting(context, person)),
             color: ZoomPalette.mutedRed,

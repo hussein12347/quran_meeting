@@ -178,17 +178,23 @@ void main() {
     await tester.pump();
     expect(maglis.asksBeforeJoin, isTrue);
 
-    final remove = find.byTooltip('Remove from meeting');
-    expect(remove, findsOneWidget, reason: 'not for oneself');
-    await tester.tap(remove);
-    await settle(tester);
+    final more = find.byTooltip('More');
+    expect(more, findsOneWidget, reason: 'not for oneself');
+    Future<void> remove() async {
+      await tester.tap(more);
+      await settle(tester);
+      await shoot(tester, 'remove_menu');
+      await tester.tap(find.text('Remove from meeting'));
+      await settle(tester);
+    }
+
+    await remove();
     await shoot(tester, 'remove');
     await tester.tap(find.text('Cancel'));
     await settle(tester);
     expect(session.gate.removed, isEmpty);
 
-    await tester.tap(remove);
-    await settle(tester);
+    await remove();
     await tester.tap(find.text('Remove from meeting').last);
     await settle(tester);
     expect(session.gate.removed, {'b'});
@@ -204,7 +210,7 @@ void main() {
     );
     await tester.pump();
     expect(find.byType(Switch), findsNothing);
-    expect(find.byTooltip('Remove from meeting'), findsNothing);
+    expect(find.byTooltip('More'), findsNothing);
     expect(find.textContaining('wants to join'), findsNothing);
   });
 

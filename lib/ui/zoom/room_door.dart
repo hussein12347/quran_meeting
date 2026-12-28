@@ -279,7 +279,7 @@ Future<void> removeFromMeeting(
   final isSure = await showDialog<bool>(
     context: context,
     builder: (context) => AppDialog(
-      icon: Icons.person_remove_rounded,
+      icon: Icons.logout_rounded,
       title: l10n.roomRemove,
       subtitle: l10n.roomRemoveAsk(
         person.displayName.isEmpty ? l10n.roomGuest : person.displayName,

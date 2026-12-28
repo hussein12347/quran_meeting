@@ -23,7 +23,6 @@ dependencies:
   permission_handler: ^13.0.1
   record: ^7.1.1
   shared_preferences: ^2.2.0
-  super_sliver_list: ^0.4.1
   archive: ^4.0.0
   audio_session: ^0.2.4
   flutter_webrtc: ^1.6.3
@@ -52,7 +51,7 @@ flutter:
     - assets/pages.tar.xz
 
   fonts:
-    # Quran words outside the page: tajweed card, mistakes, voice search
+    # Quran words outside the page: tajweed card, voice search
     - family: HafsSmart
       fonts:
         - asset: assets/fonts/HafsSmart_08.ttf

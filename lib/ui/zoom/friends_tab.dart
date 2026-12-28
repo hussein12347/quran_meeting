@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
 import '../../maglis/maglis.dart';
-import '../widgets/dialogs/dialog_base.dart';
+import 'friend_layer.dart' show unfriend;
 import 'meeting_name.dart';
 import 'zoom_list_row.dart';
 import 'zoom_palette.dart';
@@ -49,28 +49,6 @@ class _FriendsTabState extends State<FriendsTab> {
       isOptional: true,
     );
     if (alias != null) _friends.setAlias(friend, alias);
-  }
-
-  Future<void> _remove(MaglisFriend friend, String name) async {
-    final l10n = context.l10n;
-    final isSure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AppDialog(
-        icon: Icons.person_remove_rounded,
-        title: l10n.friendRemove,
-        subtitle: l10n.friendRemoveAsk(name),
-        primaryAction: AppDialogActionItem(
-          label: l10n.friendRemove,
-          isDestructive: true,
-          onPressed: () => Navigator.pop(context, true),
-        ),
-        secondaryAction: AppDialogActionItem(
-          label: l10n.cancel,
-          onPressed: () => Navigator.pop(context, false),
-        ),
-      ),
-    );
-    if (isSure ?? false) _friends.remove(friend);
   }
 
   @override
@@ -169,7 +147,7 @@ class _FriendsTabState extends State<FriendsTab> {
         l10n.friendRename: () => unawaited(_rename(friend)),
       },
       deleteLabel: l10n.friendRemove,
-      onDelete: () => unawaited(_remove(friend, name)),
+      onDelete: () => unawaited(unfriend(context, friend)),
     );
   }
 }

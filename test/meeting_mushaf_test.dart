@@ -14,7 +14,6 @@ import 'package:record/record.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:the_great_quran/app/recitation_orchestrator.dart';
 import 'package:the_great_quran/core/app_state.dart';
-import 'package:the_great_quran/core/mistake_log.dart';
 import 'package:the_great_quran/engine/recitation_engine.dart';
 import 'package:the_great_quran/l10n/l10n.dart';
 import 'package:the_great_quran/maglis/maglis.dart';
@@ -338,7 +337,6 @@ void main() {
       await wait(tester);
       await tester.pump(const Duration(seconds: 20));
       maglis.showSessionForTesting(null);
-      MistakeLog.instance.clear();
       app
         ..setLanguage(AppLanguage.en)
         ..setTheme(AppTheme.white);
@@ -541,9 +539,14 @@ void main() {
         FeatureHint.recite,
         FeatureHint.voiceSearch,
         FeatureHint.tajweed,
+        FeatureHint.hideVerses,
       ]) {
         expect(hints.actions, isNot(contains(hint)));
       }
+      expect(
+        FeatureGuideSheet.sections(appL10n, app.colors).expand((s) => s.$3),
+        [FeatureHint.meeting, FeatureHint.invite],
+      );
     }
 
     for (final (name, isConfigured, error) in [
@@ -551,27 +554,62 @@ void main() {
       ('not supported', true, unsupported),
     ]) {
       inApp(
-        '$name: the record button is there, and says why it cannot',
+        '$name: the buttons about reciting are not there',
         isConfigured: isConfigured,
         engineError: error,
         (tester) async {
           final dock = find.byType(BottomActionBar);
           Finder inDock(Finder what) =>
               find.descendant(of: dock, matching: what);
-          noHintsAboutReciting();
-          expect(app.bannerNotifier.value, isNull);
-          expect(inDock(find.byIcon(Icons.mic_rounded)), findsOneWidget);
+          void onlyTheSurahIsLeft() {
+            noHintsAboutReciting();
+            expect(app.bannerNotifier.value, isNull);
+            for (final what in [
+              find.byTooltip(appL10n.dockReciteTooltip),
+              find.byTooltip(appL10n.dockHideVerses),
+              find.byTooltip(appL10n.dockTajweedTooltip),
+              find.byIcon(Icons.mic_rounded),
+              find.byType(ReciteIcon),
+            ]) {
+              expect(inDock(what), findsNothing);
+            }
+            // In one line with the meeting, and wholly on the screen.
+            final surah = tester.getRect(
+              inDock(find.byTooltip(appL10n.dockSelectSurah)),
+            );
+            final meeting = tester.getRect(
+              inDock(
+                find.byTooltip(
+                  maglis.inSession
+                      ? appL10n.dockBackToMeeting
+                      : appL10n.dockMeetingTooltip,
+                ),
+              ),
+            );
+            expect(surah.center.dy, moreOrLessEquals(meeting.center.dy));
+            expect(surah.left, greaterThan(meeting.right + 40));
+            final width = tester.getSize(dock).width;
+            expect(surah.right, inInclusiveRange(width - 40, width - 8));
+          }
+
+          onlyTheSurahIsLeft();
           await shoot(tester, 'alone_without_${name.replaceAll(' ', '_')}');
           meet();
           await wait(tester);
-          noHintsAboutReciting();
-          expect(app.bannerNotifier.value, isNull);
-          await tester.tap(inDock(find.byType(ReciteIcon)));
-          await wait(tester);
-          expect(screen(tester).isRecording, isFalse);
-          expect(screen(tester).isLoadingEngine, isFalse);
-          expect(find.byType(AppBannerCard), findsOneWidget);
+          onlyTheSurahIsLeft();
           await shoot(tester, 'meeting_without_${name.replaceAll(' ', '_')}');
+
+          // Words that were hidden before could not be shown again.
+          app.toggleBlurMode();
+          await wait(tester);
+          expect(app.isBlurEffective(isRecording: true), isFalse);
+          await shoot(tester, 'hidden_without_${name.replaceAll(' ', '_')}');
+          app.toggleBlurMode();
+
+          await tester.tap(inDock(find.byTooltip(appL10n.dockSelectSurah)));
+          await wait(tester);
+          expect(find.byTooltip(appL10n.voiceSearch), findsNothing);
+          expect(tester.takeException(), isNull);
         },
       );
     }

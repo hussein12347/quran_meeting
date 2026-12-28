@@ -95,12 +95,11 @@ void main() {
       expect(hints.value, FeatureHint.yellowWord);
     });
 
-    test('what "How to use" explains does not float over the page', () async {
+    test('what has been used is not explained again', () async {
       for (final hint in FeatureHint.values) {
-        if (hint.place != HintPlace.guide) await hints.used(hint);
+        await hints.used(hint);
       }
       for (final place in HintPlace.values) {
-        if (place == HintPlace.guide) continue;
         expect(await hints.offer(place), isFalse, reason: place.name);
       }
     });

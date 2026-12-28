@@ -11,7 +11,6 @@ import 'package:record/record.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:the_great_quran/app/recitation_orchestrator.dart';
 import 'package:the_great_quran/core/app_state.dart';
-import 'package:the_great_quran/core/mistake_log.dart';
 import 'package:the_great_quran/l10n/l10n.dart';
 import 'package:the_great_quran/maglis/maglis_controller.dart';
 import 'package:the_great_quran/maglis/maglis_packet.dart';
@@ -140,7 +139,6 @@ void main() {
           await wait(tester);
           await tester.pump(const Duration(seconds: 20));
           maglis.showSessionForTesting(null);
-          MistakeLog.instance.clear();
         }
       }, variant: TargetPlatformVariant.only(platform));
 
@@ -190,16 +188,6 @@ void main() {
     expect(engine.target?.surah, 2);
     screen(tester).onToggleRecord();
     await wait(tester);
-  });
-
-  inApp('a meeting leaves the mistakes alone', (tester) async {
-    meet();
-    screen(tester).onToggleRecord();
-    await wait(tester);
-    engine.misread(1, 2, 1);
-    await wait(tester);
-    expect(screen(tester).isRecording, isTrue);
-    expect(MistakeLog.instance.isEmpty, isTrue);
   });
 
   inApp('a microphone that does not open gives the floor back', (tester) async {

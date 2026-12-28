@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../../l10n/l10n.dart';
 import '../../maglis/maglis.dart';
 import '../design/system_bars.dart';
+import '../design/ui_style.dart';
+import '../widgets/dialogs/dialog_base.dart';
 import 'room_door.dart';
 import 'zoom_palette.dart';
 import 'zoom_sheet_chrome.dart';
@@ -113,34 +115,112 @@ class _CallButton extends StatelessWidget {
   );
 }
 
-/// Asks somebody in the meeting to be friends. Nothing for those who are.
-class AddFriendButton extends StatelessWidget {
+/// Ends being friends, after asking whether that is meant.
+Future<void> unfriend(BuildContext context, MaglisFriend friend) async {
+  final l10n = context.l10n;
+  final isSure = await showDialog<bool>(
+    context: context,
+    builder: (context) => AppDialog(
+      icon: Icons.person_remove_rounded,
+      title: l10n.friendRemove,
+      subtitle: l10n.friendRemoveAsk(
+        friend.title.isEmpty ? l10n.roomGuest : friend.title,
+      ),
+      primaryAction: AppDialogActionItem(
+        label: l10n.friendRemove,
+        isDestructive: true,
+        onPressed: () => Navigator.pop(context, true),
+      ),
+      secondaryAction: AppDialogActionItem(
+        label: l10n.cancel,
+        onPressed: () => Navigator.pop(context, false),
+      ),
+    ),
+  );
+  if (isSure ?? false) MaglisFriends.instance.remove(friend);
+}
+
+/// The only button about being friends with [person], and it says what it does:
+/// it asks them, waits for their answer, and ends it again. It looks smaller
+/// than the [height] in which it can be pressed.
+class FriendButton extends StatelessWidget {
+  static const double height = 48;
+
   final MaglisParticipant person;
 
-  const AddFriendButton(this.person, {super.key});
+  const FriendButton(this.person, {super.key});
 
   @override
   Widget build(BuildContext context) {
     final friends = MaglisFriends.instance;
+    final l10n = context.l10n;
     return ListenableBuilder(
       listenable: friends,
       builder: (context, _) {
-        if (friends.friendBehind(person.id) != null) {
-          return const SizedBox.shrink();
-        }
-        final isAsked = friends.isAsked(person.id);
-        return IconButton(
-          tooltip: isAsked ? context.l10n.friendAsked : context.l10n.friendAdd,
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          padding: EdgeInsets.zero,
-          onPressed: isAsked ? null : () => friends.ask(person.id),
-          icon: Icon(
-            isAsked
-                ? Icons.hourglass_top_rounded
-                : Icons.person_add_alt_1_rounded,
-            color: isAsked ? ZoomPalette.textSecondary : ZoomPalette.accent,
-            size: 21,
-          ),
+        final friend = friends.friendBehind(person.id);
+        final (label, icon, ink, onPressed) = friend != null
+            ? (
+                l10n.friendRemove,
+                Icons.person_remove_alt_1_rounded,
+                ZoomPalette.textSecondary,
+                () => unawaited(unfriend(context, friend)),
+              )
+            : friends.isAsked(person.id)
+            ? (
+                l10n.friendAsked,
+                Icons.hourglass_top_rounded,
+                ZoomPalette.textSecondary,
+                null,
+              )
+            : (
+                l10n.friendAdd,
+                Icons.person_add_alt_1_rounded,
+                ZoomPalette.accent,
+                () => friends.ask(person.id),
+              );
+        return LayoutBuilder(
+          builder: (context, box) {
+            // On the smallest phones the words need all the room.
+            final bool isNarrow = box.maxWidth < 150;
+            return TextButton(
+              onPressed: onPressed,
+              style: TextButton.styleFrom(
+                backgroundColor: ZoomPalette.controlFill,
+                disabledBackgroundColor: Colors.transparent,
+                foregroundColor: ink,
+                disabledForegroundColor: ink,
+                minimumSize: const Size(0, 28),
+                padding: EdgeInsets.symmetric(
+                  horizontal: onPressed == null
+                      ? 0
+                      : isNarrow
+                      ? 8
+                      : 10,
+                ),
+                tapTargetSize: MaterialTapTargetSize.padded,
+                visualDensity: VisualDensity.standard,
+                shape: const StadiumBorder(),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 5,
+                  children: [
+                    if (!isNarrow) Icon(icon, size: 15, color: ink),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      textScaler: MediaQuery.textScalerOf(
+                        context,
+                      ).clamp(maxScaleFactor: 1.3),
+                      style: UiType.button(ink, size: 12.5),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         );
       },
     );
